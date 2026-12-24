@@ -1,5 +1,5 @@
 """NFL side: teams, the 2026 season so far, projected 2027 draft order, pick ownership,
-needs, cap commitments and each team's draft habits.
+cap commitments and each team's draft habits. ai_inputs.py adds the starters and needs.
 
 Output: app/data/teams.json
 """
@@ -10,6 +10,7 @@ from collections import defaultdict
 import numpy as np
 import pandas as pd
 
+import asof
 from common import APP_DATA, CURRENT_SEASON, DATA, DRAFT_YEAR, RAW, norm_name
 from players import DRAFT_POS
 
@@ -42,17 +43,6 @@ MARGIN_SD = 13.5
 HOME_EDGE = 1.5
 SIMS = 2000
 CAP_2027_ESTIMATE = 305_000_000  # estimated; the real 2027 cap is set in early 2027
-
-# Starters per position group, for needs.
-STARTERS = {"QB": 1, "RB": 1, "WR": 3, "TE": 1, "OT": 2, "IOL": 3, "EDGE": 2, "DT": 2, "LB": 2, "CB": 3, "S": 2,
-            "K": 1, "P": 1}
-ROSTER_POS = {"QB": "QB", "RB": "RB", "FB": "RB", "WR": "WR", "TE": "TE", "T": "OT", "OT": "OT", "G": "IOL",
-              "C": "IOL", "OL": "IOL", "DE": "EDGE", "OLB": "EDGE", "DT": "DT", "NT": "DT", "DL": "DT", "LB": "LB",
-              "ILB": "LB", "MLB": "LB", "CB": "CB", "DB": "CB", "S": "S", "SS": "S", "FS": "S", "SAF": "S",
-              "K": "K", "P": "P", "LS": "LS"}
-# Age at which each group usually starts to decline (estimated).
-DECLINE_AGE = {"QB": 35, "RB": 28, "WR": 30, "TE": 31, "OT": 32, "IOL": 32, "EDGE": 31, "DT": 31, "LB": 30,
-               "CB": 30, "S": 31, "K": 38, "P": 38}
 
 
 def season_games():
@@ -214,91 +204,14 @@ def pick_ownership():
     return owner, log
 
 
-def players_now():
-    """2026 rosters with snaps, age, contract and draft pedigree."""
-    ro = pd.read_csv(RAW / "roster_2026.csv", low_memory=False)
-    ro = ro.sort_values("week").drop_duplicates("gsis_id", keep="last")
-    ro = ro[ro.status.isin(["ACT", "RES", "INA"])].copy()
-    ro["group"] = ro.depth_chart_position.fillna(ro.position).map(ROSTER_POS).fillna(ro.position.map(ROSTER_POS))
-    ro["age"] = (pd.Timestamp("2027-09-01") - pd.to_datetime(ro.birth_date, errors="coerce")).dt.days / 365.25
-    sn = pd.read_csv(RAW / "snaps_2026.csv", low_memory=False)
-    sn["share"] = np.where(sn.position.isin(["K", "P", "LS"]), sn.st_pct, sn[["offense_pct", "defense_pct"]].max(axis=1))
-    team_games = sn.groupby("team").game_id.nunique()
-    sn["k"] = sn.player.map(norm_name)
-    share = sn.groupby(["pfr_player_id", "k", "team"]).share.sum().reset_index()
-    share["share"] = share.share / share.team.map(team_games)
-    share["team"] = share.team.map(lambda t: DRAFT_ABBR.get(t, t))
-    by_id = share.groupby(["pfr_player_id", "team"]).share.sum()
-    by_name = share.groupby(["k", "team"]).share.sum()
-    ro["k"] = ro.full_name.map(norm_name)
-    ro["share"] = [by_id.get((i, t), np.nan) for i, t in zip(ro.pfr_id, ro.team)]
-    miss = ro.share.isna()
-    ro.loc[miss, "share"] = [by_name.get((k, t), np.nan) for k, t in zip(ro.k[miss], ro.team[miss])]
-    ro["share"] = ro.share.fillna(0)
+def contracts_now():
+    """Every active contract, one per player and team, with the last season it covers."""
     c = pd.read_parquet(RAW / "contracts.parquet")
     c = c[c.is_active == True].copy()  # noqa: E712
     c["team_abbr"] = c.team.map(lambda s: NICK.get(str(s).split("/")[-1].strip().split()[-1], None))
     c["k"] = c.player.map(norm_name)
     c["end_year"] = c.year_signed + c.years - 1
-    c = c.sort_values("year_signed").drop_duplicates(["k", "team_abbr"], keep="last")
-    by_id = c[c.gsis_id.notna()].drop_duplicates("gsis_id", keep="last").set_index("gsis_id")
-    ro["k"] = ro.full_name.map(norm_name)
-    for col in ("apy", "apy_cap_pct", "end_year"):
-        ro[col] = ro.gsis_id.map(by_id[col])
-    # Fallback for contracts without an id: name + team.
-    by_name = c.set_index(["k", "team_abbr"])
-    miss = ro.apy.isna()
-    keys = list(zip(ro.k[miss], ro.team[miss]))
-    for col in ("apy", "apy_cap_pct", "end_year"):
-        ro.loc[miss, col] = [by_name[col].get(k, np.nan) for k in keys]
-    ro["draft_number"] = pd.to_numeric(ro.draft_number, errors="coerce")
-    return ro, c
-
-
-def needs(ro):
-    """Need per team and group: weak, old or expiring starters mean a bigger need. Weights estimated."""
-    out = {}
-    pct_by_group = {}
-    for gname, part in ro.groupby("group"):
-        pct_by_group[gname] = part.apy_cap_pct.dropna()
-    for t in TEAMS:
-        team = ro[ro.team == t]
-        res = {}
-        for gname, n in STARTERS.items():
-            st = team[team.group == gname].sort_values("share", ascending=False).head(n)
-            scores, notes = [], []
-            for p in st.itertuples():
-                pool = pct_by_group.get(gname, pd.Series(dtype=float))
-                pay = float((pool < (p.apy_cap_pct if pd.notna(p.apy_cap_pct) else 0)).mean()) if len(pool) else 0.5
-                ped = 1 - min(p.draft_number, 260) / 260 if pd.notna(p.draft_number) else 0.15
-                q = 0.65 * pay + 0.35 * ped
-                if pd.notna(p.age) and p.age > DECLINE_AGE.get(gname, 31):
-                    q -= 0.08 * (p.age - DECLINE_AGE[gname])
-                    notes.append(f"{p.full_name} {p.age:.0f} in 2027")
-                if pd.notna(p.end_year) and p.end_year <= CURRENT_SEASON:
-                    q -= 0.25
-                    notes.append(f"{p.full_name} contract ends after 2026")
-                scores.append(q)
-            while len(scores) < n:
-                scores.append(0.0)
-                notes.append("open starting spot")
-            need = float(np.clip(1 - np.mean(scores), 0, 1))
-            if gname in ("K", "P"):
-                need *= 0.5  # teams rarely spend picks on specialists (estimated)
-            res[gname] = {"need": round(need, 3),
-                          "starters": [{"name": p.full_name, "age": None if pd.isna(p.age) else round(p.age, 1),
-                                        "snap_share": round(p.share, 2),
-                                        "apy": None if pd.isna(p.apy) else round(p.apy, 2),
-                                        "contract_end": None if pd.isna(p.end_year) else int(p.end_year),
-                                        "draft_pick": None if pd.isna(p.draft_number) else int(p.draft_number)}
-                                       for p in st.itertuples()],
-                          "notes": notes}
-        # Rank 0..1 within the team, so every team has a top need.
-        vals = sorted(res, key=lambda k: res[k]["need"], reverse=True)
-        for i, k in enumerate(vals):
-            res[k]["rank"] = i + 1
-        out[t] = res
-    return out
+    return c.sort_values("year_signed").drop_duplicates(["k", "team_abbr"], keep="last")
 
 
 def habits():
@@ -323,7 +236,7 @@ def habits():
         n = len(part)
         share = part.group.value_counts(normalize=True)
         mult = {}
-        for gname in STARTERS:
+        for gname in asof.STARTERS:
             own = share.get(gname, 0.0)
             lg = league.get(gname, 0.01)
             w = n / (n + 15)
@@ -338,22 +251,21 @@ def main():
     order, proj = project_order(g)
     rec = record(g)
     owner, log = pick_ownership()
-    ro, c = players_now()
-    nd = needs(ro)
+    c = contracts_now()
     hb = habits()
     commit = c[c.end_year >= DRAFT_YEAR].groupby("team_abbr").apy.sum() * 1e6
     teams = {}
     for t in TEAMS:
         w, l = rec[t]
         teams[t] = {"abbr": t, "name": NAMES[t], "conference": CONF[t], "division": DIV[t],
-                    "record": f"{w:g}-{l:g}", **proj[t], "needs": nd[t], "habits": hb[t],
+                    "record": f"{w:g}-{l:g}", **proj[t], "habits": hb[t],
                     "cap_commit_2027": float(commit.get(t, 0)),
                     "cap_space_2027_est": float(CAP_2027_ESTIMATE - commit.get(t, 0))}
     picks = []
     for rnd in range(1, 8):
         for i, t in enumerate(order):
             picks.append({"round": rnd, "slot": i + 1, "original": t, "owner": owner[(t, rnd)]})
-    out = {"source": "nflverse games, rosters, snap counts, contracts (OverTheCap) and trades; standings as of the "
+    out = {"source": "nflverse games, rosters, snap counts, season stats, contracts (OverTheCap) and trades; standings as of the "
                      "latest game in the data, projected by simulation (computed, estimated weights)",
            "as_of": str(g[(g.season == CURRENT_SEASON) & g.result.notna()].gameday.max()),
            "cap_2027_estimate": CAP_2027_ESTIMATE, "sims": SIMS, "order": order, "teams": teams, "picks": picks,

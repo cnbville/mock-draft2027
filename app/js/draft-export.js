@@ -3,7 +3,7 @@
 // Pure (tests/draft-export.test.js). The draft has to be recorded (newDraft({record: true}) in draft.js); ui/export.js saves the file.
 //
 //   draftFile(D, S, opts) -> [sheets] for xlsx.js workbook()     opts: the options the draft started with {seed, allDeclare, trades}
-import { classRanks, classGrades, explainPick } from './draft.js';
+import { classRanks, classGrades, explainPick, needsOf } from './draft.js';
 import { label, assetValue } from './ai/market.js';
 import { PARTS } from './ai/why.js';
 import { POS_ORDER, dateLong } from './ui/fmt.js';
@@ -57,10 +57,10 @@ export function draftFile(D, S, opts = {}) {
 
   const grades = classGrades(S), groups = POS_ORDER.filter(g => g !== 'LS');
   const teams = { name: 'Teams', cols: [{ label: 'Team', width: 24 }, { label: 'Record', width: 8 }, { label: 'Picked by', width: 10 }, { label: 'Picks', width: 7, type: 0 }, { label: 'Class grade', width: 8, means: 'The players taken against the picks spent, compared with the other classes.' }, { label: 'Positions taken', width: 34 },
-    ...groups.map((g, i) => ({ label: `Need ${g}`, width: 8, type: 2, ...(i ? {} : { name: 'Need', means: 'The need shown in the app before the draft, 0 to 1, from contracts, snaps, age and depth.' }) }))],
+    ...groups.map((g, i) => ({ label: `Need ${g}`, width: 8, type: 2, ...(i ? {} : { name: 'Need', means: 'How many times as likely as an average team the roster makes it to take the position in rounds 1 and 2, before the draft. 1 is average, 2 twice as likely. The AI\'s own number.' }) }))],
   rows: D.teams.order.map(t => {
-    const mine = grades[t].picks.map(p => P(p.player).group);
-    return [team(t), D.teams.teams[t].record, (S.userTeamsAtStart ?? []).includes(t) ? 'You' : 'AI', mine.length, grades[t].grade, POS_ORDER.filter(g => mine.includes(g)).map(g => `${mine.filter(x => x === g).length} ${g}`).join(', '), ...groups.map(g => D.teams.teams[t].needs?.[g]?.need)];
+    const mine = grades[t].picks.map(p => P(p.player).group), needs = needsOf(D, t);
+    return [team(t), D.teams.teams[t].record, (S.userTeamsAtStart ?? []).includes(t) ? 'You' : 'AI', mine.length, grades[t].grade, POS_ORDER.filter(g => mine.includes(g)).map(g => `${mine.filter(x => x === g).length} ${g}`).join(', '), ...groups.map(g => needs.find(n => n.g === g).x)];
   }) };
 
   const pickOf = new Map(made.map(({ p }) => [p.player, p]));

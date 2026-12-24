@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import * as D from '../app/js/draft.js';
 import { playerFacts } from '../app/js/ai/model.js';
+import { waiting } from '../app/js/ai/market.js';
 
 const j = f => JSON.parse(fs.readFileSync(new URL(`../app/data/${f}.json`, import.meta.url)));
 const prospects = j('prospects'), teams = j('teams'), chart = j('value_chart');
@@ -118,6 +119,64 @@ test('the most likely draft takes no kicker, punter or long snapper in round 1',
   D.advance(st, { stopAtUser: false, until: 32 });
   const spec = st.picks.slice(0, 32).filter(p => ['K', 'P', 'LS'].includes(prospects[p.player].group));
   assert.deepEqual(spec, []);
+});
+
+test('quarterbacks: nobody takes two in round 1, and a team trades its own only after drafting a new one there', () => {
+  let teamsWithOne = 0;
+  for (let s = 0; s < 12; s++) {
+    const st = draft({ seed: 700 + s });
+    D.advance(st, { stopAtUser: false, until: 105 });
+    const by = {};
+    for (const p of st.picks.slice(0, 32)) if (st.P[p.player].group === 'QB') by[p.owner] = (by[p.owner] ?? 0) + 1;
+    assert.ok(Object.values(by).every(n => n === 1));
+    teamsWithOne += Object.keys(by).length;
+    for (const t of st.tradeLog) if (t.note === 'traded for a veteran QB') assert.ok(by[t.buyer] || by[t.seller]);
+  }
+  assert.ok(teamsWithOne > 12);
+  // Its own starter's play and age and who it drafted lately decide how much a team wants one: numbers from every draft since 2006.
+  const want = t => teams.teams[t].needs.QB.odds.r1;
+  for (const [t, x] of Object.entries(teams.teams)) assert.ok(Number.isFinite(x.needs.QB.odds.r1) && Number.isFinite(x.needs.QB.odds.r2) && Number.isFinite(x.needs.QB.odds.late), t);
+  assert.ok(want('NYJ') > 1 && want('SEA') < 0 && want('BUF') < -1);
+});
+
+test('round 1 trades: the first pick almost never moves, and teams move up as far as real ones', () => {
+  let first = 0, far = 0, n = 0;
+  for (let s = 0; s < 30; s++) {
+    const st = draft({ seed: 40 + s });
+    D.advance(st, { stopAtUser: false, until: 32 });
+    for (const t of st.tradeLog) if (!t.withPlayer) { n++; if (t.at === 0) first++; if (t.slotsMoved >= 4) far++; }
+  }
+  // Draft days 2011 to 2026: never, and 64 of 84 trades by four spots or more.
+  assert.ok(first <= 3, `${first} of 30`);
+  assert.ok(far / n > 0.45, `${far} of ${n} by four spots or more`);
+});
+
+test('two picks close together: who won\'t last goes first, and a quarterback never waits', () => {
+  // Give one team the 5th and the 12th pick.
+  const picks = D.buildPicks(teams), owners = teams.picks.map(p => ({ ...p })), t = picks[4].owner;
+  owners.find(p => p.round === 1 && p.slot === 12).owner = t;
+  const st = draft({ teams: { ...teams, picks: owners }, noise: false });
+  D.advance(st, { stopAtUser: false, until: 4 });
+  const list = D.candidates(st), wait = waiting(st, t, list);
+  assert.ok(list.every(({ i }) => wait[i] <= 0));
+  assert.ok(list.filter(({ i }) => st.P[i].group === 'QB').every(({ i }) => Math.abs(wait[i]) < 1e-9));
+  assert.ok(Math.min(...list.map(({ i }) => wait[i])) < -0.01);
+  // One pick: nothing to wait for.
+  const one = st.teamIds.find(x => st.picks.filter(p => p.owner === x && p.overall <= 40).length === 1 && st.picks.find(p => p.owner === x).overall < 10);
+  st.next = st.picks.findIndex(p => p.owner === one);
+  assert.equal(waiting(st, one, D.candidates(st)), null);
+});
+
+test('needs on the screens are the draft AI\'s own, and shrink when a team fills one', () => {
+  const st = draft({ seed: 2 }), t = 'NYJ', before = D.needsNow(st, t);
+  assert.deepEqual(before, D.needsOf({ teams, ai_model: model }, t));
+  assert.ok(before.every((n, k) => n.x > 0 && (k === 0 || k > 10 || n.x <= before[k - 1].x)));
+  assert.deepEqual(before.slice(-3).map(n => n.g).sort(), ['K', 'LS', 'P']);
+  const g = before[0].g, at = st.picks.findIndex(p => p.owner === t);
+  st.next = at;
+  D.makePick(st, D.available(st).find(i => st.P[i].group === g), 'user');
+  assert.ok(D.needsNow(st, t).find(n => n.g === g).x < before[0].x / 1.5);
+  assert.deepEqual(D.needsNow(st, t, at), before);
 });
 
 test('UDFA rush and class grades cover every team', () => {

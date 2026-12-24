@@ -15,27 +15,15 @@ import { logo, teamArt, teamStyle, roomColors, playerStyle } from '../ui/art.js'
 import { face } from '../ui/face.js';
 import { posPill, src, statTiles, seg, empty, starBtn } from '../ui/parts.js';
 import { money, pct, num, int, rank, date, dateLong, posName, plural, dash } from '../ui/fmt.js';
-import { buildPicks, DEFAULT_MODEL } from '../draft.js';
-import { teamFacts, compile, NEED_FEATURES, GROUPS } from '../ai/model.js';
+import { buildPicks, needsOf } from '../draft.js';
+import { needBar } from '../ui/draft-parts.js';
 import { shared } from './shared.js';
 import { standingsBar, wireRefresh } from './standings.js';
 
 // ---------- data helpers (same maths as the old screen) ----------
 
-// Needs as the draft AI weighs them in rounds 1-2: each roster fact times the weight fitted on real drafts
-// (tools/fit_pick_model.mjs). Highest first.
-function fittedNeeds(D, t) {
-  const model = D.ai_model ?? DEFAULT_MODEL;
-  const C = compile(model);
-  const T = teamFacts(D.teams.teams[t], model);
-  return GROUPS.filter(g => D.teams.teams[t].needs?.[g])
-    .map(g => ({ g, s: NEED_FEATURES.reduce((a, f, n) => a + (C.w[C.idx[`need|${f}|0`]] ?? 0) * T.need[g][n], 0) +
-      (g === 'QB' ? ['prod', 'old', 'exp_now', 'exp_next', 'ped'].reduce((a, f) => a + (C.w[C.idx[`qb|${f}|early`]] ?? 0) * T.need.QB[NEED_FEATURES.indexOf(f)], 0) : 0) }))
-    .sort((a, b) => b.s - a.s);
-}
-// Kickers and punters are judged on their own: teams rarely spend an early pick on one, so they come last.
 const SPEC = ['K', 'P', 'LS'];
-const fieldNeeds = (D, t) => fittedNeeds(D, t).filter(n => !SPEC.includes(n.g));
+const fieldNeeds = (D, t) => needsOf(D, t).filter(n => !SPEC.includes(n.g));
 
 const SCHEME = { wcoast: 'West Coast', shanahan_wcoast: 'Shanahan West Coast', air_coryell_vertical: 'Air Coryell (vertical)',
   spread_rpo: 'spread and RPO', erhardt_perkins: 'Erhardt-Perkins', outside_zone: 'outside zone', inside_zone_duo: 'inside zone and duo',
@@ -180,19 +168,13 @@ function futurePicks(x, t) {
 }
 
 function needsBlock(D, t, x) {
-  const fit = fieldNeeds(D, t);
-  const lo = Math.min(...fit.map(n => n.s)), hi = Math.max(...fit.map(n => n.s));
-  const rel = v => Math.max(0, Math.min(1, hi > lo ? (v - lo) / (hi - lo) : 0.5));
-  const list = [...fit, ...fittedNeeds(D, t).filter(n => SPEC.includes(n.g))];
-  return h`<ol class="tm-needs">${list.map((n, i) => {
+  return h`<ol class="tm-needs">${needsOf(D, t).filter(n => x.needs[n.g]).map(n => {
     const d = x.needs[n.g];
-    const v = rel(n.s);
-    const spec = SPEC.includes(n.g);
-    return h`<li class="tm-need ${spec ? 'spec' : ''}">
+    return h`<li class="tm-need ${SPEC.includes(n.g) ? 'spec' : ''}">
       <span class="tm-need-g">${posPill(n.g)}<small>${posName(n.g)}</small></span>
-      <span class="tm-need-bar" role="img" aria-label="${posName(n.g)} need: ${Math.round(v * 100)} of 100 against this team's other groups"><i style="width:${Math.max(3, v * 100).toFixed(1)}%"></i></span>
+      <span class="tm-need-x"><span class="tm-need-bar" aria-hidden="true"><i style="width:${needBar(n.x).toFixed(1)}%"></i></span><small>${num(n.x, 1)}× average</small></span>
       <div class="tm-need-who">${d.starters.length ? d.starters.map(s => h`<div class="tm-starter">
-          <b>${s.name}</b><span>${s.age != null ? `${num(s.age, 0)} in 2027` : 'age unknown'} · ${pct(s.snap_share)} of snaps${s.apy ? ` · ${money(s.apy * 1e6)} a year` : ''}${s.contract_end ? ` · signed through ${s.contract_end}` : ''}</span></div>`)
+          <b>${s.name}</b><span>${s.age != null ? `${num(s.age, 0)} in 2027` : 'age unknown'} · ${pct(s.snap_share)} of snaps${s.hurt ? ', on injured reserve' : ''}${s.apy ? ` · ${money(s.apy * 1e6)} a year` : ''}${s.contract_end ? ` · signed through ${s.contract_end}` : ''}</span></div>`)
         : h`<div class="tm-starter none">No regular starter in 2026.</div>`}
         ${d.notes?.length ? h`<p class="tm-warn">${d.notes.join('. ')}.</p>` : ''}</div>
     </li>`;
@@ -200,15 +182,16 @@ function needsBlock(D, t, x) {
 }
 
 function qbBlock(x) {
-  const q = x.qb ?? {};
-  if (!q.starter) return h`<p class="muted">No clear starter.</p>`;
-  return h`<p class="tm-qb-name"><b>${q.starter}</b>${q.draft_pick ? h`<small>Drafted ${q.draft_pick === 1 ? 'first overall' : `with pick ${q.draft_pick}`}</small>` : h`<small>Draft pick not on record</small>`}</p>
+  const q = x.qb ?? {}, young = (q.drafted ?? []).map(d => `${d.name} (round ${d.round}, ${d.season})`).join(', ');
+  const heirs = young ? h`<p class="note tm-heirs">Drafted lately${q.starter ? ' behind him' : ''}: ${young}.</p>` : '';
+  if (!q.starter) return h`<p class="muted">No clear starter. Nobody on the team has started more than a couple of games for them.</p>${heirs}`;
+  return h`<p class="tm-qb-name"><b>${q.starter}</b><small>${q.draft_pick ? `Drafted ${q.draft_pick === 1 ? 'first overall' : `with pick ${q.draft_pick}`}` : 'Draft pick not on record'} · ${plural(q.starts, 'start')} this season${q.hurt ? ', now on injured reserve' : ''}</small></p>
     ${statTiles([
       { value: q.age != null ? num(q.age, 0) : dash, label: 'Age in 2027', src: 'published' },
       { value: q.contract_end ?? dash, label: 'Signed through', src: 'published' },
-      { value: q.epa_play != null ? `${q.epa_play > 0 ? '+' : ''}${num(q.epa_play, 2)}` : dash, label: 'EPA per play, 2026', src: 'computed' },
+      { value: q.epa_play != null ? `${q.epa_play > 0 ? '+' : ''}${num(q.epa_play, 2)}` : dash, label: 'EPA per play against average', note: 'Last three seasons', src: 'computed' },
       { value: q.apy_cap_pct != null ? pct(q.apy_cap_pct, 1) : dash, label: 'Pay as a share of the cap', src: 'published' },
-    ], { cols: 2 })}`;
+    ], { cols: 2 })}${heirs}`;
 }
 
 function schemeBlock(x) {
@@ -361,7 +344,7 @@ function teamPage(el, D, t) {
       <div class="tm-cols wide-left">
         <section class="glass panel tm-needs-panel">
           <h2>Needs <small>Highest first</small></h2>
-          <p class="note">Ordered by how much each roster fact moved real teams' picks in rounds 1-2 (fitted on past drafts). The bar compares this team's groups with each other. Kicker and punter come last: teams rarely spend an early pick on one. ${src('computed', 'Need')} ${src('published', 'Starters: 2026 snaps, OverTheCap pay')}</p>
+          <p class="note">How likely the roster makes them to take the position in rounds 1 and 2, against an average team (the mark in the middle of a bar). The draft AI uses the same numbers. Kicker and punter come last: teams rarely spend an early pick on one. ${src('computed', 'Need')} ${src('published', 'Starters: 2026 snaps, OverTheCap pay')}</p>
           ${needsBlock(D, t, x)}
         </section>
         <div class="stack">

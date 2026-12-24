@@ -1,7 +1,8 @@
 """Needs learned from real drafts.
 
 A team's need at a position is not a guess: it is how much the facts about its roster (starters' pay and
-pedigree, snaps, age, expiring deals, depth, recent picks, QB level) changed what real teams drafted.
+pedigree, snaps, age, expiring deals, depth, recent picks) changed what real teams drafted. Quarterbacks have
+their own study (pipeline/quarterbacks.py).
 A conditional logit is fitted on every pick of the 2015-2023 drafts: at each pick the team chooses one of 13
 position groups, with group base rates by round and the roster facts as features. Drafts 2024-2026 are kept
 out to test it. The fitted model gives each team a need multiplier per group and round.
@@ -38,7 +39,7 @@ def all_features():
         return pd.read_csv(f)
     parts = []
     for Y in TRAIN + TEST:
-        nf = asof.need_features(Y).drop(columns=["starters"])
+        nf = asof.need_features(Y).drop(columns=["starters", "odds"], errors="ignore")
         parts.append(nf)
         print("need features", Y, len(nf), file=sys.stderr)
     out = pd.concat(parts)

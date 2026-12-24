@@ -1,0 +1,337 @@
+{
+ "source": "logistic regressions on the 21 drafts 2006-2026, one row per team (computed by pipeline/quarterbacks.py from nflverse games, rosters, season stats and draft picks)",
+ "rounds": {
+  "r1": {
+   "weights": {
+    "slot": -1.155,
+    "level": 0.764,
+    "aging": 0.91,
+    "paid": -2.065,
+    "new_r1": -2.202,
+    "new_r23": -0.614
+   },
+   "mean": -0.4718
+  },
+  "r2": {
+   "weights": {
+    "slot": -0.383,
+    "level": 0.389,
+    "aging": 0.612,
+    "new_r1": -1.311,
+    "new_r23": 0.057
+   },
+   "mean": -0.0762
+  },
+  "late": {
+   "weights": {
+    "level": 0.256,
+    "aging": 0.521,
+    "new_r1": -0.726,
+    "last_year": -1.067
+   },
+   "mean": -0.3224
+  }
+ },
+ "test": {
+  "r1": {
+   "teams": 672,
+   "took_one": 63,
+   "log_loss": 0.2025,
+   "log_loss_same_chance_for_all": 0.3121
+  },
+  "kinds": [
+   {
+    "kind": "his job, under 34, better than average",
+    "teams": 245,
+    "took_one": 0.02,
+    "expected": 0.022
+   },
+   {
+    "kind": "his job, under 34, not better",
+    "teams": 202,
+    "took_one": 0.124,
+    "expected": 0.112
+   },
+   {
+    "kind": "his job, 34 or older",
+    "teams": 120,
+    "took_one": 0.142,
+    "expected": 0.142
+   },
+   {
+    "kind": "nobody's job for sure",
+    "teams": 105,
+    "took_one": 0.152,
+    "expected": 0.17
+   },
+   {
+    "kind": "under 33 and paid like the face of the team",
+    "teams": 103,
+    "took_one": 0.0,
+    "expected": 0.009
+   },
+   {
+    "kind": "a round 1 pick from the last two drafts",
+    "teams": 126,
+    "took_one": 0.016,
+    "expected": 0.025
+   },
+   {
+    "kind": "first pick 1 to 5",
+    "teams": 103,
+    "took_one": 0.33,
+    "expected": 0.334
+   },
+   {
+    "kind": "first pick 6 to 15",
+    "teams": 199,
+    "took_one": 0.106,
+    "expected": 0.092
+   },
+   {
+    "kind": "first pick 16 or later",
+    "teams": 370,
+    "took_one": 0.022,
+    "expected": 0.027
+   }
+  ],
+  "r2": {
+   "teams": 609,
+   "took_one": 22,
+   "log_loss": 0.1499,
+   "log_loss_same_chance_for_all": 0.1565
+  },
+  "late": {
+   "teams": 587,
+   "took_one": 152,
+   "log_loss": 0.5438,
+   "log_loss_same_chance_for_all": 0.5731
+  }
+ },
+ "without": {
+  "2020": {
+   "r1": {
+    "weights": {
+     "slot": -1.121,
+     "level": 0.805,
+     "aging": 0.827,
+     "paid": -1.993,
+     "new_r1": -2.072,
+     "new_r23": -0.523
+    },
+    "mean": -0.4527
+   },
+   "r2": {
+    "weights": {
+     "slot": -0.399,
+     "level": 0.396,
+     "aging": 0.677,
+     "new_r1": -1.236,
+     "new_r23": 0.1
+    },
+    "mean": -0.0344
+   },
+   "late": {
+    "weights": {
+     "level": 0.231,
+     "aging": 0.564,
+     "new_r1": -0.793,
+     "last_year": -1.034
+    },
+    "mean": -0.3126
+   }
+  },
+  "2021": {
+   "r1": {
+    "weights": {
+     "slot": -1.117,
+     "level": 0.815,
+     "aging": 1.054,
+     "paid": -1.95,
+     "new_r1": -2.092,
+     "new_r23": -0.513
+    },
+    "mean": -0.3761
+   },
+   "r2": {
+    "weights": {
+     "slot": -0.415,
+     "level": 0.379,
+     "aging": 0.511,
+     "new_r1": -1.269,
+     "new_r23": 0.138
+    },
+    "mean": -0.095
+   },
+   "late": {
+    "weights": {
+     "level": 0.302,
+     "aging": 0.531,
+     "new_r1": -0.699,
+     "last_year": -1.167
+    },
+    "mean": -0.348
+   }
+  },
+  "2022": {
+   "r1": {
+    "weights": {
+     "slot": -1.177,
+     "level": 0.732,
+     "aging": 0.851,
+     "paid": -2.021,
+     "new_r1": -2.137,
+     "new_r23": -0.633
+    },
+    "mean": -0.4644
+   },
+   "r2": {
+    "weights": {
+     "slot": -0.385,
+     "level": 0.396,
+     "aging": 0.606,
+     "new_r1": -1.304,
+     "new_r23": 0.059
+    },
+    "mean": -0.0712
+   },
+   "late": {
+    "weights": {
+     "level": 0.254,
+     "aging": 0.531,
+     "new_r1": -0.882,
+     "last_year": -1.103
+    },
+    "mean": -0.3579
+   }
+  },
+  "2023": {
+   "r1": {
+    "weights": {
+     "slot": -1.114,
+     "level": 0.722,
+     "aging": 0.903,
+     "paid": -2.049,
+     "new_r1": -2.17,
+     "new_r23": -0.71
+    },
+    "mean": -0.4814
+   },
+   "r2": {
+    "weights": {
+     "slot": -0.364,
+     "level": 0.424,
+     "aging": 0.608,
+     "new_r1": -1.326,
+     "new_r23": -0.214
+    },
+    "mean": -0.1133
+   },
+   "late": {
+    "weights": {
+     "level": 0.244,
+     "aging": 0.5,
+     "new_r1": -0.644,
+     "last_year": -1.01
+    },
+    "mean": -0.2985
+   }
+  },
+  "2024": {
+   "r1": {
+    "weights": {
+     "slot": -1.125,
+     "level": 0.759,
+     "aging": 0.915,
+     "paid": -1.96,
+     "new_r1": -2.103,
+     "new_r23": -0.605
+    },
+    "mean": -0.4225
+   },
+   "r2": {
+    "weights": {
+     "slot": -0.376,
+     "level": 0.388,
+     "aging": 0.595,
+     "new_r1": -1.324,
+     "new_r23": 0.058
+    },
+    "mean": -0.0815
+   },
+   "late": {
+    "weights": {
+     "level": 0.237,
+     "aging": 0.515,
+     "new_r1": -0.693,
+     "last_year": -1.1
+    },
+    "mean": -0.3137
+   }
+  },
+  "2025": {
+   "r1": {
+    "weights": {
+     "slot": -1.131,
+     "level": 0.77,
+     "aging": 0.96,
+     "paid": -2.034,
+     "new_r1": -2.169,
+     "new_r23": -0.678
+    },
+    "mean": -0.4174
+   },
+   "r2": {
+    "weights": {
+     "slot": -0.36,
+     "level": 0.418,
+     "aging": 0.604,
+     "new_r1": -1.257,
+     "new_r23": 0.071
+    },
+    "mean": -0.0601
+   },
+   "late": {
+    "weights": {
+     "level": 0.229,
+     "aging": 0.506,
+     "new_r1": -0.773,
+     "last_year": -0.978
+    },
+    "mean": -0.3057
+   }
+  },
+  "2026": {
+   "r1": {
+    "weights": {
+     "slot": -1.158,
+     "level": 0.802,
+     "aging": 0.902,
+     "paid": -2.046,
+     "new_r1": -2.195,
+     "new_r23": -0.608
+    },
+    "mean": -0.4387
+   },
+   "r2": {
+    "weights": {
+     "slot": -0.39,
+     "level": 0.393,
+     "aging": 0.614,
+     "new_r1": -1.311,
+     "new_r23": 0.047
+    },
+    "mean": -0.0685
+   },
+   "late": {
+    "weights": {
+     "level": 0.255,
+     "aging": 0.507,
+     "new_r1": -0.748,
+     "last_year": -1.14
+    },
+    "mean": -0.3443
+   }
+  }
+ }
+}

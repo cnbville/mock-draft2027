@@ -1,7 +1,7 @@
 """Everything the draft AI needs for one draft, as of draft eve. The live 2027 draft and every past draft in the
 backtest are built by the same functions, so the backtest measures the code the app runs.
 
-python3 pipeline/draft_inputs.py 2020 2021 ... [--fresh] -> build/drafts/draft_<Y>.json
+python3 pipeline/draft_inputs.py 2020 2021 ... [--fresh] [--dir build/drafts] -> build/drafts/draft_<Y>.json
 
 Each file holds
   prospects  the pool (700) with board rank, model view and traits (size, testing, experience, level, all-star
@@ -9,6 +9,7 @@ Each file holds
   teams      per team: need facts per group, QB situation, scheme, standings, front office, future picks
   picks      the real picks: draft-eve owner (draft-day trades undone) and final owner
 """
+import argparse
 import json
 import sys
 from pathlib import Path
@@ -340,8 +341,8 @@ def team_block(Y, S=None, roster_file=None):
     teams = {}
     for t in asof.TEAMS:
         part = nf[nf.team == t]
-        needs = {r.group: {f: round(float(getattr(r, f)), 4) for f in asof.NEED_FEATURES} | {"starters": r.starters}
-                 for r in part.itertuples()}
+        needs = {r.group: {f: round(float(getattr(r, f)), 4) for f in asof.NEED_FEATURES} | {"starters": r.starters} |
+                 ({"odds": r.odds} if r.group == "QB" else {}) for r in part.itertuples()}
         scheme = {**prev.get(t, {}), **sc[t]}
         lab = PR.scheme_labels(Y, t) or PR.scheme_labels(S, t)
         if lab:
@@ -378,16 +379,16 @@ def picks(Y):
     return out, len(tr.trade_id.unique()) if len(tr) else 0
 
 
-def build(Y, fresh=False):
+def build(Y, fresh=False, out_dir=OUT):
     chart = json.loads((C.APP_DATA / "value_chart.json").read_text())
     vpick = BA.value_of_pick(chart)
     # The model's view of the class only changes when the college data or the model does: kept between runs.
-    cache = OUT / f"model_rows_{Y}.pkl"
+    out_dir.mkdir(parents=True, exist_ok=True)
+    cache = out_dir / f"model_rows_{Y}.pkl"
     if cache.exists() and not fresh:
         P = pd.read_pickle(cache)
     else:
         P = model_rows(Y)
-        OUT.mkdir(parents=True, exist_ok=True)
         P.to_pickle(cache)
     pool, unmatched = prospects(Y, P, vpick)
     pros = prospect_records(pool, Y, vpick)
@@ -395,8 +396,7 @@ def build(Y, fresh=False):
     teams = team_block(Y)
     out = {"year": Y, "has_board": load_board(Y) is not None, "board_unmatched": [f"{r.rank} {r.name}" for r in unmatched],
            "draft_day_trades_in_data": ntr, "prospects": pros, "picks": pk, "teams": teams}
-    OUT.mkdir(parents=True, exist_ok=True)
-    (OUT / f"draft_{Y}.json").write_text(json.dumps(out, allow_nan=False))
+    (out_dir / f"draft_{Y}.json").write_text(json.dumps(out, allow_nan=False))
     inpool = sum(1 for p in pros if p["real_pick"])
     print(Y, "pool", len(pros), "real picks in pool", inpool, "of", len(pk), "R1 in pool",
           sum(1 for p in pros if p["real_pick"] and p["real_pick"] <= 32), "board unmatched", len(unmatched),
@@ -404,7 +404,10 @@ def build(Y, fresh=False):
 
 
 if __name__ == "__main__":
-    fresh = "--fresh" in sys.argv
-    for a in sys.argv[1:]:
-        if a != "--fresh":
-            build(int(a), fresh)
+    a = argparse.ArgumentParser()
+    a.add_argument("years", nargs="+", type=int)
+    a.add_argument("--fresh", action="store_true", help="score the past classes again with the free model")
+    a.add_argument("--dir", type=Path, default=OUT)
+    a = a.parse_args()
+    for y in a.years:
+        build(y, a.fresh, a.dir)

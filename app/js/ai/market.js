@@ -8,6 +8,7 @@
 // ("he's a top-10 player to us"). A pick's situational value is what the team expects to get with it: its top
 // player if he lasts, else the next one, with the chance each is gone taken from the other teams' own boards.
 
+import { needOf, topOf } from './model.js';
 
 const DEFAULT_MARKET = { a: 0.079023, b: 0.784641, future_factor: 0.4671 };
 
@@ -169,7 +170,9 @@ export function odds(state) {
   for (const x of snap.util[state.teamIds[0]]) cum.set(x.i, new Float64Array(n + 1));
   for (let m = k; m < to; m++) {
     const pk = state.picks[m];
-    const list = snap.util[pk.owner];
+    // Quarterbacks: the pull of the very top fades from pick to pick.
+    const fade = snap.round === 1 ? state.qbTop * ((pk.round === 1 ? topOf(pk.overall) : 0) - topOf(state.picks[k].overall)) : 0;
+    const list = fade ? snap.util[pk.owner].map(x => (state.P[x.i].group === 'QB' ? { i: x.i, u: x.u + fade } : x)) : snap.util[pk.owner];
     const p = new Map();
     const tg = pk.target;
     let best = null;
@@ -198,6 +201,35 @@ export function survival(state, i, from, to) {
   if (!a) return 1;
   const f = Math.max(0, Math.min(o.to, from) - o.k), t = Math.max(0, Math.min(o.to, to) - o.k);
   return t <= f ? 1 : Math.exp(a[t] - a[f]);
+}
+
+// A team with another pick coming up soon weighs the two together: taking a player now costs it the chance of getting him then. So of two
+// players it likes about the same, the one who won't last goes first. Nobody gambles on a quarterback, so he never waits: of the 27 teams
+// that took one with one of two or more first-round picks since 1994, none passed on him with the first and took him before pick 18.
+// list: [{ i, gr }], the players it looks at. Returns { player: what waiting saves, 0 or below }, or null when no pick is close.
+export function waiting(state, team, list) {
+  const k = state.next, { window, share } = state.plan;
+  const j = nextPick(state, team, k);
+  if (j == null || j - k > window || state.picks[k].round > 3) return null;
+  const pk = state.picks[j];
+  const s = Math.max(0.05, state.scE * (state.dayScale?.[pk.round - 1] ?? 1));
+  // How likely each player is its choice at the next pick if it doesn't take him now, by its own list and by who will still be there.
+  const u = list.map(({ i, gr }) => state.utilityFn(state, team, i, pk.round, gr, pk.overall));
+  const top = Math.max(...u), group = {};
+  let all = 0;
+  const e = list.map(({ i }, n) => {
+    const v = state.P[i].group === 'QB' ? 0 : survival(state, i, k + 1, j) * Math.exp((u[n] - top) / s);
+    all += v;
+    group[state.P[i].group] = (group[state.P[i].group] ?? 0) + v;
+    return v;
+  });
+  const out = {};
+  list.forEach(({ i }, n) => {
+    const g = state.P[i].group, [each, once] = state.took[g][pk.round];
+    const again = Math.exp((each + (state.teamTaken[team][g] ? 0 : once)) / s);    // it won't want another at his position as much
+    out[i] = share * s * Math.log(Math.max(1e-4, 1 - (e[n] + (1 - Math.min(1, again)) * (group[g] - e[n])) / all));
+  });
+  return out;
 }
 
 // What a team expects to get with pick j, in its own chart units: its top player if he lasts, else the next,
@@ -249,18 +281,9 @@ export function sellerAsk(state, s, k, j, target, extraMargin = 0) {
   return { ask, gap, loss, top: now.top };
 }
 
-// How much a QB-needy team leans toward a QB, from the fitted need weights (0 = no lean, 1 = full).
+// How much a QB-needy team leans toward a QB, from its need in round 1 (0 = no more than the average team, 1 = full).
 export function qbWant(state, team) {
-  state._qbw ??= {};
-  if (team in state._qbw) return state._qbw[team];
-  const nd = state.T[team]?.need?.QB;
-  const w = state.C.w, I = state.C.idx;
-  let u = 0;
-  if (nd) {
-    const F = ['pay', 'ped', 'snap', 'snap_prev', 'old', 'exp_now', 'exp_next', 'depth', 'open', 'invest', 'prod'];
-    F.forEach((f, n) => { u += (w[I[`need|${f}|0`]] ?? 0) * nd[n]; if (I[`qb|${f}|early`] != null) u += w[I[`qb|${f}|early`]] * nd[n]; });
-  }
-  return (state._qbw[team] = Math.max(0, Math.min(1, u)));
+  return Math.max(0, Math.min(1, needOf(state.C, state.T[team], 'QB', 1)));
 }
 
 // The team moving up from j to k: the most it would pay in extras (its own chart units), and its target.

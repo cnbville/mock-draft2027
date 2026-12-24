@@ -9,8 +9,8 @@
 // happens when the team moving up gains more than the team moving down asks, both ways and in every round.
 // Your offers get the same judgement, plus counteroffers, plain reasons, memory and the clock (app/js/ai/offers.js).
 
-import { GROUPS, compile, features, playerFacts, teamFacts, dot, bucketOf, slotOf, SLOT_ROUND } from './ai/model.js';
-import { makeCharts, futureValue, assetValue, label } from './ai/market.js';
+import { GROUPS, compile, features, playerFacts, teamFacts, dot, bucketOf, slotOf, SLOT_ROUND, needOf, teamNeeds, tookTerms, topOf } from './ai/model.js';
+import { makeCharts, futureValue, assetValue, label, waiting } from './ai/market.js';
 import { tryMarket } from './ai/trades.js';
 import { evaluateOffer as evalOffer, executeTrade, makeCalls, callStillGood, CLOCK } from './ai/offers.js';
 import { parts } from './ai/why.js';
@@ -26,18 +26,27 @@ export const TUNING = {
   // day: the day's own noise by round, against round 1's. Later rounds' picks spread less than one logit fit says
   // (tuned so 30-slot reaches and falls match real drafts 2020-2026 while round 1's 80% ranges stay near 80%).
   noise: { shared: 0.3, team: 0.3, tail: 4, varianceScale: 0.15, scale: 1, day: [1, 0.5, 0.5, 1, 1, 1, 1] },
+  // A team whose next pick is at most `window` picks away weighs the two together (ai/market.js, waiting). share: how much of the next pick
+  // counts, 1 = as much as this one (estimated: teams have too few such picks to fit it).
+  plan: { window: 24, share: 1 },
   trades: {
     window: [40, 40, 32, 32, 32, 32, 32],      // how far behind a buyer can be, by round (slots; estimated)
     // Chance a workable deal gets done when a team calls, by round (most don't: minutes, few calls, cold feet).
     // Tuned with overconfidence so trade counts match real draft weekends 2018-2023.
     // Rounds 2-3 lowered with their calmer day noise (noise.day), which made more deals workable there.
-    dealRate: [0.27, 0.09, 0.06, 0.13, 0.13, 0.13, 0.13],
+    dealRate: [0.1, 0.09, 0.06, 0.13, 0.13, 0.13, 0.13],
+    // Round 1: [pick, times that rate], a straight line in between. A deal is rarest at the top: on the 16 draft days from 2011 to 2026 the
+    // first pick never moved, picks 2 to 5 moved 0.4 times a year, 6 to 10 once, 11 to 20 1.1 times and 21 to 32 2.7 times.
+    dealTop: [[1, 0.04], [2, 0.28], [5, 0.52], [8, 1.3], [15, 0.5], [22, 1.05], [32, 1.65]],
+    // Nobody calls to gain next to nothing: a deal with less room than this share of the pick's value is less likely. Round 1 only, where
+    // moves of one or two spots cost little (tuned with overconfidence so that teams move as far as in the 84 real trades since 2011).
+    effort: [0.03, 0, 0, 0, 0, 0, 0],
     maxPerRound: [12, 12, 12, 10, 10, 10, 10],  // a safety cap only
     attachment: 0.6,        // how much a team on the clock charges for loving its player (share of the gap)
     // How much a buyer pays over the gain it expects, by round. Teams overrate the right to choose (Massey and
     // Thaler, "The Loser's Curse", 2013), and on day 3 the model's own read of the risk is too calm, so these are
-    // fitted: with dealRate they make trade counts, distances and prices match real draft weekends 2018-2023.
-    overconfidence: [1.0, 2.2, 3.2, 4, 4, 4, 4],
+    // fitted: with dealRate they make trade counts, distances and prices match real draft weekends (round 1: 2011-2026, others 2018-2023).
+    overconfidence: [1.8, 2.2, 3.2, 4, 4, 4, 4],
     trust: 0.5,             // share of its own read a team puts on the line when it values players on its board
     eager: 0.15,            // how much below chart a team with a deep tier takes to move back (share of the gap)
     split: 1,               // they settle anywhere between the seller's ask and the buyer's most
@@ -125,10 +134,18 @@ export function buildPicks(teams) {
 export const DEFAULT_MODEL = {
   weights: { 'talent|0': 1.7, 'talent|1': 1.05, 'talent|2': 0.9, 'offboard|1': -1, 'offboard|2': -2, 'taken|0': -0.6,
     'taken|1': -0.6, 'taken|2': -0.8, 'scarce|0': -0.5, 'scarce|1': -0.4, 'scarce|2': -0.2, 'need|exp_now|0': 0.15,
-    'need|snap|0': -0.2, 'need|ped|0': -0.15, 'qb|prod|early': -0.3, 'pos|K|0': -6, 'pos|P|0': -6, 'pos|LS|0': -8,
+    'need|snap|0': -0.2, 'need|ped|0': -0.15, 'qb|r1': 1, 'qb|r2': 1, 'qb|late': 1, 'pos|K|0': -6, 'pos|P|0': -6, 'pos|LS|0': -8,
     'pos|K|1': -3, 'pos|P|1': -3, 'pos|LS|1': -5, 'pos|LS|2': -1.5, 'ath': 0.3 },
   noise: TUNING.noise,
 };
+
+// A team's needs before the draft (ai/model.js teamNeeds), and in the middle of one, up to a pick: without what the team already took.
+export const needsOf = (D, team) => { const model = D.ai_model ?? DEFAULT_MODEL; return teamNeeds(compile(model), teamFacts(D.teams.teams[team], model)); };
+export function needsNow(state, team, before = state.next) {
+  const taken = {};
+  for (const p of state.picks.slice(0, before)) if (p.owner === team && p.player != null) taken[state.P[p.player].group] = (taken[state.P[p.player].group] ?? 0) + 1;
+  return teamNeeds(state.C, state.T[team], taken);
+}
 
 // noise: false gives the AI's single most likely draft (no random views, no day noise, no trades).
 // record: true keeps what each team weighed at its pick (state.record, see weigh()), for the export. It doesn't change the draft.
@@ -161,9 +178,10 @@ export function newDraft({ prospects, teams, chart, model = DEFAULT_MODEL, marke
   const state = {
     r, value, prospects, teams, teamIds, declared, userTeams: new Set(userTeams),
     picks: buildPicks(teams), next: 0, taken: new Map(), C, P, T, shared, own, scE, dayScale: nz.day, dayNoise: on, tuning: tr, charts,
+    plan: { ...TUNING.plan, ...(model.plan ?? {}) },
     utilityFn: utility, baseFn: baseUtility, base: {},
-    dynW: [0, 1, 2].map(b => ({ taken: C.w[C.idx[`taken|${b}`]], run: C.w[C.idx[`run|${b}`]], scarce: C.w[C.idx[`scarce|${b}`]] })),
-    again: Object.fromEntries(GROUPS.map(g => [g, C.w[C.idx[`again|${g}`]]])),
+    dynW: [0, 1, 2].map(b => ({ run: C.w[C.idx[`run|${b}`]], scarce: C.w[C.idx[`scarce|${b}`]] })),
+    took: Object.fromEntries(GROUPS.map(g => [g, [1, 1, 2, 3, 4, 5, 6, 7].map(round => tookTerms(C, g, round))])), qbTop: C.w[C.idx['pos|QB|top']],
     teamTaken: Object.fromEntries(teamIds.map(t => [t, {}])), recent: [], tradeLog: [], tradesThisRound: 0, round: 1,
     future: Object.fromEntries(teamIds.map(t => [t, (teams.teams[t].future_picks ?? []).map(f => ({ ...f, owner: t }))])),
     year: year ?? teams.draft_year ?? 2027, trades: trades && noise, firm: {}, clock: { pick: -1, used: 0 }, calls: [], callLog: [], offerLog: [],
@@ -199,7 +217,7 @@ export function candidates(state) {
 
 const fbuf = [];
 // A team's utility for player i at the current pick, without the day's noise. The part that doesn't change during
-// the draft (everything but runs, scarcity and what the team already took) is cached per team, player and round
+// the draft (everything but runs, scarcity, what the team already took and how early the pick is) is cached per team, player and round
 // slot (model.js slotOf), so a whole draft stays fast.
 export function baseUtility(state, team, i, s) {
   let base = state.base[team];
@@ -212,23 +230,29 @@ export function baseUtility(state, team, i, s) {
   return u;
 }
 
-export function utility(state, team, i, round, groupRank, extraTaken = null) {
+export function utility(state, team, i, round, groupRank, overall = state.picks[state.next]?.overall) {
   const b = bucketOf(round);
   const P = state.P[i];
   const u = baseUtility(state, team, i, slotOf(round));
-  const tk = (extraTaken ?? state.teamTaken[team])[P.group] ?? 0;
+  const tk = state.teamTaken[team][P.group] ?? 0;
   let run = 0;
   for (const g of state.recent) if (g === P.group) run++;
-  const W = state.dynW[b];
-  return u + (tk ? W.taken * tk + state.again[P.group] : 0) + W.run * Math.min(4, run) + W.scarce * Math.log(groupRank);
+  const W = state.dynW[b], [each, once] = state.took[P.group][round];
+  const top = round === 1 && P.group === 'QB' ? state.qbTop * topOf(overall) : 0;
+  return u + top + (tk ? each * tk + once : 0) + W.run * Math.min(4, run) + W.scarce * Math.log(groupRank);
 }
 
-// Ranked choices for a team at this pick (no day noise): [{ i, s }], s = utility.
+// How the team on the clock scores the players it looks at, before the day's draw: [{ i, gr, wait, s }]. s = utility plus what it saves by
+// waiting for its next pick, when that is close (wait, 0 or below).
+function scores(state, team) {
+  const { round } = state.picks[state.next], list = candidates(state), wait = waiting(state, team, list);
+  return list.map(({ i, gr }) => ({ i, gr, wait: wait?.[i] ?? 0, s: utility(state, team, i, round, gr) + (wait?.[i] ?? 0) }));
+}
+
+// Ranked choices for a team at this pick (no day noise): [{ i, s }].
 export function choices(state, team, n = 10) {
-  const pick = state.picks[state.next];
-  if (!pick) return [];
-  return candidates(state).map(({ i, gr }) => ({ i, s: utility(state, team, i, pick.round, gr) }))
-    .sort((a, b) => b.s - a.s).slice(0, n);
+  if (!state.picks[state.next]) return [];
+  return scores(state, team).sort((a, b) => b.s - a.s).slice(0, n);
 }
 
 function aiChoose(state, team) {
@@ -237,11 +261,10 @@ function aiChoose(state, team) {
   if (pick.target != null && !state.taken.has(pick.target) && state.declared[pick.target]) return pick.target;
   let best = null, bs = -Infinity;
   if (state.record) state.luck = new Map();
-  for (const { i, gr } of candidates(state)) {
+  for (const { i, s } of scores(state, team)) {
     const luck = state.dayNoise ? state.scE * (state.dayScale?.[pick.round - 1] ?? 1) * state.r.gumbel() : 0;
-    const s = utility(state, team, i, pick.round, gr) + luck;
     state.luck?.set(i, luck);
-    if (s > bs) { bs = s; best = i; }
+    if (s + luck > bs) { bs = s + luck; best = i; }
   }
   return best;
 }
@@ -251,17 +274,17 @@ function aiChoose(state, team) {
 // parts of his score (ai/why.js). At your own pick it is what the AI would weigh for your team.
 function weigh(state, i, top = 8) {
   const { owner: team, round } = state.picks[state.next];
-  const all = candidates(state).map(({ i, gr }) => ({ i, gr, score: utility(state, team, i, round, gr) }));
+  const all = scores(state, team).map(({ i, gr, wait, s }) => ({ i, gr, wait, score: s }));
   if (!all.some(x => x.i === i)) {         // a person can take someone the AI doesn't look at
     const ahead = state.look.slice(0, state.look.indexOf(i)).filter(n => state.P[n].group === state.P[i].group && state.declared[n] && !state.taken.has(n));
-    all.push({ i, gr: ahead.length + 1, score: utility(state, team, i, round, ahead.length + 1) });
+    all.push({ i, gr: ahead.length + 1, wait: 0, score: utility(state, team, i, round, ahead.length + 1) });
   }
   all.sort((a, b) => b.score - a.score);
   const spread = Math.max(0.05, state.scE * (state.dayScale?.[round - 1] ?? 1));
   const odds = all.map(x => Math.exp((x.score - all[0].score) / spread)), sum = odds.reduce((a, b) => a + b, 0);
   const next = state.ordered.find(n => state.declared[n] && !state.taken.has(n));
   const list = all.map((x, n) => ({ ...x, place: n + 1, chance: odds[n] / sum })).filter((x, n) => n < top || x.i === i || x.i === next)
-    .map(x => ({ ...x, parts: parts(state, team, x.i, round, x.gr, state.luck?.get(x.i) ?? 0) }));
+    .map(x => ({ ...x, parts: parts(state, team, x.i, round, x.gr, x.wait, state.luck?.get(x.i) ?? 0) }));
   return { considered: all.length, drawn: !!state.luck, list };
 }
 
@@ -396,8 +419,8 @@ export function explainPick(state, k) {
   if (pick?.player == null) return [];
   const i = pick.player, team = pick.owner, P = state.P[i], T = state.T[team];
   const out = [];
-  const nd = T.need[P.group];
-  if (nd && (nd[5] > 0.8 || nd[2] < -0.8 || nd[8] > 0.8)) out.push(`need at ${P.group}`);
+  const had = state.picks.slice(0, k).some(p => p.owner === team && p.player != null && state.P[p.player].group === P.group);
+  if (!had && needOf(state.C, T, P.group, pick.round) > 0.4) out.push(`need at ${P.group}`);
   if (state.shared[i] + state.own[team][i] > 0.8) out.push('graded him above the public board');
   if (P.athletic > 1) out.push('elite testing');
   if (P.sb) out.push('Senior Bowl');

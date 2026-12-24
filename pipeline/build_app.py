@@ -16,11 +16,11 @@ from players import GROUPS
 sys.path.append(str(ROOT / "tracker"))
 import draft_model  # noqa: E402  chance to declare, pool and places behind the public boards: the same as for the PFF class
 
-# Board files: weight in the consensus (picked by Claude: the newest board counts double).
+# Board files: weight in the consensus (picked by Claude: the board that is itself the average of 26 counts three times).
 BOARDS = [
-    {"file": "cbs-renner_2026-10-14.csv", "label": "CBS Sports (Mike Renner)", "short": "CBS", "date": "2026-10-14", "weight": 2.0},
-    {"file": "nfldraftbuzz_2026-10-15.csv", "label": "NFL Draft Buzz", "short": "Buzz", "date": "fetched 2026-10-15", "weight": 1.0},
-    {"file": "pff_2026-04-28.csv", "label": "PFF", "short": "PFF", "date": "2026-04-28", "weight": 1.0},
+    {"file": "consensus26_2026-12-22.csv", "label": "Consensus of 26 boards (Stick to the Model)", "short": "Cons.", "date": "2026-12-22", "weight": 3.0},
+    {"file": "cbs-renner_2026-12-09.csv", "label": "CBS Sports (Mike Renner)", "short": "CBS", "date": "2026-12-09", "weight": 1.0},
+    {"file": "pfn_2026-12-14.csv", "label": "Pro Football Network", "short": "PFN", "date": "2026-12-14", "weight": 1.0},
 ]
 BOARD_POS = {"ED": "EDGE", "EDGE": "EDGE", "DE": "EDGE", "T": "OT", "OT": "OT", "G": "IOL", "OG": "IOL", "C": "IOL",
              "IOL": "IOL", "DI": "DT", "DT": "DT", "DL": "DT", "HB": "RB", "RB": "RB", "LB": "LB", "CB": "CB",
@@ -111,7 +111,7 @@ def consensus(boards):
             tot += b["weight"] * r
             wsum += b["weight"]
         group = part.bgroup.mode().iloc[0]
-        for lab in ("CBS Sports (Mike Renner)", "PFF"):
+        for lab in ("CBS Sports (Mike Renner)", BOARDS[0]["label"]):
             g = part[part.board == lab].bgroup
             if len(g):
                 group = g.iloc[0]

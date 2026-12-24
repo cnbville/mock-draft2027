@@ -2,7 +2,7 @@
 
 Runs after nfl.py and build_app.py and adds to their files:
 
-  teams.json      per team: the need facts the AI weighs (merged into each group's need entry), the QB on draft
+  teams.json      per team and position: the starters and the need facts the AI weighs; the QB on draft
                   eve, standings (this season projected), scheme, the front office with its draft profile, and the
                   2028 picks it holds
   prospects.json  per player an "ai" block: the model's rank, size, testing, experience, level, all-star games,
@@ -71,6 +71,17 @@ def prospect_ai(prospects, vpick):
     return {rec["id"]: {k: rec[k] for k in keys} | {"combine_invite": None} for rec in recs}
 
 
+def notes(g, starters):
+    """What to know about the starters in 2027: who gets old, whose deal ends, and spots nobody holds."""
+    out = []
+    for p in starters:
+        if p["age"] and p["age"] > asof.DECLINE_AGE[g]:
+            out.append(f"{p['name']} {p['age']:.0f} in {Y}")
+        if p["contract_end"] and p["contract_end"] <= S:
+            out.append(f"{p['name']} contract ends after {S}")
+    return out + ["open starting spot"] * (asof.STARTERS[g] - len(starters))
+
+
 def main():
     teams = json.loads((C.APP_DATA / "teams.json").read_text())
     prospects = json.loads((C.APP_DATA / "prospects.json").read_text())
@@ -81,9 +92,8 @@ def main():
     for t, x in teams["teams"].items():
         b = block[t]
         for g, raw in b["needs"].items():
-            # The fitted need facts sit next to the page's own need entry; its starters list stays.
-            entry = x["needs"].setdefault(g, {"need": 0.0, "starters": raw["starters"], "notes": []})
-            entry.update({f: raw[f] for f in asof.NEED_FEATURES})
+            entry = x.setdefault("needs", {}).setdefault(g, {})
+            entry.update(raw | {"notes": notes(g, raw["starters"])})
         st = dict(b["standing"])
         if x.get("proj_wins") is not None:
             # This season is still being played: its projected record (nfl.py's simulation; computed).

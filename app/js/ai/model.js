@@ -8,14 +8,26 @@
 // (the NFL's board differs from the media's), each team's own view, and the day's call.
 
 export const GROUPS = ['QB', 'RB', 'WR', 'TE', 'OT', 'IOL', 'EDGE', 'DT', 'LB', 'CB', 'S', 'K', 'P', 'LS'];
-export const NEED_FEATURES = ['pay', 'ped', 'snap', 'snap_prev', 'old', 'exp_now', 'exp_next', 'depth', 'open', 'invest', 'prod'];
-const QB_FEATURES = ['prod', 'old', 'exp_now', 'exp_next', 'ped'];
+// What a roster says about a position, for every position but quarterback (pipeline/asof.py). level: how good the starters are, from the
+// owner's PFF files, so only where those are.
+export const NEED_FEATURES = ['pay', 'ped', 'snap', 'snap_prev', 'old', 'exp_now', 'exp_next', 'depth', 'open', 'invest', 'level'];
+// A quarterback plays alone, so his team's need is one number per round: what his level, his age and the quarterbacks drafted lately did to
+// a team's odds of taking one in every draft since 2006 (pipeline/quarterbacks.py). It counts as it is, so its weight should be near 1.
+export const QB_ROUNDS = ['r1', 'r2', 'late'];
+const qbRound = round => QB_ROUNDS[Math.min(round, 3) - 1];
+// A second quarterback in the same draft, as a log of the odds: of the 91 teams that took one in round 1 since 1994, none took another before
+// round 4 and 7 did after it, against 26% of the teams without one (computed; for rounds 1 and 2 as low as "never in 91" allows).
+const QB_AGAIN = { r1: -5, r2: -5, late: -1.4 };
 export const BUCKETS = [[1, 2], [3, 4], [5, 7]];
 export const bucketOf = round => (round <= 2 ? 0 : round <= 4 ? 1 : 2);
 // Round 1 also gets its own talent and position terms on top of rounds 1-2 (the first round is where teams pay
 // for premium positions and quarterbacks). Utility caches keep one slot per round 1, round 2, rounds 3-4, 5-7.
 export const slotOf = round => (round === 1 ? 0 : round === 2 ? 1 : round <= 4 ? 2 : 3);
 export const SLOT_ROUND = [1, 2, 3, 5];
+
+// Quarterbacks go at the very top far more often than late in round 1: in the six drafts the weights come from, 13 of the 30 picks from 1 to 5
+// were quarterbacks and 2 of the 102 from 16 on. 1 at the first pick, 0 at the 32nd and after.
+export const topOf = overall => Math.max(0, 1 - Math.log(overall ?? 32) / Math.log(32));
 
 // The feature list. Names are stable: ai_model.json stores weights by name.
 export function featureNames() {
@@ -25,10 +37,11 @@ export function featureNames() {
     for (const g of GROUPS) out.push(`pos|${g}|${b}`);
     for (const f of NEED_FEATURES) out.push(`need|${f}|${b}`);
   }
-  for (const f of QB_FEATURES) out.push(`qb|${f}|early`, `qb|${f}|late`);
+  for (const r of QB_ROUNDS) out.push(`qb|${r}`);
   for (const g of GROUPS) out.push(`again|${g}`);
   out.push('talent|r1');
   for (const g of GROUPS) out.push(`pos|${g}|r1`);
+  out.push('pos|QB|top');
   out.push('fit|dt_heavy34', 'fit|edge_light34', 'fit|ol_heavy_gap', 'fit|ol_ath_zone', 'fit|cb_speed_man',
     'fit|cb_height_man', 'fit|wr_speed_vertical');
   out.push('gm|pos', 'gm|ath', 'gm|p4', 'gm|senior', 'gm|size', 'gm|sb');
@@ -91,7 +104,7 @@ export function teamFacts(team, model) {
   const nm = model.needs ?? {};
   const need = {};
   for (const g of GROUPS) {
-    const x = team.needs?.[g];
+    const x = g === 'QB' ? null : team.needs?.[g];
     need[g] = NEED_FEATURES.map(f => {
       if (!x || x[f] == null) return 0;
       const mu = nm.mean?.[g]?.[f] ?? 0, sd = nm.sd?.[f] ?? 1;
@@ -104,7 +117,7 @@ export function teamFacts(team, model) {
   const st = team.standing ?? {};
   const hot = fo.new_hc ? 0 : clip(((0.45 - (st.win_pct ?? 0.5)) + (0.45 - (st.win_pct_prev ?? 0.5))) * 2, 0, 1);
   return {
-    abbr: team.abbr, need,
+    abbr: team.abbr, need, qb: { ...team.needs?.QB?.odds },
     front34: sc.front === '34' ? 1 : 0,
     gap: sc.run_scheme === 'gap_power' ? 1 : 0,
     zone: sc.run_scheme === 'outside_zone' || sc.run_scheme === 'inside_zone_duo' || sc.off_family === 'shanahan_wcoast' ? 1 : 0,
@@ -125,7 +138,7 @@ export function compile(model) {
 }
 
 // Sparse feature vector for team T and player facts P at a pick. `dyn` holds the pick's situation:
-// round, how many players of this group the team already took, the run (players of this group in the last 8
+// round, the pick's number (overall), how many players of this group the team already took, the run (players of this group in the last 8
 // picks) and his rank within his group among the players still available.
 export function features(C, T, P, dyn, out = []) {
   out.length = 0;
@@ -135,18 +148,15 @@ export function features(C, T, P, dyn, out = []) {
   const push = (name, v) => { if (v) out.push(I[name], v); };
   push(`talent|${b}`, P.talent);
   push(`offboard|${b}`, P.offboard);
-  push(`taken|${b}`, dyn.taken);
-  if (dyn.taken) push(`again|${g}`, 1); // a second quarterback is far rarer than a second receiver
+  if (g !== 'QB') push(`taken|${b}`, dyn.taken);
+  if (dyn.taken) push(`again|${g}`, g === 'QB' ? QB_AGAIN[qbRound(dyn.round)] : 1);
   push(`run|${b}`, dyn.run);
   push(`scarce|${b}`, Math.log(dyn.groupRank));
   out.push(I[`pos|${g}|${b}`], 1);
-  if (dyn.round === 1) { push('talent|r1', P.talent); out.push(I[`pos|${g}|r1`], 1); }
+  if (dyn.round === 1) { push('talent|r1', P.talent); out.push(I[`pos|${g}|r1`], 1); if (g === 'QB') push('pos|QB|top', topOf(dyn.overall)); }
+  if (g === 'QB') push(`qb|${qbRound(dyn.round)}`, T.qb[qbRound(dyn.round)]);
   const nd = T.need[g];
   if (nd) for (let f = 0; f < NEED_FEATURES.length; f++) if (nd[f]) out.push(I[`need|${NEED_FEATURES[f]}|${b}`], nd[f]);
-  if (g === 'QB' && nd) {
-    const tag = b === 0 ? 'early' : 'late';
-    for (const f of QB_FEATURES) push(`qb|${f}|${tag}`, nd[NEED_FEATURES.indexOf(f)]);
-  }
   if (g === 'DT') push('fit|dt_heavy34', T.front34 * P.wz);
   if (g === 'EDGE') push('fit|edge_light34', -T.front34 * P.wz);
   if (g === 'OT' || g === 'IOL') { push('fit|ol_heavy_gap', T.gap * P.wz); push('fit|ol_ath_zone', T.zone * P.athletic); }
@@ -173,6 +183,29 @@ export function features(C, T, P, dyn, out = []) {
   push('hot_senior', T.hot * P.senior);
   push('new_gm_talent', T.newGm * P.talent);
   return out;
+}
+
+// What the team's roster does to its odds of taking this position in this round, as a log: 0 is an average need, +0.7 doubles the odds.
+export function needOf(C, T, g, round) {
+  if (g === 'QB') return (C.w[C.idx[`qb|${qbRound(round)}`]] ?? 0) * (T.qb[qbRound(round)] ?? 0);
+  const b = bucketOf(round);
+  return (T.need[g] ?? []).reduce((s, v, n) => s + C.w[C.idx[`need|${NEED_FEATURES[n]}|${b}`]] * v, 0);
+}
+
+// What the players a team already took at a position in this draft do to its score for another one there: [for each of them, once].
+export function tookTerms(C, g, round) {
+  const w = name => C.w[C.idx[name]] ?? 0;
+  return g === 'QB' ? [0, w('again|QB') * QB_AGAIN[qbRound(round)]] : [w(`taken|${bucketOf(round)}`), w(`again|${g}`)];
+}
+
+// A team's needs in rounds 1 and 2, biggest first: [{ g, x }]. x: how many times as likely as an average team its roster makes it to take the
+// position there (1 is average, 2 twice as likely). taken: what it already took in this draft, { group: count }. Kickers, punters and long
+// snappers come last, because hardly anyone spends an early pick on one. The screens and the export show this, so they agree with the AI.
+const SPECIAL = ['K', 'P', 'LS'];
+export function teamNeeds(C, T, taken = {}) {
+  const took = g => { const [each, once] = tookTerms(C, g, 1); return taken[g] ? each * taken[g] + once : 0; };
+  return GROUPS.map(g => ({ g, x: Math.exp((needOf(C, T, g, 1) + needOf(C, T, g, 2)) / 2 + took(g)) }))
+    .sort((a, b) => SPECIAL.includes(a.g) - SPECIAL.includes(b.g) || b.x - a.x);
 }
 
 export function dot(w, f) {

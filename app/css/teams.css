@@ -116,7 +116,10 @@
 .v-teams .tm-need.spec{opacity:.82}
 .v-teams .tm-need-g{display:grid;gap:4px;justify-items:start}
 .v-teams .tm-need-g small{font-size:12px;color:var(--fg3);line-height:1.2}
-.v-teams .tm-need-bar{height:8px;margin-top:8px;border-radius:9px;background:rgba(255,255,255,.12);overflow:hidden}
+.v-teams .tm-need-x{display:grid;gap:6px;margin-top:8px}
+.v-teams .tm-need-x small{font-size:12px;color:var(--fg3);font-variant-numeric:tabular-nums}
+.v-teams .tm-need-bar{position:relative;height:8px;border-radius:9px;background:rgba(255,255,255,.12);overflow:hidden}
+.v-teams .tm-need-bar::after{content:"";position:absolute;left:50%;top:0;width:2px;margin-left:-1px;height:100%;background:rgba(10,12,18,.75)}
 .v-teams .tm-need-bar i{display:block;height:100%;border-radius:9px;background:linear-gradient(90deg, color-mix(in oklab, var(--accent) 60%, #fff), #fff)}
 .v-teams .tm-need-who{display:grid;gap:6px;min-width:0}
 .v-teams .tm-starter b{display:block;font-size:14px}

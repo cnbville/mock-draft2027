@@ -6,12 +6,12 @@
 // plus a share of what it loses in players beyond the chart (a deep tier makes it cheap; a player it loves makes
 // it dear). A deal is possible when the buyer's most is above the seller's ask. The buyer pays in later picks
 // this year or 2028 picks, and the seller sometimes hands back a later pick to even it out. Which possible deals
-// get done is friction, set per round so the counts match real draft weekends 2018-2025.
+// get done is friction, set per round, and in round 1 per pick, so the counts match real draft weekends.
 // A few trades a year send a veteran for a pick; those are here too.
 
 import { buyerMax, sellerAsk, findPackage, spareAssets, giveBacks, assetValue, invalidate, label, isCurrent, isFuture, isPlayer,
   picksOf } from './market.js';
-import { NEED_FEATURES } from './model.js';
+import { NEED_FEATURES, needOf } from './model.js';
 
 // How keen a team is to trade, against the league (1 = average), from its GM's record when known.
 export function propensity(state, team, side) {
@@ -80,6 +80,14 @@ export function workableDeals(state, k, s, { buyers = null, extraMargin = 0 } = 
   return out.sort((x, y) => y.room / Math.max(1, y.sa.ask) - x.room / Math.max(1, x.sa.ask));
 }
 
+// The value at x on a line through [[x, y], ...], flat beyond its ends.
+export function onLine(points, x) {
+  const n = points.findIndex(p => p[0] >= x);
+  if (n <= 0) return n ? points.at(-1)[1] : points[0][1];
+  const [[x0, y0], [x1, y1]] = points.slice(n - 1, n + 1);
+  return y0 + (y1 - y0) * (x - x0) / (x1 - x0);
+}
+
 // One trade check at the pick on the clock. Returns the trade logged, or null.
 export function tryMarket(state) {
   const k = state.next;
@@ -100,9 +108,9 @@ export function tryMarket(state) {
     });
     if (!pkg) continue;
     // Friction: a workable deal still needs both sides to make the call and agree in time. Teams with more
-    // room are keener.
-    const keen = Math.min(1, d.room / Math.max(1, 0.25 * d.bm.gap));
-    const p = tr.dealRate[round - 1] * propensity(state, d.b, 'up') * propensity(state, s, 'down') * keen;
+    // room are keener, against the price and against what the pick is worth.
+    const keen = Math.min(1, d.room / Math.max(1, 0.25 * d.bm.gap)) * Math.min(1, d.room / Math.max(1e-9, tr.effort[round - 1] * assetValue(state, '_market', k)));
+    const p = tr.dealRate[round - 1] * (round === 1 ? onLine(tr.dealTop, pk.overall) : 1) * propensity(state, d.b, 'up') * propensity(state, s, 'down') * keen;
     if (state.r() >= p) continue;
     executeTrade(state, d.b, s, [d.j, ...pkg.extras], [k, ...pkg.back],
       d.bm.isQB ? 'moved up for a quarterback' : d.sa.loss < 0.5 * d.sa.gap ? 'moved down from a deep tier' : '');
@@ -114,8 +122,9 @@ export function tryMarket(state) {
   return null;
 }
 
-// Veteran-for-pick trades (about 2 a year, 2018-2025). The team on the clock gives this pick for a starter at a
-// position it badly needs, from a team that has his replacement in mind or can't pay him next year.
+// Veteran-for-pick trades (about 2 a year, 2018-2025). The team on the clock gives this pick for a starter at a position it needs, from a
+// team that doesn't need him as much: it has his replacement in mind or can't pay him next year. A team's own quarterback stays, unless it
+// took a new one in round 1 of this draft (as Arizona did with Josh Rosen in 2019).
 // The veteran's value is estimated: the market value of the pick his role, age and pedigree are worth, less a bit
 // for his contract.
 export function vetValue(v) {
@@ -124,38 +133,31 @@ export function vetValue(v) {
   return slot;
 }
 
-function needScore(state, team, g, round) {
-  const nd = state.T[team]?.need?.[g];
-  if (!nd) return 0;
-  const b = round <= 2 ? 0 : round <= 4 ? 1 : 2;
-  const w = state.C.w, I = state.C.idx;
-  return NEED_FEATURES.reduce((s, f, n) => s + (w[I[`need|${f}|${b}`]] ?? 0) * nd[n], 0);
-}
-
 export function tryVeteran(state) {
   const tr = state.tuning;
   if (!tr.vetRate) return false;
   const k = state.next, pk = state.picks[k], s = pk.owner, round = pk.round;
   if (round > 4 || state.r() >= tr.vetRate[round - 1]) return false;
-  // Its biggest need by the fitted need weights.
-  const groups = Object.keys(state.T[s].need).filter(g => !['K', 'P', 'LS'].includes(g));
-  const scored = groups.map(g => [g, needScore(state, s, g, round)]).sort((a, b) => b[1] - a[1]);
-  const [g] = scored[0];
+  const needs = Object.keys(state.T[s].need).filter(g => !['K', 'P', 'LS'].includes(g)).map(g => [g, needOf(state.C, state.T[s], g, round)]).filter(([, x]) => x > 0);
   const year = state.year;
-  let best = null;
-  for (const v of state.teamIds) {
+  const replaced = v => state.picks.some(p => p.round === 1 && p.owner === v && p.player != null && state.P[p.player].group === 'QB');
+  const offers = [];
+  for (const [g, need] of needs) for (const v of state.teamIds) {
     if (v === s || state.userTeams.has(v)) continue;
     const st = state.teams.teams[v].needs?.[g]?.starters ?? [];
-    if (needScore(state, v, g, round) > 0) continue;        // the other team needs him too
+    if (g === 'QB' ? !replaced(v) : needOf(state.C, state.T[v], g, round) > 0) continue;        // the other team needs him too
     for (const p of st) {
       if (state.vetsMoved?.has(p.name) || p.age == null || p.age < 24 || p.age > 30 || (p.snap_share ?? 0) < 0.55) continue;
       if (p.contract_end != null && p.contract_end > year) continue;   // only players due a new deal
       const slot = vetValue(p);
       const val = 0.8 * state.charts.per._market.chart(slot);
-      if (!best || val > best.val) best = { v, p, val, slot };
+      offers.push({ v, p, g, val, pull: val * need });
     }
   }
-  if (!best) return false;
+  if (!offers.length) return false;
+  // Who is really for sale differs from year to year: the better he is and the more the team needs him, the likelier it is him (estimated).
+  let x = state.r() * offers.reduce((a, o) => a + o.pull, 0);
+  const best = offers.find(o => (x -= o.pull) <= 0) ?? offers.at(-1), { g } = best;
   const pv = assetValue(state, best.v, k), ps = assetValue(state, s, k);
   // The veteran's team wants the pick to be worth him; the buyer pays more for a big need (estimated 30%).
   const sellerNeed = best.val * (1 + tr.margin) - pv;
@@ -169,9 +171,12 @@ export function tryVeteran(state) {
   executeTrade(state, s, best.v, [k, ...pkg.extras], [asset, ...pkg.back], `traded for a veteran ${g}`);
   // Needs change: the buyer's need at his position eases, the seller's grows (estimated sizes).
   const sn = state.T[s].need[g], vn = state.T[best.v].need[g];
-  for (let n = 0; n < sn.length; n++) sn[n] *= 0.5;
-  vn[NEED_FEATURES.indexOf('snap')] -= 1;
-  vn[NEED_FEATURES.indexOf('open')] += 1;
+  if (g === 'QB') for (const r of Object.keys(state.T[s].qb)) state.T[s].qb[r] -= 2;
+  else {
+    for (let n = 0; n < sn.length; n++) sn[n] *= 0.5;
+    vn[NEED_FEATURES.indexOf('snap')] -= 1;
+    vn[NEED_FEATURES.indexOf('open')] += 1;
+  }
   delete state.base[s]; delete state.base[best.v];
   invalidate(state, [s, best.v]);
   return true;

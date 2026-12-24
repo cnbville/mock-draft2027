@@ -8,11 +8,12 @@ export const PARTS = [
   ['model', 'Draft model', 'What his rank in the draft model changes, next to the boards. The sign was fitted on real drafts, so it can be a plus for a player the model likes less.'],
   ['offboard', 'Not on a board', 'What it costs him that no public board lists him.'],
   ['position', 'Position', 'How early teams take his position in this round, from real drafts.'],
-  ['need', 'Need', 'How much the team needs his position: pay, age, expiring deals, snaps, depth, recent picks and how its quarterback plays.'],
+  ['need', 'Need', 'How much the team needs his position: pay, age, expiring deals, snaps, depth, recent picks and, with PFF files, how good the starters are. For a quarterback: how the team\'s own one plays, his age and who it drafted behind him, from every draft since 2006.'],
   ['scheme', 'Scheme', 'How his size and speed fit what the team runs.'],
   ['gm', 'GM', 'What the team\'s draft lead tends to take: positions, testing, age, size, big schools, Senior Bowl players.'],
   ['player', 'The player', 'Testing, size, class, level, all-star games and reported injuries or trouble.'],
   ['now', 'So far', 'What happened in this draft: a run on his position, better players at his position still there, and what the team already took.'],
+  ['wait', 'Can wait', 'Only when the team picks again within 24 picks: what it saves by waiting, if he would probably still be there. So the one who won\'t last goes first.'],
   ['league', 'League view', 'Random, drawn once per draft for each player: how all teams together see him compared with the boards.'],
   ['scouts', 'Own scouts', 'Random, drawn once per draft for each player and team: how this team sees him compared with the league.'],
   ['luck', 'The day', 'Random, drawn for every player at every pick: the call in the room.'],
@@ -20,12 +21,13 @@ export const PARTS = [
 const KIND = { talent: 'board', new_gm_talent: 'board', model_gap: 'model', offboard: 'offboard', pos: 'position', need: 'need', qb: 'need', fit: 'scheme', gm: 'gm',
   taken: 'now', again: 'now', run: 'now', scarce: 'now' };
 
-// The parts of utility(state, team, i, round, groupRank), by key. `luck` is the day's draw, when there was one.
-export function parts(state, team, i, round, groupRank, luck = 0) {
+// The parts of utility(state, team, i, round, groupRank), by key, plus what the team saves by waiting (market.js) and the day's draw, when there was one.
+export function parts(state, team, i, round, groupRank, wait = 0, luck = 0) {
   const P = state.P[i], C = state.C, out = Object.fromEntries(PARTS.map(([k]) => [k, 0]));
   const run = Math.min(4, state.recent.filter(g => g === P.group).length);
-  const f = features(C, state.T[team], P, { round: SLOT_ROUND[slotOf(round)], taken: state.teamTaken[team][P.group] ?? 0, run, groupRank }, []);
+  const f = features(C, state.T[team], P, { round: SLOT_ROUND[slotOf(round)], overall: state.picks[state.next]?.overall, taken: state.teamTaken[team][P.group] ?? 0, run, groupRank }, []);
   for (let n = 0; n < f.length; n += 2) out[KIND[C.names[f[n]].split('|')[0]] ?? 'player'] += C.w[f[n]] * f[n + 1];
+  out.wait = wait;
   out.league = state.shared[i];
   out.scouts = state.own[team][i];
   out.luck = luck;

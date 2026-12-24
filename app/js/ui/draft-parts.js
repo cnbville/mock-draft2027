@@ -7,7 +7,7 @@ import { logo, teamArt } from './art.js';
 import { face } from './face.js';
 import { pill, src } from './parts.js';
 import { ht, num, pct, plural, posName, posPlural, classShort } from './fmt.js';
-import { classRanks } from '../draft.js';
+import { classRanks, needsNow } from '../draft.js';
 import { assetValue, label } from '../ai/market.js';
 import { draftFile } from '../draft-export.js';
 import { fileName } from '../export.js';
@@ -20,12 +20,9 @@ export const exportDraft = (D, S, opts) => save(fileName('mock draft', `seed ${S
 
 export const cap = s => String(s).charAt(0).toUpperCase() + String(s).slice(1);
 
-// A team's needs from teams.json (computed from contracts, snaps and depth), biggest first: [[group, 0..1], ...]
-export function needsOf(D, team) {
-  const nd = D.teams.teams[team]?.needs ?? {};
-  return Object.entries(nd).map(([g, v]) => [g, v?.need ?? 0]).sort((a, b) => b[1] - a[1]);
-}
-export const needWord = v => (v >= 0.6 ? 'High' : v >= 0.35 ? 'Medium' : 'Low');
+// Needs come from the draft AI (ai/model.js): how many times as likely as an average team it is to take the position early. In a bar, half is average.
+export const needBar = x => 100 * x / (1 + x);
+export const needWord = x => (x >= 1.3 ? 'High' : x >= 0.9 ? 'Medium' : 'Low');
 
 // The hit-rate band for a position at a pick (published draft history, computed rates).
 export function hitBand(D, group, pick) {
@@ -120,17 +117,17 @@ export function quickRead(S, D, k) {
   const rank = classRanks(S).get(pk.player);
   const ratio = S.value(rank) / Math.max(1e-9, S.value(pk.overall));
   let step = ratio >= 1.5 ? 0 : ratio >= 1.2 ? 1 : ratio >= 1.05 ? 2 : ratio >= 0.95 ? 3 : ratio >= 0.85 ? 4 : ratio >= 0.7 ? 5 : ratio >= 0.5 ? 6 : 7;
-  const needs = needsOf(D, pk.owner);
-  const nIdx = needs.findIndex(([g]) => g === p.group);
-  const nVal = nIdx >= 0 ? needs[nIdx][1] : 0;
-  if (nIdx >= 0 && nIdx < 3) step -= 1; else if (nVal < 0.2) step += 1;
+  const needs = needsNow(S, pk.owner, k);
+  const nIdx = needs.findIndex(n => n.g === p.group);
+  const nVal = needs[nIdx].x;
+  if (nIdx < 3) step -= 1; else if (nVal < 0.7) step += 1;
   const grade = LETTERS[Math.max(0, Math.min(LETTERS.length - 1, step))];
   const d = pk.overall - rank;
   const value = d > 0 ? `He was No. ${rank} in this class, so pick ${pk.overall} is ${d} spot${d === 1 ? '' : 's'} of value.`
     : d === 0 ? `He went right at his class rank, No. ${rank}.` : `He was No. ${rank} in this class, so this is a reach of ${-d} spot${d === -1 ? '' : 's'}.`;
   const t = nick(pk.owner);
-  const need = nIdx >= 0 && nIdx < 3 ? `${posName(p.group)} is the ${t}' No. ${nIdx + 1} need.`
-    : nVal >= 0.35 ? `${posName(p.group)} is a real need for the ${t}.` : `${posName(p.group)} was not a big need for the ${t}.`;
+  const need = nIdx < 3 ? `${posName(p.group)} is the ${t}' No. ${nIdx + 1} need.`
+    : nVal >= 1 ? `${posName(p.group)} is a real need for the ${t}.` : `${posName(p.group)} was not a big need for the ${t}.`;
   const band = hitBand(D, p.group, pk.overall);
   const good = (band.rates.good_starter ?? 0) + (band.rates.pro_bowl ?? 0);
   const hist = `Of ${posPlural(p.group).toLowerCase()} taken at picks ${band.lo}-${band.hi} from 2000 to 2021, ${pct(good)} became good starters or better.`;

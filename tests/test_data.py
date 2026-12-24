@@ -93,6 +93,22 @@ class AppData(unittest.TestCase):
         dist = self.T["teams"][self.T["order"][0]]["slot_dist"]
         self.assertEqual(sum(dist), self.T["sims"])
 
+    def test_quarterbacks(self):
+        """Every team has its real quarterback, also when he is hurt, and the odds the draft AI uses."""
+        T = self.T["teams"]
+        for t, x in T.items():
+            self.assertEqual(sorted(x["needs"]["QB"]["odds"]), ["late", "r1", "r2"], t)
+        known = [t for t, x in T.items() if x["qb"]["starter"]]
+        self.assertGreaterEqual(len(known), 29)
+        self.assertEqual(T["SEA"]["qb"]["starter"], "Sam Darnold")
+        if self.T["as_of"].startswith("2026-12"):                # hurt in December 2026, and still the starters
+            self.assertEqual(T["PHI"]["qb"]["starter"], "Jalen Hurts")
+            self.assertIn("Micah Parsons", [s["name"] for s in T["GB"]["needs"]["EDGE"]["starters"]])
+        # Learned from 21 drafts, and better than one chance for all on drafts it didn't see.
+        Q = json.loads((ROOT / "data" / "qb-need.json").read_text())["test"]["r1"]
+        self.assertEqual(Q["teams"], 21 * 32)
+        self.assertLess(Q["log_loss"], 0.75 * Q["log_loss_same_chance_for_all"])
+
     def test_built_in_games(self):
         # The page's fallback when it can't fetch live games: this season and last, every team in both.
         season = self.T["draft_year"] - 1

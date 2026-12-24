@@ -21,6 +21,7 @@ TEAMS = sorted(["ARI", "ATL", "BAL", "BUF", "CAR", "CHI", "CIN", "CLE", "DAL", "
                 "JAX", "KC", "LV", "LAC", "LA", "MIA", "MIN", "NE", "NO", "NYG", "NYJ", "PHI", "PIT", "SEA", "SF",
                 "TB", "TEN", "WAS"])
 FIX = {"LAR": "LA", "STL": "LA", "SD": "LAC", "OAK": "LV", "GNB": "GB", "KAN": "KC", "NWE": "NE", "NOR": "NO",
+       "ARZ": "ARI", "BLT": "BAL", "CLV": "CLE", "HST": "HOU", "SL": "LA",         # the rosters of 2003 to 2015
        "SFO": "SF", "TAM": "TB", "RAM": "LA", "SDG": "LAC", "LVR": "LV", "JAC": "JAX", "WSH": "WAS"}
 NICK = {"Cardinals": "ARI", "Falcons": "ATL", "Ravens": "BAL", "Bills": "BUF", "Panthers": "CAR", "Bears": "CHI",
         "Bengals": "CIN", "Browns": "CLE", "Cowboys": "DAL", "Broncos": "DEN", "Lions": "DET", "Packers": "GB",
@@ -74,6 +75,45 @@ def snap_share(S):
     by_name = sn.groupby(["k", "team"]).share.sum()
     by_name = by_name / pd.Series([games.get(t, 17) for _, t in by_name.index], index=by_name.index)
     return by_id, by_name
+
+
+@lru_cache(maxsize=None)
+def when_active(S):
+    """{player: (median share of the snaps in the games he played, how many games)} in season S, over all his teams, and the games so far."""
+    f = HIST / f"snaps_{S}.csv"
+    if not f.exists() or f.stat().st_size < 1000:
+        return {}, 0
+    sn = pd.read_csv(f, low_memory=False)
+    sn = sn[sn.game_type == "REG"] if "game_type" in sn else sn
+    sn["share"] = np.where(sn.position.isin(["K", "P", "LS"]), sn.st_pct, sn[["offense_pct", "defense_pct"]].max(axis=1)).astype(float)
+    g = sn[sn.share > 0].groupby("pfr_player_id").share
+    return dict(zip(g.median().index, zip(g.median(), g.count()))), int(sn.groupby("team").game_id.nunique().max())
+
+
+HURT = ["R01", "R04", "R05", "R48", "R49"]      # injured reserve, physically unable to perform, non-football injury
+
+
+def roles(ro, S):
+    """The share of the snaps each player gets when he is healthy: a starter who got hurt is still the starter, and the man who stood in for
+    him is not. From his games this season and last (computed; the cut-offs are estimated)."""
+    now, games = when_active(S)
+    before, _ = when_active(S - 1)
+    out = []
+    for r in ro.itertuples():
+        share, n = now.get(r.pfr_id, (0.0, 0))
+        prev, m = before.get(r.pfr_id, (0.0, 0))
+        prev = prev if m >= 6 else r.share_prev
+        role = r.share
+        if r.status != "DEV":                                   # the practice squad has no starters
+            if n:
+                role = max(role, min(share, prev))              # hurt for a while, or came from another team during the season
+            reserve = r.status == "RES"
+            if games - n >= 4 and (reserve or r.pay_pct >= 0.5):  # out for long: what he was before counts like four games
+                role = max(role, (share * n + prev * 4) / (n + 4))
+            if reserve and n >= 3:                              # a new starter who got hurt
+                role = max(role, share * n / (n + 2))
+        out.append(min(1.0, role))
+    return out
 
 
 @lru_cache(maxsize=None)
@@ -201,31 +241,9 @@ def players_asof(Y, S=None, roster_file=None):
             ro.loc[part.index, "pay_pct"] = [float((pool < v).mean()) if pd.notna(v) else 0.0 for v in part.apy_cap_pct]
     ro["pay_pct"] = ro.pay_pct.fillna(0.0)
     ro["pedigree"] = np.where(ro.draft_number.notna(), 1 - ro.draft_number.clip(upper=260) / 260, 0.15)
+    ro["role"] = roles(ro, S)
+    ro["hurt"] = (ro.status == "RES") & ro.status_description_abbr.isin(HURT) if "status_description_abbr" in ro else False
     return ro.copy()
-
-
-@lru_cache(maxsize=None)
-def qb_epa(S):
-    """Passing plus rushing EPA and plays for each QB in season S (computed from nflverse player stats)."""
-    st = season_stats(S)
-    if not len(st):
-        return {}
-    q = st[st.position == "QB"].copy()
-    plays = q.attempts.fillna(0) + q.sacks_suffered.fillna(0) + q.carries.fillna(0)
-    epa = q.passing_epa.fillna(0) + q.rushing_epa.fillna(0)
-    return {i: (float(e), float(p)) for i, e, p in zip(q.player_id, epa, plays)}
-
-
-def qb_level(gsis, S):
-    """EPA per play over the last two seasons, the one before at half weight, so a QB hurt for part of a season
-    or a season in progress is judged on more than a few games (weights estimated). None under 100 plays."""
-    num = den = 0.0
-    for lag, w in ((0, 1.0), (1, 0.5)):
-        e = qb_epa(S - lag).get(gsis)
-        if e:
-            num += w * e[0]
-            den += w * e[1]
-    return num / den if den >= 100 else None
 
 
 def recent_picks(Y):
@@ -238,24 +256,29 @@ def recent_picks(Y):
     return d.groupby(["team", "group"]).size().to_dict()
 
 
-NEED_FEATURES = ["pay", "ped", "snap", "snap_prev", "old", "exp_now", "exp_next", "depth", "open", "invest", "prod"]
+NEED_FEATURES = ["pay", "ped", "snap", "snap_prev", "old", "exp_now", "exp_next", "depth", "open", "invest"]
 
 
 def need_features(Y, S=None, roster_file=None):
-    """One row per team and group with the facts a front office weighs (all as of draft eve)."""
+    """One row per team and group with the facts a front office weighs (all as of draft eve). For quarterbacks `odds` says it all: what the
+    team's situation does to its odds of taking one, learned from every draft since 2006 (quarterbacks.py)."""
+    import quarterbacks as Q
     S = S if S is not None else Y - 1
     ro = players_asof(Y, S, roster_file)
     inv = recent_picks(Y)
+    qb = Q.facts(Y, S, roster_file)
     rows = []
     for t in TEAMS:
         team = ro[ro.team == t]
         for g, n in STARTERS.items():
-            part = team[team.group == g].sort_values(["share", "share_prev", "pay_pct"], ascending=False)
+            part = team[team.group == g].sort_values(["role", "share", "share_prev", "pay_pct"], ascending=False)
+            if g == "QB":       # whose job it is, by games started
+                part = part.loc[(part.gsis_id != qb[t]["id"]).sort_values(kind="stable").index] if qb[t]["id"] else part.iloc[:0]
             st, bench = part.head(n), part.iloc[n:n + 2]
             pad = n - len(st)
             pay = (st.pay_pct.sum()) / n
             ped = (st.pedigree.sum()) / n
-            snap = (st.share.clip(upper=1).sum()) / n
+            snap = (st.role.sum()) / n
             snap_prev = (st.share_prev.clip(upper=1).sum()) / n
             old = float(np.mean([max(0.0, a - DECLINE_AGE[g]) if pd.notna(a) else 0.0 for a in st.age] + [0.0] * pad))
             exp_now = float(((st.end_year <= S).sum() + pad) / n)
@@ -263,16 +286,13 @@ def need_features(Y, S=None, roster_file=None):
             depth = float(np.mean([0.5 * p + 0.3 * d + 0.2 * min(1, s) for p, d, s in
                                    zip(bench.pay_pct, bench.pedigree, bench.share)] or [0.0]))
             # A starting spot is open when no one played much of it (kickers and punters by special-teams snaps).
-            open_ = float((n - (st.share >= (0.15 if g in ("K", "P") else 0.3)).sum()) / n)
-            prod = 0.0
-            if g == "QB" and len(st):
-                e = qb_level(st.gsis_id.iloc[0], S)
-                prod = float(np.clip(e, -0.4, 0.4)) / 0.15 if e is not None else -1.0
+            open_ = float((n - (st.role >= (0.15 if g in ("K", "P") else 0.3)).sum()) / n)
             rows.append({"year": Y, "team": t, "group": g, "pay": pay, "ped": ped, "snap": snap,
                          "snap_prev": snap_prev, "old": old, "exp_now": exp_now, "exp_next": exp_next,
-                         "depth": depth, "open": open_, "invest": float(inv.get((t, g), 0)), "prod": prod,
+                         "depth": depth, "open": open_, "invest": float(inv.get((t, g), 0)),
+                         "odds": Q.odds(qb[t], Y) if g == "QB" else None,
                          "starters": [{"name": p.full_name, "age": None if pd.isna(p.age) else round(float(p.age), 1),
-                                       "snap_share": round(float(p.share), 2),
+                                       "snap_share": round(float(p.share), 2), **({"hurt": True} if p.hurt else {}),
                                        "apy": None if pd.isna(p.apy) else round(float(p.apy), 2),
                                        "contract_end": None if pd.isna(p.end_year) else int(p.end_year),
                                        "draft_pick": None if pd.isna(p.draft_number) else int(p.draft_number)}
@@ -281,23 +301,24 @@ def need_features(Y, S=None, roster_file=None):
 
 
 def qb_situation(Y, S=None, roster_file=None):
-    """The starting QB on draft eve: age, contract, last season's level (EPA per play) and pedigree."""
+    """The team's quarterback on draft eve: age, contract, pedigree, how he has played, and who was drafted behind him in rounds 1-3 lately."""
+    import quarterbacks as Q
     S = S if S is not None else Y - 1
-    ro = players_asof(Y, S, roster_file)
+    ro = players_asof(Y, S, roster_file).set_index("gsis_id")
+    _, by = Q.starts()
     out = {}
-    for t in TEAMS:
-        q = ro[(ro.team == t) & (ro.group == "QB")].sort_values(["share", "pay_pct"], ascending=False)
-        if not len(q):
-            out[t] = {"starter": None}
+    for t, f in Q.facts(Y, S, roster_file).items():
+        young = [d for d in f["drafted"] if norm_name(d["name"]) != norm_name(f["name"] or "")]
+        if not f["id"] or f["id"] not in ro.index:
+            out[t] = {"starter": None, "drafted": young}
             continue
-        p = q.iloc[0]
-        e = qb_level(p.gsis_id, S)
+        p = ro.loc[f["id"]]
         out[t] = {"starter": p.full_name, "age": None if pd.isna(p.age) else round(float(p.age), 1),
                   "contract_end": None if pd.isna(p.end_year) else int(p.end_year),
                   "apy_cap_pct": None if pd.isna(p.apy_cap_pct) else round(float(p.apy_cap_pct), 3),
                   "draft_pick": None if pd.isna(p.draft_number) else int(p.draft_number),
-                  "epa_play": None if e is None else round(float(e), 3),
-                  "snap_share": round(float(p.share), 2)}
+                  "epa_play": round(f["epa_over_average"], 3), "starts": int(by.get((S, t, f["id"]), 0)),
+                  "snap_share": round(float(p.share), 2), **({"hurt": True} if p.hurt else {}), "drafted": young}
     return out
 
 

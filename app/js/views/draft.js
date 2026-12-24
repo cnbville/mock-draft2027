@@ -11,10 +11,10 @@ import { logo, teamArt, roomColors, accentStyle, playerStyle } from '../ui/art.j
 import { face } from '../ui/face.js';
 import { pill, posPill, src, ring, setRing, kpis, outcomeBar, outcomeLegend, chips, seg, teamTile, empty } from '../ui/parts.js';
 import { ht, wt, pct, posName, className, classShort, POS_ORDER } from '../ui/fmt.js';
-import { newDraft, advance, makePick, available, choices, explainPick, classRanks, buildPicks, declineCall, CLOCK } from '../draft.js';
+import { newDraft, advance, makePick, available, choices, explainPick, classRanks, needsNow, buildPicks, declineCall, CLOCK } from '../draft.js';
 import { odds, survival } from '../ai/market.js';
 import { store } from '../store.js';
-import { needsOf, needWord, keyStats, nextOwnPick, tradeRow, quickRead, miniRow, nick, hitBand, exportDraft, EXPORT_TITLE } from '../ui/draft-parts.js';
+import { needBar, needWord, keyStats, nextOwnPick, tradeRow, quickRead, miniRow, nick, hitBand, exportDraft, EXPORT_TITLE } from '../ui/draft-parts.js';
 import { openTradeSheet, openCallSheet, answerCall, callText } from '../ui/draft-trade.js';
 import { recapView } from '../ui/draft-recap.js';
 
@@ -527,14 +527,14 @@ function paintOtc() {
   const mine = S.userTeams.has(pk.owner);
   const left = mine ? (uc && uc.pick === S.next ? uc.left : PICK_MS) : 0;
   const rec = M.D.teams.teams[pk.owner]?.record;
-  const needs = needsOf(M.D, pk.owner).slice(0, 3);
+  const needs = needsNow(S, pk.owner).slice(0, 3);
   const html = String(h`<div class="otc-team">${logo(pk.owner, 76)}<div><p class="label">${mine ? 'You are on the clock' : 'On the clock'}</p><h1 class="wide">${t.name}</h1>
       <p>Pick ${pk.overall} · Round ${pk.round}${pk.owner !== pk.original ? ` · from the ${nick(pk.original)}` : ''}${pk.comp ? ' · compensatory pick (placeholder)' : ''}${rec ? ` · ${rec} this season` : ''}</p></div></div>
     <div class="dr-clock" ${raw(mine ? 'data-uclock' : '')}>${mine
       ? ring(left / PICK_MS, { size: 92, cls: left <= 30000 && !S.paused ? 'live' : '', label: `${clockText(left)} left on your clock${S.paused ? ', paused' : ''}`, inner: h`<b data-time>${clockText(left)}</b><small>${S.paused ? 'paused' : 'your clock'}</small>` })
       : ring(0.28, { size: 92, cls: running && !S.paused ? 'thinking' : '', label: `Pick ${pk.overall}, ${S.paused ? 'paused' : running ? 'picking now' : 'waiting'}`, inner: h`${pk.overall}<small>${S.paused ? 'paused' : running ? 'picking' : 'waiting'}</small>` })}
       <button type="button" class="dr-pause${S.paused ? ' on' : ''}" data-act="${S.paused ? 'resume' : 'pause'}" aria-pressed="${String(!!S.paused)}">${raw(S.paused ? icon('play') : PAUSE_ICON)}${S.paused ? 'Resume' : 'Pause'}</button></div>
-    <div class="needsrow"><span>Biggest needs</span>${needs.map(([g, v]) => pill(g, v >= 0.6 ? 'gold' : ''))}${src('computed', 'From contracts, snaps and depth')}</div>`);
+    <div class="needsrow"><span>Biggest needs</span>${needs.map(n => pill(n.g, needWord(n.x) === 'High' ? 'gold' : ''))}${src('computed', 'From contracts, snaps and depth')}</div>`);
   if (html !== M.lastOtc) { M.otc.innerHTML = html; M.lastOtc = html; }
 }
 
@@ -579,7 +579,7 @@ function feedItem(k) {
   if (k === S.next) {
     return ['now', String(h`<span class="n">${pk.overall}</span>${logo(pk.owner, 32)}<span class="who"><b>${t.name}</b><small>${S.userTeams.has(pk.owner) ? 'You are on the clock' : 'On the clock'}${from}</small></span>${pill('Live', 'live')}`)];
   }
-  const needs = needsOf(D, pk.owner).slice(0, 2).map(([g]) => g).join(', ');
+  const needs = needsNow(S, pk.owner).slice(0, 2).map(n => n.g).join(', ');
   return [`future${mine ? ' mine' : ''}`, String(h`<span class="n">${pk.overall}</span>${logo(pk.owner, 32)}<span class="who"><b>${t.name}</b><small>${mine ? 'Your pick' : `Needs ${needs}`}${from}${pk.comp ? ' · comp. placeholder' : ''}</small></span>`)];
 }
 
@@ -635,7 +635,7 @@ function paintCards() {
   // At your own pick the projection has you taking the AI's top choice, so his "still there" number would mean nothing.
   const ownBest = userTurn() && o ? o.order[0] : null;
   const needTeam = userTurn() ? pk.owner : j != null ? S.picks[j].owner : null;
-  const needTop = needTeam ? new Set(needsOf(D, needTeam).slice(0, 3).map(([g]) => g)) : new Set();
+  const needTop = needTeam ? new Set(needsNow(S, needTeam).slice(0, 3).map(n => n.g)) : new Set();
   const html = list.length ? list.map(i => {
     const p = D.prospects[i];
     const ks = keyStats(p);
@@ -692,7 +692,7 @@ function paintWar() {
   const pk = S.picks[S.next];
   const nx = S.userTeams.size ? nextOwnPick(S, S.userTeams, S.next) : null;
   const focus = userTurn() ? pk.owner : nx != null ? S.picks[nx].owner : [...M.mine][0] ?? pk.owner;
-  const needs = needsOf(D, focus).slice(0, 5);
+  const needs = needsNow(S, focus).slice(0, 5);
   let who = [];
   try {
     if (pk.target != null && !S.taken.has(pk.target)) who = [{ i: pk.target, p: 1 }];
@@ -704,7 +704,7 @@ function paintWar() {
   const trades = S.tradeLog.slice().reverse();
   const html = String(h`<h2>War room <small>${M.mine.size ? nick(focus) : 'Watching'}</small></h2>
     <section><p class="label">Team needs</p>
-      <div class="dr-needm">${needs.map(([g, v]) => h`<div><b>${g}</b><span class="t"><i style="width:${Math.round(v * 100)}%"></i></span><small>${needWord(v)}</small></div>`)}</div>
+      <div class="dr-needm">${needs.map(n => h`<div><b>${n.g}</b><span class="t"><i style="width:${needBar(n.x).toFixed(0)}%"></i></span><small>${needWord(n.x)}</small></div>`)}</div>
       <p class="note">${src('computed', 'From contracts, snaps, age and depth')}</p></section>
     <section><p class="label">Trade calls</p>
       ${S.calls.length ? S.calls.map((c, n) => { const ct = callText(S, c); return h`<div class="dr-offer"><div class="dr-sheethead">${logo(c.team, 36)}<span><b>${c.note}</b><small>You give ${ct.give}. You get ${ct.get}.</small></span></div>

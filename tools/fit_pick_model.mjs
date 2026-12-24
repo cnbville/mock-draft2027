@@ -6,7 +6,7 @@
 //   [--max-pick 2021:64]   only the first 64 picks of 2021 count (its public board has 130 players)
 //   [--final]              after the test, fit the weights that ship on the train and test drafts together
 import fs from 'node:fs';
-import { GROUPS, NEED_FEATURES, compile, features, featureNames, playerFacts, teamFacts, dot } from '../app/js/ai/model.js';
+import { GROUPS, NEED_FEATURES, QB_ROUNDS, compile, features, featureNames, playerFacts, teamFacts, dot } from '../app/js/ai/model.js';
 
 const arg = (k, d) => { const i = process.argv.indexOf(k); return i > 0 ? process.argv[i + 1] : d; };
 const TRAIN = arg('--train', '2024,2025').split(',').map(Number);
@@ -17,6 +17,9 @@ const L2_FOR = (arg('--l2-for', '') || '').split(',').filter(Boolean).map(x => [
 const OUT = arg('--out', null);
 const DIR = arg('--dir', 'build/drafts');
 const FINAL = process.argv.includes('--final');
+// What a quarterback's situation does, and one already taken, is learned from many more drafts (pipeline/quarterbacks.py, model.js), so these
+// weights start from 1, not 0.
+const START = { ...Object.fromEntries(QB_ROUNDS.map(r => [`qb|${r}`, 1])), 'again|QB': 1 };
 // Public medical and character flags: too few flagged players a year to fit, and the boards mostly price them in. Estimated.
 const OFF = ['flag_med', 'flag_char'];
 const MAX_PICK = Object.fromEntries((arg('--max-pick', '') || '').split(',').filter(Boolean).map(x => x.split(':').map(Number)));
@@ -27,11 +30,11 @@ function needStats(years) {
   const vals = {}, all = {};
   for (const Y of years) for (const t of Object.values(load(Y).teams)) for (const g of GROUPS) {
     const x = t.needs?.[g]; if (!x) continue;
-    for (const f of NEED_FEATURES) { ((vals[g] ??= {})[f] ??= []).push(x[f]); (all[f] ??= []).push(x[f]); }
+    for (const f of NEED_FEATURES) if (x[f] != null) { ((vals[g] ??= {})[f] ??= []).push(x[f]); (all[f] ??= []).push(x[f]); }
   }
   const mean = {}, sd = {};
-  for (const g of Object.keys(vals)) { mean[g] = {}; for (const f of NEED_FEATURES) { const a = vals[g][f]; mean[g][f] = a.reduce((s, v) => s + v, 0) / a.length; } }
-  for (const f of NEED_FEATURES) { const a = all[f], m = a.reduce((s, v) => s + v, 0) / a.length; sd[f] = Math.sqrt(a.reduce((s, v) => s + (v - m) ** 2, 0) / a.length) || 1; }
+  for (const g of Object.keys(vals)) { mean[g] = {}; for (const f of Object.keys(vals[g])) { const a = vals[g][f]; mean[g][f] = a.reduce((s, v) => s + v, 0) / a.length; } }
+  for (const f of Object.keys(all)) { const a = all[f], m = a.reduce((s, v) => s + v, 0) / a.length; sd[f] = Math.sqrt(a.reduce((s, v) => s + (v - m) ** 2, 0) / a.length) || 1; }
   return { mean, sd };
 }
 
@@ -64,7 +67,7 @@ export function situations(D, model, C, maxPick = MAX_PICK[D.year] ?? Infinity) 
       const list = [...cand];
       const tk = teamTaken[team] ?? {};
       const fs_ = list.map(i => features(C, T[team], P[i], {
-        round: pk.round, taken: tk[P[i].group] ?? 0, run: Math.min(4, recent.filter(g => g === P[i].group).length),
+        round: pk.round, overall: pk.overall, taken: tk[P[i].group] ?? 0, run: Math.min(4, recent.filter(g => g === P[i].group).length),
         groupRank: grank.get(i) }, []));
       out.push({ f: fs_, y: list.indexOf(real), year: D.year, pick: pk.overall, team, round: pk.round });
     }
@@ -103,12 +106,13 @@ function nll(w, data, grad) {
 export function fit(data, n, l2 = L2, iters = 600) {
   // Adam on the penalised negative log-likelihood (convex, so it converges to the one optimum).
   const w = new Float64Array(n), g = new Float64Array(n), m = new Float64Array(n), v = new Float64Array(n);
-  const pull = featureNames().map(f => L2_FOR.find(([k]) => f.startsWith(k))?.[1] ?? l2);
+  const pull = featureNames().map(f => L2_FOR.find(([k]) => f.startsWith(k))?.[1] ?? l2), from = featureNames().map(f => START[f] ?? 0);
+  w.set(from);
   let lr = 0.05;
   for (let t = 1; t <= iters; t++) {
     nll(w, data, g);
     for (let k = 0; k < n; k++) {
-      const gk = g[k] / data.length + 2 * pull[k] * w[k] / data.length;
+      const gk = g[k] / data.length + 2 * pull[k] * (w[k] - from[k]) / data.length;
       m[k] = 0.9 * m[k] + 0.1 * gk;
       v[k] = 0.999 * v[k] + 0.001 * gk * gk;
       w[k] -= lr * (m[k] / (1 - 0.9 ** t)) / (Math.sqrt(v[k] / (1 - 0.999 ** t)) + 1e-8);
