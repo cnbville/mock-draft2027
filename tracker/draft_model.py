@@ -9,6 +9,7 @@ import math
 import os
 from bisect import bisect_left
 from collections import Counter, defaultdict
+from datetime import date
 
 import draft_features as F
 
@@ -111,6 +112,49 @@ def enters(M, logit, years, group):
     return 1 / (1 + math.exp(-z))
 
 
+# The chance that a team takes a player who enters, and about where: his place on the public boards and the model's own numbers together.
+# Fitted by train_model.py on who really was drafted. 'oct': three boards from the end of October 2024 and 2025, when both count. 'apr': the
+# last boards before the drafts of 2020 and 2023 to 2026, which know all the model knows. For boards from in between it moves with the date
+# (estimated). A board player: start, per ln(place), per log-odds of the model. The others: start, per log-odds of the model, per ln(players
+# on the boards / 150), and per how full his position is: the ones ahead of him against how many a draft takes there. MIDDLE gives the ln of
+# the pick, from ln(place) and the ln of the model's pick, or from the latter and the length of the boards. Places count who should enter.
+TAKEN = {'oct': {'on': (7.61, -1.38, 0.6), 'off': (0.12, 0.94, -0.31, -0.78)},
+         'apr': {'on': (22.54, -4.15, -0.01), 'off': (-0.49, 0.8, -1.03, -0.37)}}
+MIDDLE = {'oct': {'on': (-1.806, 0.533, 0.868), 'off': (2.806, 0.455, 0.128)}, 'apr': {'on': (0.652, 0.905, -0.05), 'off': (4.375, 0.159, 0.155)}}
+PICKS = 257                    # players a draft takes: 257 in 2024, 2025 and 2026
+
+
+def forecast(rows, shares, boards):
+    """p_taken: the chance that a team takes him if he enters. mid_pick: about where, if one does. rows is everybody who may enter, and
+    all chances together make one draft: the fewer good players enter, the better for the others."""
+    day = sum(b['weight'] * date.fromisoformat(b['date'][-10:]).toordinal() for b in boards) / sum(b['weight'] for b in boards)
+    first, last = date(SEASON, 10, 31).toordinal(), date(SEASON + 1, 4, 29).toordinal()
+    t = max(0, min(1, (day - first) / (last - first)))
+    taken, middle = ({k: [a + t * (b - a) for a, b in zip(m['oct'][k], m['apr'][k])] for k in ('on', 'off')} for m in (TAKEN, MIDDLE))
+    line = lambda c, a, b: c[0] + c[1] * a + c[2] * b
+    odds, place, ahead = {}, 1.0, Counter()
+    model = lambda q, least: max(least, min(4, math.log(max(q['p_drafted'], 0.0005) / max(1 - q['p_drafted'], 0.0005))))
+    for q in sorted((q for q in rows if q.get('consensus_rank')), key=lambda q: q['consensus_rank']):
+        odds[q['id']] = line(taken['on'], math.log(place), model(q, -3))
+        q['mid_pick'] = line(middle['on'], math.log(place), math.log(q['exp_pick']))
+        place += q['p_declare']
+        ahead[q['group']] += q['p_declare']
+    length = math.log(max(place - 1, 1) / 150)
+    for q in sorted((q for q in rows if not q.get('consensus_rank')), key=lambda q: -q['value']):
+        g, likely = q['group'], q['p_declare'] * q['p_drafted']
+        odds[q['id']] = line(taken['off'], model(q, -8), length) + taken['off'][3] * (ahead[g] + likely / 2) / (PICKS * shares.get(g, 0.01))
+        q['mid_pick'] = line(middle['off'], math.log(q['exp_pick']), length)
+        ahead[g] += likely
+    low, high = -4.0, 4.0
+    for _ in range(30):
+        up = (low + high) / 2
+        few = sum(q['p_declare'] / (1 + math.exp(-odds[q['id']] - up)) for q in rows) < PICKS
+        low, high = (up, high) if few else (low, up)
+    for q in rows:          # never above 99%: of the first 25 on each of the October boards, 74 of 75 were drafted
+        q['p_taken'] = round(min(0.99, 1 / (1 + math.exp(-odds[q['id']] - up))), 3)
+        q['mid_pick'] = round(max(1, min(262, math.exp(q['mid_pick']))), 1)
+
+
 def rank_worth(value, chart):
     """The board rank whose chart value equals this value."""
     return next((float(k) for k in range(1, 400) if chart(k) <= value), 400.0)
@@ -167,6 +211,7 @@ def build(root, out, app_data, links):
         q['board_value'] = round(0.8 * chart(rank) + 0.2 * q['value'], 1) if rank else 0
         if rank and not q.get('decision') and years_in(q) <= 4:     # 80% his place on the boards, 20% the model's, as in the board value
             q['p_declare'] = round(declares(math.exp(0.8 * math.log(rank) + 0.2 * math.log(k + 1)), years_in(q), q['group']), 2)
+    forecast(rows, M['shares'], F.load(app_data + '/meta.json')['boards'])
     pool = place(rows, M['shares'], chart)
     tall = sizes(pool)
     for k, q in enumerate(pool):

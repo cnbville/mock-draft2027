@@ -70,7 +70,7 @@ Computed from the data: low games played in a season (could be injury, suspensio
 
 ### 3.7 The draft position model
 - Trained on the 2015-2026 drafts (computed): every player in his last college season, drafted or not. It learns what got players drafted and how early: position, production shares, opponent strength, level, team strength, size, class, and how many productive seasons.
-- Gives each prospect a chance of being drafted and an expected pick.
+- Gives each prospect a chance of being drafted and an expected pick. The app shows both together with his place on the public boards (new 2026-12-24, `docs/pff-model.md`, "Chance to be drafted, and where").
 - Tested on drafts it didn't see (trained on 2017-2023, tested on 2024-2026): drafted-or-not AUC 0.94, but only 0.36 rank agreement on where drafted players went, and 0.74 for tackles (no lineman stats). It is a second opinion; the boards lead. Details in `docs/model-report.md`.
 
 ### 3.8 The hit-rate model

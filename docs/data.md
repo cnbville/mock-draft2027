@@ -18,6 +18,8 @@ Every figure in the app is labelled as **published** (with its source), **comput
 | `data/boards/*.csv` (in git) | PFF (2026-04-28), CBS Sports Mike Renner (2026-10-14), NFL Draft Buzz (fetched 2026-10-15) | The consensus |
 | `art/nfl_teams_colors_logos.csv`, `art/cfb_teams_colors_logos.csv` | nflverse (`nflverse-pbp`), cfbfastR-data (`teams/`) | Team names, colours and logos (`pipeline/art.py`, see "Team art") |
 
+Three older public boards (October 2024, October and November 2025) taught the app how often a player at each place is drafted. Only the numbers fitted on them are here, in `TAKEN` and `MIDDLE` in `tracker/draft_model.py`; the links are in `docs/pff-model.md`.
+
 The public boards were copied from the public pages by a summariser on 2026-10-15. Spot-check them. The CBS list had Carter Smith twice (99 and 108); the second was dropped. "Cade Uluavu" was a copying mistake for Cade Uluave (corrected 2026-12-24).
 
 `data/decisions-2027.csv` (in git) holds who enters the 2027 draft and who plays on in college: name, school, `in` or `out`, date, source. Published, collected by hand on 2026-12-24 from the trackers of [Draftanomics](https://draftanomics.com/declarations), [Pro Football Network](https://www.profootballnetwork.com/nfl-draft-hq/draft-declarations), [Deepfield](https://deepfieldsports.com/declarations) and [We-Draft](https://we-draft.com/events/declarations/2027), each line with the outlet or person that reported it. Only firm statements count: CJ Carr, Arch Manning, Darian Mensah, Sam Leavitt and Matayo Uiagalelei were still open that day. `pipeline/decisions.py` links them to the rosters by name and school.

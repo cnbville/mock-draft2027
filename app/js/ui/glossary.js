@@ -221,9 +221,9 @@ const T = {
   buzz: board('NFL Draft Buzz rank', 'NFL Draft Buzz\'s big board'),
   pff: board('PFF rank', 'PFF\'s big board. It is older than the other two'),
   'my board': E('My board', 'Where you ranked him on your own board.', 'Yours'),
-  'model rank': E('Model rank', 'His rank by this app\'s draft model, from his chance to be drafted and his expected pick. It uses stats, size and level, never film. The public boards are more reliable near the top.', 'Computed'),
-  'expected pick': E('Expected pick', 'The pick where the draft model expects him to go if he is drafted. It is a rough middle, so read it as a range.', 'Computed'),
-  'drafted if he declares': E('Drafted if he declares', 'The model\'s chance that a team drafts him, once he enters the draft.', 'Computed'),
+  'model rank': E('Model rank', 'His rank by this app\'s draft model alone. It uses stats, size and level, never film and never the public boards. The boards are more reliable near the top.', 'Computed'),
+  'expected pick': E('Expected pick', 'About where he goes if he is drafted, from his place on the public boards and the draft model. It is a rough middle, so read it as a range.', 'Computed'),
+  'drafted if he declares': E('Drafted if he declares', 'The chance that a team drafts him once he enters the draft. It comes from his place on the public boards and the draft model, checked against who really was drafted in past years. A draft takes 257 players, so the chances of the whole class add up to that.', 'Computed'),
   'declares for 2027': E('Declares for 2027', 'The chance that he enters the 2027 draft and does not play another college season. Yes means it was reported: he declared, or his college seasons are up. A player has five seasons in five years, so one in his fifth year can\'t come back. For the others it goes by his place on the boards and his year in college, from who came back in past years.', 'Estimated'),
   'drafted in 2027': E('Drafted in 2027', 'The chance that he declares and is then drafted: the two chances multiplied.', 'Computed'),
   'draft ai\'s board': E('Draft AI\'s board', 'Where the mock draft\'s computer teams start him: 80% consensus and 20% model. A player on no public board starts behind them, as if they went on to 300 names: in the order of the model, with about as many players at each position as such long boards have. Each team then adds its own view.', 'Estimated'),
@@ -476,7 +476,7 @@ const PFF_TRAIT = {
 };
 const PFF_MODEL = {
   'mock range': 'Where he went in 8 of 10 simulated drafts. The lowest and highest tenth are left out. In tests on the 2024 to 2026 drafts the real pick fell inside such a range about 7 times in 10, so take it as a bit narrow.',
-  'model rank': 'His rank by this app\'s draft model, from his chance to be drafted and his expected pick. It uses his last two seasons in PFF, his size and his team, never film. The public boards are more reliable near the top.',
+  'model rank': 'His rank by this app\'s draft model alone. It uses his last two seasons in PFF, his size and his team, never film and never the public boards. The boards are more reliable near the top.',
   'declares for 2027': 'The chance that he enters the 2027 draft and does not play another college season. Yes means it was reported: he declared, or his college seasons are up. A player has five seasons in five years, a new rule in 2026, so one in his fifth year can\'t come back. For the others it is worked out from who came back after the 2022 to 2025 seasons and could, by year in college and draft stock. About half of the likely picks did, and two in three good quarterbacks.',
 };
 // Where PFF counts differently from the play-by-play

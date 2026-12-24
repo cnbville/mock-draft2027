@@ -218,11 +218,13 @@ def main():
     # Blended board value for the AI (picked by Claude, estimated weights). A player on no public board gets a place behind them.
     P["cons_value"] = P.consensus_rank.map(lambda r: vpick(r) if pd.notna(r) else np.nan)
     P["board_value"] = 0.8 * P.cons_value.fillna(0) + 0.2 * P.model_value
-    rows = [{"id": i, "group": r.group, "consensus_rank": pd.notna(r.consensus_rank), "board_value": r.board_value, "p_declare": r.p_declare,
-             "p_drafted": r.p_drafted, "value": r.model_value} for i, r in zip(P.index, P.itertuples())]
-    order = draft_model.place(rows, group_shares(), vpick)
+    rows = [{"id": i, "group": r.group, "consensus_rank": None if pd.isna(r.consensus_rank) else r.consensus_rank, "board_value": r.board_value,
+             "p_declare": r.p_declare, "p_drafted": r.p_drafted, "exp_pick": r.exp_pick, "value": r.model_value} for i, r in zip(P.index, P.itertuples())]
+    shares = group_shares()
+    draft_model.forecast(rows, shares, BOARDS)
+    order = draft_model.place(rows, shares, vpick)
     pool = P.loc[[q["id"] for q in order]].copy()
-    for c in ("stock", "board_value", "guess"):
+    for c in ("stock", "board_value", "guess", "p_taken", "mid_pick"):
         pool[c] = [q.get(c) for q in order]
     pool["board_rank"] = range(1, len(pool) + 1)
 
@@ -322,7 +324,8 @@ def main():
             "consensus_rank": None if pd.isna(r.consensus_rank) else int(r.consensus_rank),
             "board_ranks": cons[ck]["ranks"] if ck else {}, "model_rank": int(r.model_rank),
             "board_rank": int(r.board_rank), "board_value": round(float(r.board_value), 1),
-            "p_drafted": round(float(r.p_drafted), 3), "exp_pick": round(float(r.exp_pick), 1),
+            "p_drafted": round(float(r.p_drafted), 3), "exp_pick": round(float(r.exp_pick), 1),      # the draft model alone
+            "p_taken": r.p_taken, "mid_pick": r.mid_pick,       # with the public boards: what the app shows
             "p_declare": r.p_declare, "size_pct": size, "traits": trait_rows(r), "comps": comps(r),
             "flags": flags(r, line), "seasons": line, **({"decision": r.decision} if r.decision else {}),
             "ai": None if pd.isna(r.stock) else {"model_rank": round(r.stock, 1), "guess": bool(r.guess)},  # ai_inputs.py adds the rest

@@ -46,12 +46,14 @@ class AppData(unittest.TestCase):
         for p in self.P:
             self.assertTrue(0 < p["p_declare"] <= 1)
             self.assertTrue(0 <= p["p_drafted"] <= 1)
+            self.assertTrue(0 <= p["p_taken"] <= 0.99 and 1 <= p["mid_pick"] <= 262, p["name"])
             self.assertIn(p["group"], ("QB", "RB", "WR", "TE", "OT", "IOL", "EDGE", "DT", "LB", "CB", "S", "K", "P", "LS"))
 
     def test_consensus_top(self):
         top = sorted((p for p in self.P if p["consensus_rank"]), key=lambda p: p["consensus_rank"])
         self.assertEqual(top[0]["name"], "Jeremiah Smith")
         self.assertGreater(len(top), 190)
+        self.assertGreater(min(p["p_taken"] for p in top[:32]), 0.8)           # the model alone gives some of them 10%
 
     def test_who_stays_in_college_is_left_out(self):
         said, stay = decisions.by_player(), load("meta")["staying"]

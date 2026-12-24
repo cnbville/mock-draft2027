@@ -20,7 +20,7 @@ import numpy as np
 import pandas as pd
 from scipy.stats import spearmanr
 from sklearn.ensemble import HistGradientBoostingClassifier, HistGradientBoostingRegressor
-from sklearn.linear_model import LogisticRegression, RidgeCV
+from sklearn.linear_model import LinearRegression, LogisticRegression, RidgeCV
 from sklearn.metrics import average_precision_score, roc_auc_score
 
 HERE = Path(__file__).resolve().parent
@@ -281,6 +281,54 @@ def deep_boards(folder):
     print(len(boards), 'boards, for draft_model.DEEP:', {g: tuple(round(float(count(g, k)), 1) for k in DM.DEEP_AT) for g in F.GROUPS})
 
 
+def forecast(D, chart, build, lists):
+    """draft_model.TAKEN and MIDDLE: who was taken, and where, by his place on a public board and this model trained on the other drafts.
+    'apr' uses the boards of the backtest. 'oct' needs lists: a folder with boards from the end of October, one text file each, named by the
+    draft year first (2025-teets.txt), with lines like '12. Colston Loveland, Michigan'. They are not in the repo; the links are in
+    docs/pff-model.md. A listed player who left college counts, one who came back doesn't."""
+    boards = {'apr': [], 'oct': []}
+    for f in sorted(build.glob('draft_*.json')):
+        b = sorted((p['consensus_rank'], norm_name(p['name'])) for p in json.loads(f.read_text())['prospects'] if p['consensus_rank'])
+        if len(b) >= DM.DEEP_AT[-1]:
+            boards['apr'].append((int(f.stem[6:]), [n for _, n in b], (100, 125, 150, 175, 200, 250, 300)))
+    for f in sorted(Path(lists).glob('*.txt')):
+        b = [norm_name(x.split('. ', 1)[1].rsplit(', ', 1)[0]) for x in f.read_text().splitlines() if x.strip()]
+        boards['oct'].append((int(f.name[:4]), b, [n for n in (50, 75, 100, 125, 150, 175, 200, 250) if n <= len(b)]))
+    scored = {}
+    for y in sorted({y for b in boards.values() for y, *_ in b}):
+        m = (D.M.year == y).values
+        s = score(fit(D.X[~m], D.M[~m]), D.X[m])
+        t = pd.DataFrame({'name': [norm_name(D.index[i][1]) for i in D.M.id[m]], 'group': D.M.group[m].values, 'pick': D.M.pick[m].values,
+                          's': s[:, 0], 'e': s[:, 1]})
+        t['p'] = 1 / (1 + np.exp(-t.s))
+        t['v'] = t.p * np.exp(t.e).map(chart)
+        scored[y] = t.sort_values('s').drop_duplicates('name', keep='last')
+    usual = DM.PICKS * D.M.group[D.M.pick.notna()].value_counts(normalize=True)
+    taken, middle = {}, {}
+    for when, group in boards.items():
+        on, off = [], []
+        for y, names, cuts in group:
+            w = 1 / sum(y == other for other, *_ in group)          # two boards of one draft count as one
+            t = scored[y].assign(w=w, place=scored[y].name.map({n: k for k, n in enumerate(names)}))
+            left = t[t.place.notna()].sort_values('place')
+            on.append(left.assign(a=np.log(np.arange(1, len(left) + 1)), b=left.s.clip(-3, 4), c=left.e))
+            for n in cuts:
+                listed = left[left.place < n]
+                rest = t[~(t.place < n) & (t.s > -3)].sort_values('v', ascending=False)
+                ahead = rest.group.map(listed.group.value_counts()).fillna(0) + rest.groupby('group').p.cumsum() - rest.p / 2
+                off.append(rest.assign(a=rest.s.clip(-3, 4), b=math.log(len(listed) / 150), c=rest.e, full=ahead / rest.group.map(usual), w=w / len(cuts)))
+        taken[when], middle[when] = {}, {}
+        for k, d in (('on', pd.concat(on)), ('off', pd.concat(off))):
+            hit, by = d.pick.notna(), ['a', 'b'] + ['full'] * (k == 'off')
+            m = LogisticRegression(C=1e4, max_iter=5000).fit(d[by], hit, sample_weight=d.w)
+            taken[when][k] = tuple(round(float(v), 2) for v in (*m.intercept_, *m.coef_[0]))
+            z = d[hit]
+            m = LinearRegression().fit(z[['a', 'c'] if k == 'on' else ['c', 'b']], np.log(z.pick), sample_weight=z.w)
+            middle[when][k] = tuple(round(float(v), 3) for v in (m.intercept_, *m.coef_))
+            print(when, k, len(d), 'players,', int(hit.sum()), 'taken')
+    print('for draft_model: TAKEN', taken, 'MIDDLE', middle)
+
+
 def references(D):
     """Past drafted players in their last college season: trait scales and comparisons."""
     vals, comp = defaultdict(lambda: defaultdict(list)), defaultdict(list)
@@ -312,6 +360,7 @@ def main():
     a.add_argument('--out', required=True)
     a.add_argument('--ai', help="the AI teams' weights fitted with this model (tools/fit_pick_model.mjs), to ship inside it")
     a.add_argument('--backtest', help='years, such as 2020,2021: only write the past classes for the backtest')
+    a.add_argument('--october', help='a folder with public boards from the end of October: only fit the chance to be taken')
     o = a.parse_args()
     points = {p['pick']: p['value'] for p in json.loads((HERE.parent / 'app/data/value_chart.json').read_text())['points']}
     chart = lambda k: points[int(np.clip(round(k), 1, 262))]
@@ -319,6 +368,8 @@ def main():
     print(len(D.M), 'players,', int(D.M.pick.notna().sum()), 'drafted of', len(D.drafts))
     if o.backtest:
         return backtest_rows(D, [int(y) for y in o.backtest.split(',')], HERE.parent / 'build')
+    if o.october:
+        return forecast(D, chart, HERE.parent / 'build' / 'drafts', o.october)
     report = test_report(D, chart)
     print(json.dumps(report, indent=1))
     deep_boards(HERE.parent / 'build' / 'drafts')

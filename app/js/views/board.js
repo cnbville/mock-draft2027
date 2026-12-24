@@ -39,8 +39,8 @@ export function view(el, D) {
     { k: 'cons', label: 'Consensus', get: p => p.consensus_rank, dir: 1, rank: true },
     ...boards.map((b, i) => ({ k: `b${i}`, label: b.label, get: p => p.board_ranks?.[b.label], dir: 1, rank: true })),
     { k: 'model', label: 'Model rank', get: p => p.model_rank, dir: 1, rank: true },
-    { k: 'exp', label: 'Expected pick', get: p => p.exp_pick, dir: 1 },
-    { k: 'drafted', label: 'Chance drafted', get: p => p.p_drafted, dir: -1 },
+    { k: 'exp', label: 'Expected pick', get: p => p.mid_pick, dir: 1 },
+    { k: 'drafted', label: 'Chance drafted', get: p => p.p_taken, dir: -1 },
     { k: 'declare', label: 'Chance declares', get: p => p.p_declare, dir: -1 },
     { k: 'mock', label: 'Mock range (middle pick)', get: p => sim(p)?.p50, dir: 1, sims: true },
     { k: 'r1', label: 'Chance of round 1 in mocks', get: p => sim(p)?.r1, dir: -1, sims: true },
@@ -58,8 +58,8 @@ export function view(el, D) {
     { k: 'cons', label: 'Consensus', tier: 'md', v: p => p.consensus_rank ?? dash },
     ...boards.map((b, i) => ({ k: `b${i}`, label: b.short, title: b.label, tier: 'xl', v: p => p.board_ranks?.[b.label] ?? dash })),
     { k: 'model', label: 'Model', tier: 'lg', v: p => p.model_rank ?? dash },
-    { k: 'exp', label: 'Exp. pick', tier: 'md', v: p => r0(p.exp_pick) ?? dash },
-    { k: 'drafted', label: 'Drafted', tier: 'lg', v: p => pct(p.p_drafted) },
+    { k: 'exp', label: 'Exp. pick', tier: 'md', v: p => r0(p.mid_pick) ?? dash },
+    { k: 'drafted', label: 'Drafted', tier: 'lg', v: p => pct(p.p_taken) },
     { k: 'declare', label: 'Declares', tier: 'md', v: p => (p.decision ? h`<span title="${reported(p.decision)}">Yes</span>` : pct(p.p_declare)) },
     { k: 'mock', label: 'Mock range', tier: 'xl', w: true, sims: true, v: p => { const s = sim(p); return s?.p50 ? `${s.p10}–${s.p90}` : dash; } },
     { k: 'r1', label: 'Round 1', tier: 'lg', sims: true, v: p => { const s = sim(p); return s ? pct(s.r1) : dash; } },
@@ -95,7 +95,7 @@ export function view(el, D) {
       <p class="lede">The ${P.length} players most likely to be drafted in April 2027. The Board rank is what the AI teams start from: three public boards, with the draft model filling in below them. The star adds a player to My Board.</p>
       <p class="bd-legend">
         ${src('published', `Consensus and ${boards.map(b => b.short).join(', ')}: public boards (${boardDates})`)}
-        ${src('computed', 'Board, model rank, expected pick and chance drafted: the draft model')}
+        ${src('computed', 'Model rank: the draft model. Board, expected pick and chance drafted: the public boards and the model')}
         ${src('estimated', 'Chance declares: from who came back in past years, until he has said so')}
       </p>
       ${staying.length ? h`<details class="bd-out"><summary>${icon('down')}${staying.length} players from the public boards play on in college and are left out</summary>

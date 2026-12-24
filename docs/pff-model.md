@@ -28,6 +28,27 @@ Trained on the 2015-2023 drafts, tested on 2024-2026. Both models judged the sam
 
 On every player with PFF seasons the AUC is 0.972 (the number in the app).
 
+## Chance to be drafted, and where
+The player page and the Big Board showed the model alone until 2026-12-24. Dylan Stewart, No. 3 on the public boards and declared, had a chance of about one in two (free version: 54% and pick 54). Now both numbers use his place on the boards and the model together (`forecast` in `tracker/draft_model.py`, computed). The free version gives him 99% and pick 9.
+
+It is fitted on what happened to the players on three public boards from the end of October, about the age of our boards: [Sam Teets' top 250](https://sportstalk.substack.com/p/nfl-draft-2025-october-top-250-big) (31 October 2024), [A to Z Sports' top 100](https://atozsports.com/?p=304616) (30 October 2025) and [CBS Sports' top 100](https://www.cbssports.com/nfl/draft/news/2026-nfl-draft-top-prospects-big-board-rankings) (5 November 2025). Only players who left college count. Each draft below was judged with numbers fitted on the other one:
+
+| | Oct 2024 | Oct 2025 | Nov 2025 |
+|---|---|---|---|
+| Players on the board who left, really drafted | 147 of 182 | 77 of 83 | 70 of 75 |
+| Expected by the model alone | 112 | 54 | 48 |
+| Expected by board and model | 145 | 78 | 71 |
+| Error (log loss, lower is better), model alone | 0.544 | 0.501 | 0.508 |
+| Error, board and model | 0.402 | 0.197 | 0.200 |
+| Everybody else, really drafted | 102 | 172 | 179 |
+| Expected by the model alone / with the new numbers | 163 / 112 | 178 / 179 | 184 / 186 |
+
+- **On a board**: his place counts most, and the model still adds something in October. On the last boards before the drafts of 2020 and 2023 to 2026 the model adds nothing any more: the boards know it by then. For boards from in between, the numbers move with the date by themselves (estimated).
+- **On no board**: the model decides, less so the longer the boards are and the more players at his position are ahead of him. Teams stop looking at a position that is full.
+- **A draft takes 257 players**, so all chances to declare and be drafted together add up to 257, over all 13,907 players who may still enter. The 729 in the app hold 224 of them; the other 33 picks are spread thinly over everybody else. When good players stay in school, the others move up.
+- Nobody gets more than 99%. Of the first 25 on each of those boards who left, 74 of 75 were drafted.
+- `p_drafted` and `exp_pick` in the data are still the model alone. The model rank and the draft AI use them. `p_taken` and `mid_pick` are what the app shows.
+
 ## The AI teams
 Weights fitted again on this model (`tools/fit_pick_model.mjs --final`). First on 2020, 2021 and 2023, tested on 2024-2026: -4.275 per pick, against -4.329 for board and position only. Then on all six drafts for the version that ships. A team that already took a player at a position is less likely to take another (`again|<group>`). Since 2026-12-24 that term is pulled towards zero less for quarterbacks (`--l2-for "again|QB:0.3"`): 1.4 teams a draft took two before, 0.7 now, and 0.4 in real drafts since 2006. The score on the held-out drafts is the same (-4.277), and so are hits, reaches, falls and trades.
 
@@ -57,13 +78,17 @@ python3 tracker/train_model.py $PFF --backtest 2020,2021,2023,2024,2025,2026 --o
 python3 pipeline/draft_inputs.py 2020 2021 2023 2024 2025 2026   # after trade_history.py: it reads the GMs' trade habits
 node tools/fit_pick_model.mjs --train 2020,2021,2023 --test 2024,2025,2026 --max-pick 2021:64 --l2 6 --l2-for 'again|QB:0.3' --final --out /tmp/ai.json
 python3 tracker/train_model.py $PFF --ai /tmp/ai.json --out $PFF/tracker/data/draft-model.json
+python3 tracker/train_model.py $PFF --out /tmp/x.json --october <folder>   # only prints; needs the backtest files from above
 ```
 
-The last command also prints `DECLARE` and `DEEP`. Copy both into `tracker/draft_model.py`. `DEEP` comes from `build/drafts`, so run `draft_inputs.py` before it. Start a new `data/decisions-<year>.csv`.
+`--october` prints `TAKEN` and `MIDDLE`, the chance to be drafted. Its folder holds public boards from the end of October as text files, such as `2025-teets.txt` with one `12. Colston Loveland, Michigan` a line. The three used so far are linked above; the lists themselves are not in the repo.
+
+The `--ai` command also prints `DECLARE` and `DEEP`. Copy all four into `tracker/draft_model.py`. `DEEP` comes from `build/drafts`, so run `draft_inputs.py` before it. Start a new `data/decisions-<year>.csv`.
 
 ## Known gaps
 - A star who was hurt all season ranks low in the model: it sees few snaps. The public boards carry 80% of the draft AI's board for that reason.
 - No birth dates, injuries, medicals or interviews.
 - The public boards are from October (PFF's from April). They rank about 150 names, so places behind them are this app's own.
 - The first tests of the chance to declare on the new rule come in January, when the real list is out.
+- The chance to be drafted rests on three boards from two drafts. The free version uses the same numbers with its own, weaker model.
 - The free version of the app still runs the old weights. Its conference and level labels are corrected (289 players), its AI is not refitted.

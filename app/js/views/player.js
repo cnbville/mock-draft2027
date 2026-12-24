@@ -252,15 +252,15 @@ const tile = t => h`<div><b>${t.value ?? '–'}</b><small>${t.label}</small>${t.
 function ranks(p, D) {
   const boards = D.meta?.boards?.length ? D.meta.boards : Object.keys(p.board_ranks ?? {}).map(label => ({ label }));
   const pub = boards.map(b => ({ value: p.board_ranks?.[b.label] ?? '–', label: b.label, note: p.board_ranks?.[b.label] ? (b.date ? `As of ${date(b.date)}` : '') : 'Not on this board', src: 'published' }));
-  const declared = p.p_declare * p.p_drafted;
+  const declared = p.p_declare * p.p_taken;
   return h`
     <div class="tiles">${[...pub, { value: p.consensus_rank ?? '–', label: 'Consensus', note: p.consensus_rank ? 'Weighted average of the public boards' : 'Not on the public boards', src: 'computed' }].map(tile)}
       <div class="pl-my" id="plMyRank">${myRankTile(p)}</div></div>
-    <p class="label pl-sublabel">The draft model</p>
+    <p class="label pl-sublabel">What this app expects</p>
     ${statTiles([
-      { value: p.model_rank, label: 'Model rank', note: 'From his chance to be drafted and his expected pick', src: 'computed' },
-      { value: Math.round(p.exp_pick), label: 'Expected pick', note: 'If he is drafted', src: 'computed' },
-      { value: pct(p.p_drafted), label: 'Drafted if he declares', src: 'computed' },
+      { value: p.model_rank, label: 'Model rank', note: 'From his stats, size and level, without the boards', src: 'computed' },
+      { value: Math.round(p.mid_pick), label: 'Expected pick', note: 'If he is drafted, by the boards and the model', src: 'computed' },
+      { value: pct(p.p_taken), label: 'Drafted if he declares', note: 'By the boards and the model', src: 'computed' },
       { value: p.decision ? 'Yes' : pct(p.p_declare), label: 'Declares for 2027', note: p.decision ? reported(p.decision) : canStay(p) ? 'From who came back in past years' : 'No college season left', src: p.decision ? 'published' : 'estimated' },
       { value: pct(declared), label: 'Drafted in 2027', note: 'Declares, then drafted', src: 'computed' },
       { value: p.board_rank, label: "Draft AI's board", note: `Where the mock draft AI starts him: ${p.consensus_rank ? '80% consensus, 20% model' : 'behind the public boards, as if they went on to 300 names'}`, src: 'estimated' },

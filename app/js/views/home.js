@@ -90,7 +90,7 @@ export function view(el, D) {
   // The model's sleepers: players the draft model ranks far above the boards, or rates highly while no board lists them.
   const sleepers = byBoard.filter(p => p.model_rank && (p.consensus_rank ? p.consensus_rank - p.model_rank >= 50 : p.model_rank <= 60))
     .sort((a, b) => a.model_rank - b.model_rank).slice(0, SHELF_MAX)
-    .map(p => split(p, [['Consensus', p.consensus_rank ?? '–'], ['Model', p.model_rank], ['Exp. pick', Math.round(p.exp_pick)]],
+    .map(p => split(p, [['Consensus', p.consensus_rank ?? '–'], ['Model', p.model_rank], ['Exp. pick', Math.round(p.mid_pick)]],
       `${p.group} · ${p.school} · ${p.consensus_rank ? `${p.consensus_rank - p.model_rank} spots higher` : 'not on the boards'}`));
 
   const mineShelf = () => {
@@ -123,7 +123,7 @@ export function view(el, D) {
       ${shelfX({ title: 'Pick your team', note: src('computed', `In projected 2027 draft order, from ${int(D.teams.sims ?? 2000)} simulations`), items: teams, cls: 'hm-teams' })}
       ${shelfX({ title: 'Best at each position', note: 'No. 1 at each spot on the Big Board', items: bestAt })}
       ${shelfX({ title: 'Who can still go back to school', note: src('estimated', 'Chance to declare: from who came back in past years. The deadline is January 19'), items: open })}
-      ${shelfX({ title: "The model's sleepers", note: src('computed', `Draft model, from ${fromPffModel() ? 'your PFF files' : 'college stats'} only. A second opinion.`), items: sleepers })}
+      ${shelfX({ title: "The model's sleepers", note: src('computed', `Draft model, from ${fromPffModel() ? 'your PFF files' : 'college stats'} only, a second opinion. The expected pick counts the public boards too.`), items: sleepers })}
     </div>`);
 
   // ---------- hero carousel ----------

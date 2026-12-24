@@ -90,6 +90,48 @@ class DraftModel(unittest.TestCase):
         self.assertEqual({bool(q['consensus_rank']) for q in pool if not q['guess']}, {True})
         self.assertEqual([q['board_value'] for q in pool], sorted((q['board_value'] for q in pool), reverse=True))
 
+    def test_the_chance_to_be_drafted_uses_the_boards_and_the_model(self):
+        boards = lambda day: [{'date': day, 'weight': 2}, {'date': 'fetched ' + day, 'weight': 1}]
+        player = lambda k, chance, rank=None: {'id': k, 'group': ('WR', 'CB')[k % 4 > 1], 'consensus_rank': rank, 'p_drafted': chance, 'exp_pick': 60.0,
+                                               'value': chance, 'p_declare': 1.0}
+        shares = {'WR': 0.5, 'CB': 0.5}
+        rows = lambda: [player(k, 0.9 if k % 2 else 0.1, k) for k in range(1, 151)] + [player(k, (k % 100 / 100) ** 3) for k in range(200, 900)]
+        for day in ('2026-10-15', '2027-01-20', '2027-04-28'):
+            P = rows()
+            DM.forecast(P, shares, boards(day))
+            self.assertAlmostEqual(sum(q['p_declare'] * q['p_taken'] for q in P), DM.PICKS, delta=2)     # one draft in all
+            on, off = P[:150], P[150:]
+            for a, b in zip(on, on[2:]):                                          # as good for the model: the higher place wins
+                self.assertGreaterEqual(a['p_taken'], b['p_taken'])
+                self.assertLess(a['mid_pick'], b['mid_pick'])
+            self.assertGreater(min(q['p_taken'] for q in on[:20]), 0.9)
+            self.assertLess(max(off, key=lambda q: q['p_drafted'])['p_taken'], 0.99)
+            self.assertLessEqual(max(q['p_taken'] for q in P), 0.99)
+        october, april = rows(), rows()
+        DM.forecast(october, shares, boards('2026-10-15'))
+        DM.forecast(april, shares, boards('2027-04-28'))
+        gap = lambda P: P[98]['p_taken'] - P[99]['p_taken']                       # places 99 and 100: 90% and 10% for the model
+        self.assertGreater(gap(october), 0.1)
+        self.assertLess(gap(april), 0.02)                                         # the last boards know what the model knows
+
+    def test_when_good_players_stay_the_others_have_a_better_chance(self):
+        rows = lambda enters: [{'id': k, 'group': 'WR', 'consensus_rank': k if k <= 100 else None, 'p_drafted': 0.5, 'exp_pick': 90.0, 'value': 1,
+                                'p_declare': enters if k <= 50 else 1.0} for k in range(1, 500)]
+        all_in, half = rows(1.0), rows(0.5)
+        for P in (all_in, half):
+            DM.forecast(P, {'WR': 1}, [{'date': '2026-10-15', 'weight': 1}])
+        self.assertGreater(half[79]['p_taken'], all_in[79]['p_taken'])
+        self.assertLess(half[79]['mid_pick'], all_in[79]['mid_pick'])
+        self.assertGreater(half[300]['p_taken'], all_in[300]['p_taken'])
+
+    def test_a_full_position_costs_a_player_off_the_boards(self):
+        player = lambda i, g, chance, rank=None: {'id': i, 'group': g, 'consensus_rank': rank, 'p_drafted': chance, 'exp_pick': 90.0, 'value': chance, 'p_declare': 1.0}
+        others = ('WR', 'OT', 'IOL', 'EDGE', 'DT', 'LB', 'CB', 'S', 'TE')
+        rows = [player(k, 'QB' if k <= 12 else others[k % 9], 0.9, k) for k in range(1, 151)] + [player(k, others[k % 9], 0.3) for k in range(200, 700)]
+        rows += [player('qb', 'QB', 0.7), player('rb', 'RB', 0.7)]
+        DM.forecast(rows, {'QB': 0.045, 'RB': 0.08, **{g: 0.097 for g in others}}, [{'date': '2026-10-15', 'weight': 1}])
+        self.assertLess(rows[-2]['p_taken'], rows[-1]['p_taken'] - 0.05)          # 12 other quarterbacks against no other running back
+
     def test_too_few_plays_give_no_trait(self):
         self.assertIsNone(DM.number({'g': 2, 'pass.att': 5, 'pass.acc_pct': 80}, 'pass.acc_pct'))
         self.assertEqual(DM.number({'g': 10, 'pass.att': 30, 'pass.acc_pct': 80}, 'pass.acc_pct'), 80)
