@@ -4,6 +4,8 @@ Built 2026-10-16 on branch `claude/project-thread-sz8qog` from the plan Raichel 
 Offer tuning (Raichel chose "Tune offers first") is on branch `claude/draft-ai-tuning-im3eho`, 2026-10-16.
 Merged to main 2026-10-17 on Raichel's OK. It does not yet meet every backtest target (below).
 
+On a computer with the PFF files the weights are refitted on the PFF draft model, with their own backtest: `docs/pff-model.md`. The numbers below are the free version's.
+
 ## How a team picks
 - `app/js/ai/model.js` scores every player for the team on the clock. The score combines:
   - Talent (log of public board rank) and position, by round, with extra round-1 terms.

@@ -13,7 +13,8 @@ Output (all JSON):
   meta.json               columns, teams, counts, build time
   index.json              one row per player (the search index)
   links.json              2027 prospect id -> PFF player id
-  prospects.json          2027 prospect id -> his college seasons, in the shape of app/data/prospects.json
+  class.json              the mock draft's 2027 prospects in the shape of app/data/prospects.json, with their seasons
+                          from PFF and, when draft-model.json is there, the PFF model's numbers (draft_model.py)
   s/<league>-<season>/    p00.json..p99.json (players by id % 100), lb-<group>.json, sum.json
 """
 import argparse
@@ -29,6 +30,9 @@ import time
 import unicodedata
 from collections import defaultdict
 from concurrent.futures import ProcessPoolExecutor, as_completed
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import draft_model  # noqa: E402
 
 VERSION = 1  # raise it when the output shape or the columns change: everything is then rebuilt
 LEAGUES = {'fbs': ('ncaa-fbs', 'ncaa'), 'fcs': ('ncaa-fcs', 'ncaa'), 'nfl': ('nfl', 'nfl')}
@@ -507,7 +511,7 @@ def norm(s):
 
 
 # Prospect position -> PFF positions that can be the same player
-SAME_POS = {'QB': 'QB', 'RB': 'HB FB', 'WR': 'WR', 'TE': 'TE FB', 'OT': 'T G C', 'IOL': 'G C T', 'EDGE': 'ED DI LB', 'DT': 'DI ED',
+SAME_POS = {'OL': 'T G C', 'DL': 'DI ED LB', 'DB': 'CB S LB', 'QB': 'QB', 'RB': 'HB FB', 'WR': 'WR', 'TE': 'TE FB', 'OT': 'T G C', 'IOL': 'G C T', 'EDGE': 'ED DI LB', 'DT': 'DI ED',
             'LB': 'LB ED S', 'CB': 'CB S', 'S': 'S CB LB', 'K': 'K P', 'P': 'P K', 'LS': 'LS'}
 
 
@@ -535,6 +539,12 @@ DRAFT_STATS = {'pass_comp': ('pass', 'cmp'), 'pass_att': ('pass', 'att'), 'pass_
                'rush_td': ('rush', 'td'), 'targets': ('rec', 'tgt'), 'rec': ('rec', 'rec'), 'rec_yds': ('rec', 'yds'), 'rec_td': ('rec', 'td'),
                'sacks': ('def', 'sk'), 'ints': ('def', 'int'), 'pbu': ('def', 'pbu'), 'ff': ('def', 'ff'), 'fg_made': ('kick', 'fgm'),
                'fga': ('kick', 'fga')}
+# PFF's own numbers, for what the free data never had: snaps, grades, pressures, tackles, coverage, line play, punts. Blank when missing.
+PFF_STATS = {'pb_grade': ('block', 'pb_grade'), 'rb_grade': ('block', 'rb_grade'), 'pb_snaps': ('block', 'pb_snaps'), 'prs_allowed': ('block', 'prs'),
+             'sk_allowed': ('block', 'sk'), 'solo': ('def', 'solo'), 'ast': ('def', 'ast'), 'stops': ('def', 'stop'), 'prs': ('def', 'prs'),
+             'cov_tgt': ('def', 'tgt'), 'cov_rec': ('def', 'rec'), 'cov_rtg': ('def', 'rtg'), 'punts': ('punt', 'att'), 'punt_avg': ('punt', 'avg'),
+             'punt_net': ('punt', 'net')}
+SIDE = {**dict.fromkeys(('EDGE', 'DT', 'LB', 'CB', 'S'), 'def'), 'K': 'kick', 'P': 'punt'}      # whose snaps and grade count; the rest is offense
 
 
 def draft_class(out, links, people, teams):
@@ -546,24 +556,30 @@ def draft_class(out, links, people, teams):
         for lg in ('fbs', 'fcs'):
             for y in people[i]['where'].get(lg, []):
                 seasons[lg, y].add(i)
-    at = {k: [c[0] for c in GROUPS[g]['cols']].index(col) + 4 for k, (g, col) in DRAFT_STATS.items()}
+    column = lambda g, col: [c[0] for c in GROUPS[g]['cols']].index(col) + 4 if col in [c[0] for c in GROUPS[g]['cols']] else None
+    at = {k: column(*x) for k, x in {**DRAFT_STATS, **PFF_STATS}.items()}
     res = defaultdict(list)
     for (lg, y), ids in sorted(seasons.items(), key=lambda x: (x[0][1], x[0][0])):
-        rows, total = {}, defaultdict(float)
-        for g in sorted({g for g, _ in DRAFT_STATS.values()} | {'off', 'block'}):
+        rows, total, team_games = {}, defaultdict(float), defaultdict(int)
+        for g in sorted({g for g, _ in [*DRAFT_STATS.values(), *PFF_STATS.values()]} | {'off'}):
             for r in load_json('%s/s/%s-%d/lb-%s.json' % (out, lg, y, g), []) or []:
                 for k in ('rec_yds', 'rec_td', 'rush_yds', 'sacks'):
                     if DRAFT_STATS[k][0] == g:
                         total[r[1], k] += r[at[k]] or 0
+                team_games[r[1]] = max(team_games[r[1]], r[3])
                 if r[0] in ids:
                     s = rows.setdefault(r[0], {'season': y, 'team': teams.get(r[1], {}).get('name', ''), 'f': r[1], 'games': r[3]})
                     for k, (kg, _) in DRAFT_STATS.items():
                         if kg == g:
                             s[k] = r[at[k]] or 0
+                    s.update({k: r[at[k]] for k, (kg, _) in PFF_STATS.items() if kg == g and r[at[k]] is not None})
+                    if g in ('off', 'def', 'kick', 'punt'):
+                        s.setdefault('side', {})[g] = [r[c] if c else None for c in (column(g, 'snaps'), column(g, 'grade'))]
         for i, s in rows.items():
             for k in DRAFT_STATS:
                 s.setdefault(k, 0)
             f = s.pop('f')
+            s['team_games'] = team_games[f]
             part = lambda k: s[k] / total[f, k] if total[f, k] else 0
             yards = total[f, 'rec_yds'] + total[f, 'rush_yds']
             s['fg_missed'] = s.pop('fga') - s['fg_made']
@@ -572,6 +588,35 @@ def draft_class(out, links, people, teams):
             s['sh_sacks'] = round(part('sacks'), 3)
             res[of[i]].append(s)
     return res
+
+
+def write_class(out, prospects, app_data, people, teams):
+    """class.json. Returns the links of the players in it."""
+    everyone = load_json(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'class-2027.json.gz'), []) or []
+    known = {p['id'] for p in prospects}
+    links = link_prospects(prospects + [p for p in everyone if p['id'] not in known], people, teams)
+    # A public board can use a short first name: look him up again by the name on his roster.
+    links.update(link_prospects([p for p in everyone if p['id'] in known and p['id'] not in links], people, teams))
+    pool = draft_model.build(os.path.dirname(os.path.dirname(out)), out, app_data, links)
+    modelled = pool is not None
+    pool = pool or prospects
+    links = {p['id']: links[p['id']] for p in pool if p['id'] in links}
+    seasons = draft_class(out, links, people, teams)
+    for p in pool:
+        own = seasons.get(p['id'])
+        if own:
+            elo = {s['season']: s.get('opp_elo') for s in p.get('seasons') or []}
+            for s in own:
+                s['opp_elo'] = elo.get(s['season'])
+                s['snaps'], s['grade'] = s.pop('side', {}).get(SIDE.get(p['group'], 'off'), (None, None))
+            p['seasons'] = own
+            p['flags'] = draft_model.flags(p)
+            for s in own:
+                del s['team_games']
+        p['pff'] = bool(own)
+    info = (load_json(out + '/draft-model.json') or {}) if modelled else {}
+    write_json(out + '/class.json', {'built': time.strftime('%Y-%m-%d %H:%M'), 'model': {k: info.get(k) for k in ('built', 'report', 'ai')} if modelled else None, 'prospects': pool})
+    return links
 
 
 def combine(out, prospects_path):
@@ -609,15 +654,22 @@ def combine(out, prospects_path):
               p['where'].get('nfl', []), p['snaps'], p['grade'], p['draft'], p['elig']] for p in people.values() if p['name']]
     index.sort(key=lambda r: -r[8])
     write_json(out + '/index.json', index)
-    links = link_prospects(load_json(prospects_path, []) or [], people, teams['ncaa']) if prospects_path else {}
+    links = write_class(out, load_json(prospects_path, []) or [], os.path.dirname(prospects_path), people, teams['ncaa']) if prospects_path else {}
     write_json(out + '/links.json', links)
-    write_json(out + '/prospects.json', draft_class(out, links, people, teams['ncaa']))
     write_json(out + '/meta.json', {
         'version': VERSION, 'built': time.strftime('%Y-%m-%d %H:%M'), 'buckets': BUCKETS, 'players': len(index), 'seasons': seasons,
         'groups': {g: {'label': s['label'], 'cols': [list(c[:4]) for c in s['cols']], 'game': [c[0] for c in s['cols'] if c[0] in s['game']]}
                    for g, s in GROUPS.items()},
         'teams': teams, 'problems': problems})
     return len(index), len(links), problems
+
+
+def fresh_class(out):
+    """Is class.json newer than the model and the code that make it?"""
+    here = os.path.dirname(os.path.abspath(__file__))
+    made_from = [out + '/draft-model.json'] + [os.path.join(here, f) for f in ('history.py', 'draft_model.py', 'draft_features.py', 'class-2027.json.gz')]
+    c = out + '/class.json'
+    return os.path.exists(c) and all(os.path.getmtime(p) <= os.path.getmtime(c) for p in made_from if os.path.exists(p))
 
 
 def main(argv=None):
@@ -639,7 +691,7 @@ def main(argv=None):
             old = load_json('%s/s/%s-%d/sum.json' % (out, lg, y)) or {}
             if o.force or old.get('sig') != signature(root, source_files(root, lg, y)):
                 todo.append((lg, y))
-    if not todo and os.path.exists(out + '/prospects.json') and os.path.exists(out + '/meta.json') and (load_json(out + '/meta.json') or {}).get('version') == VERSION:
+    if not todo and fresh_class(out) and os.path.exists(out + '/meta.json') and (load_json(out + '/meta.json') or {}).get('version') == VERSION:
         print('Nothing new since the last update.')
         return 0
     if not todo and not glob.glob(out + '/s/*/sum.json'):

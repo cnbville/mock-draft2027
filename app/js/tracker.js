@@ -74,10 +74,10 @@ export const record = (r, teams) => ({
   first: Math.min(...[r[5][0], r[6][0], r[7][0]].filter(Boolean)), last: Math.max(...[r[5].at(-1), r[6].at(-1), r[7].at(-1)].filter(Boolean)),
 });
 
-// The mock draft's players with PFF's college stats instead of the free play-by-play, when this computer has them.
-export async function pffSeasons() {
+// The mock draft's prospects made from the user's PFF files (tracker/history.py), when this computer has them.
+export async function pffClass() {
   if (isApp) return null;
-  try { return await get('prospects.json'); } catch (e) { return null; }
+  try { return await get('class.json'); } catch (e) { return null; }
 }
 
 let loading = null;

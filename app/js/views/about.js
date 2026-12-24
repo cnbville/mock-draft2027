@@ -6,7 +6,7 @@
 // bars plus every percentage); the public boards used with their dates and weights; the AI draft settings (TUNING);
 // every data source with its date; and a note about the app.
 
-import { fromPff } from '../stats.js';
+import { fromPff, fromPffModel } from '../stats.js';
 import { h, on, reduceMotion } from '../ui/dom.js';
 import { src, statTiles, outcomeBar, outcomeLegend } from '../ui/parts.js';
 import { pct, num, int, date, dateLong, posName, OUTCOMES } from '../ui/fmt.js';
@@ -37,6 +37,7 @@ const PLAIN = {
   'trades.slack': 'Give on either side to close a deal in minutes',
   'trades.vetRate': 'Chance of a veteran-for-pick look, by round',
   'trades.callRate': 'Chance an interested team calls you, by round',
+  'trades.shopRate': 'Chance a team shopping its pick calls you, by round',
   'trades.callPremium': 'When you call to move up: share over its ask, by round',
   'trades.fairBuy': 'When you call to move back: sweetener a buyer pays, by round',
   'trades.fairRisk': 'Risk level at which that sweetener is paid in full',
@@ -114,7 +115,7 @@ export function view(el, D) {
   const boards = meta.boards ?? [];
   const sources = [
     ['Prospects and college stats', 'cfbfastR-data college stats and rosters; 2026 college rosters', `Built ${meta.built}`, 'published'],
-    ...(fromPff() ? [['College stats shown on player pages', 'Your PFF files, on this computer only. The draft model still uses cfbfastR-data', 'Your last weekly update', 'published']] : []),
+    ...(fromPff() ? [['College stats shown on player pages', fromPffModel() ? 'Your PFF files, on this computer only. The draft model, traits and comparisons use them too' : 'Your PFF files, on this computer only. The draft model still uses cfbfastR-data', `Built ${D.class_built ?? 'at your last weekly update'}`, 'published']] : []),
     ...boards.map(b => [`Big board: ${b.label}`, `Copied by hand from the public page (weight ${b.weight})`, b.date, 'published']),
     ['Teams, standings, snaps, contracts and trades', T.source, `As of ${T.as_of}`, 'computed'],
     ['Pick value chart', D.value_chart.source, '', 'computed'],
@@ -126,14 +127,14 @@ export function view(el, D) {
   ].filter(Boolean);
   const fitTrades = tm?.market_chart?.fit_trades, future = tm?.market_chart?.future_factor;
   const p10 = tm?.market_chart?.p10_ratio, p90 = tm?.market_chart?.p90_ratio;
-  const trainYears = ai?.fit?.train_years?.join(', '), testYears = ai?.fit?.test_years?.join(', ');
+  const trainYears = ai?.fit?.train_years?.join(', '), testYears = ai?.fit?.test_years?.join(', '), finalYears = ai?.fit?.final_years?.join(', ');
 
   el.innerHTML = String(h`<div class="page narrow below-top">
     <div class="screen-head"><p class="label">Model and data</p><h1 class="screen-title">How it works</h1>
       <p class="lede">Where every number in the app comes from, and how the draft AI makes its picks and trades.</p></div>
 
     ${statTiles([
-      { value: date(meta.built?.slice(0, 10)), label: `Data built ${dateLong(meta.built?.slice(0, 10))}` },
+      D.class_built ? { value: date(D.class_built), label: `Built from your PFF files ${dateLong(D.class_built)}` } : { value: date(meta.built?.slice(0, 10)), label: `Data built ${dateLong(meta.built?.slice(0, 10))}` },
       { value: date(T.as_of), label: 'NFL standings as of' },
       { value: int(meta.pool_size), label: 'Prospects in the pool' },
       { value: boards.length, label: 'Public big boards' },
@@ -147,7 +148,8 @@ export function view(el, D) {
       <div class="grid2">
         <div class="surface panel ab-prose"><h3>Picking</h3><ul>
           <li>The team on the clock scores every player. The score mixes talent (the public boards), position, the team's needs (pay, snaps, age, expiring deals, depth, recent picks, QB play), scheme fit and the general manager's own draft history.</li>
-          <li>The weights come from real drafts${trainYears ? ` (${trainYears})` : ''} and were tested on drafts the model never saw${testYears ? ` (${testYears})` : ''}. ${src('computed')}</li>
+          <li>${finalYears ? `The weights come from real drafts (${finalYears}). They were tested first: weights from ${trainYears} alone were scored on drafts they never saw (${testYears}).`
+            : `The weights come from real drafts${trainYears ? ` (${trainYears})` : ''} and were tested on drafts the model never saw${testYears ? ` (${testYears})` : ''}.`} ${src('computed')}</li>
           <li>Every simulated draft adds noise: the league's view of a player, each team's own view, and the call on the day. So no two drafts are the same.</li>
           <li>Public medical and character flags carry no weight. There are too few flagged players a year to fit, and the boards already price most of them in. ${src('estimated')}</li>
         </ul></div>
@@ -160,14 +162,15 @@ export function view(el, D) {
       </div>
       <div class="surface panel ab-prose ab-short"><h3>Where it falls short</h3><ul>
         <li>It rarely puts the exact player with the exact team. Real teams act on visits and medicals the AI can't see.</li>
-        <li>Big reaches and falls still happen a bit more often than in real drafts.</li>
+        ${m.pff ? h`<li>It takes too many quarterbacks from this class: about 19 in our test drafts, where real drafts took 11 a year since 2015. The public boards put eight in the top 40. ${src('computed', 'From 60 test drafts')}</li>`
+          : h`<li>Big reaches and falls still happen a bit more often than in real drafts.</li>`}
         <li>The 2022 draft has no usable public board, and 2021's covers only the top 130.</li>
       </ul></div>
     </section>
 
     <section class="ab-sec" id="ab-model">
       <h2>The draft model <small>${src('computed')}</small></h2>
-      <p class="lede">It judges every prospect from his college stats, size, level and age. Trained on the ${m.train} drafts, tested on the ${m.test} drafts it never saw.</p>
+      <p class="lede">It judges every prospect from his ${m.pff ? 'PFF grades, snaps and stats, his size, his team and his years in college' : 'college stats, size, level and age'}. Trained on the ${m.train} drafts, tested on the ${m.test} drafts it never saw.</p>
       ${statTiles([
         { value: num(m.auc, 3), label: 'Drafted or not: ranking quality (AUC)', note: '0.5 is a coin flip, 1 is perfect.', src: 'computed' },
         { value: num(m.spearman, 3), label: 'Rank agreement of predicted and real pick', note: 'Among drafted players (Spearman).', src: 'computed' },
@@ -176,7 +179,7 @@ export function view(el, D) {
         <div class="surface panel"><h3>Ranking quality by position <small>AUC, test drafts</small></h3>
           <div class="ab-bars" role="list">${groups.map(g => h`<div class="ab-bar" role="listitem" aria-label="${posName(g.group)}: AUC ${num(g.auc, 3)}, ${g.n} drafted in test">
             <span class="pill pos">${g.group}</span><span class="t"><i style="width:${Math.max(0, (g.auc - 0.5) / 0.5 * 100).toFixed(1)}%"></i></span><b>${num(g.auc, 3)}</b><small>${g.n} drafted</small></div>`)}</div>
-          <p class="note">The bar starts at 0.5 (a coin flip). The free data has no tackles, pressures, snaps or grades, so linemen are the hardest to judge from stats; the public boards carry them.</p>
+          <p class="note">The bar starts at 0.5 (a coin flip). ${m.pff ? 'Trained on your PFF files: grades, snaps, pressures and stats from each player\'s last two seasons.' : 'The free data has no tackles, pressures, snaps or grades, so linemen are the hardest to judge from stats; the public boards carry them.'}</p>
         </div>
         <div class="surface panel"><h3>The model's top 100 each test year</h3>
           <div class="ab-top">${(m.top100 ?? []).map(t => h`<div><span class="label">${t.year}</span>

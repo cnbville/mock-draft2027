@@ -12,6 +12,12 @@ import pandas as pd
 from common import BUILD, CURRENT_SEASON, RAW, YEARS_COLLEGE, norm_college, norm_name
 
 P4 = {"SEC", "Big Ten", "Big 12", "ACC", "Pac-12"}
+PAC12_LAST = 2023       # the Pac-12 that came back in 2026 is a new league of Group of 5 schools
+
+
+def is_p4(conference, team, season):
+    """1 where the school was in a power conference that season. Works on columns."""
+    return ((conference.isin(P4) & ((conference != "Pac-12") | (season <= PAC12_LAST))) | (team == "Notre Dame")).astype(int)
 
 # Roster position -> position group.
 ROSTER_POS = {
@@ -73,10 +79,12 @@ def team_divisions():
     for y in YEARS_COLLEGE:
         s = pd.read_csv(RAW / f"cfb_schedules_{y}.csv", low_memory=False)
         for side in ("home", "away"):
-            p = s[[f"{side}_team", f"{side}_division"]].copy()
-            p.columns = ["team", "division"]
+            p = s[[f"{side}_team", f"{side}_division", f"{side}_conference"]].copy()
+            p.columns = ["team", "division", "conference"]
             p["season"] = y
             out.append(p)
+    # A school that isn't on this season's schedule yet keeps last season's league.
+    out.append(pd.concat(out[-4:-2]).assign(season=CURRENT_SEASON))
     return pd.concat(out).drop_duplicates(["team", "season"])
 
 
@@ -102,7 +110,7 @@ def season_features(ps):
     ps["ypc"] = np.where(ps.rush_att >= 10, ps.rush_yds / ps.rush_att.clip(lower=1), np.nan)
     ps["ypt"] = np.where(ps.targets >= 10, ps.rec_yds / ps.targets.clip(lower=1), np.nan)
     ps["catch_rate"] = np.where(ps.targets >= 10, ps.rec / ps.targets.clip(lower=1), np.nan)
-    ps["p4"] = ps.conference.isin(P4).astype(int) | (ps.team == "Notre Dame").astype(int)
+    ps["p4"] = is_p4(ps.conference, ps.team, ps.season)
     ps["fcs"] = (ps.division == "fcs").astype(int)
     return ps
 
@@ -168,7 +176,7 @@ def build_rows(r, sf, pairs):
     pairs = pd.DataFrame(pairs, columns=["athlete_id", "final_season"])
     base = r.drop_duplicates(["athlete_id", "season"], keep="last").rename(columns={"season": "final_season"})
     keep = ["athlete_id", "final_season", "name", "team", "height", "weight", "year", "position",
-            "home_city", "home_state", "headshot_url", "group0", "division"]
+            "home_city", "home_state", "headshot_url", "group0", "division", "conference"]
     df = pairs.merge(base[keep], on=["athlete_id", "final_season"], how="left")
     df = df.rename(columns={"year": "roster_year", "position": "roster_pos", "headshot_url": "headshot"})
     seen = r.groupby("athlete_id").season.min()
@@ -181,11 +189,9 @@ def build_rows(r, sf, pairs):
         part = sfx.reindex(idx)
         for c in FEATS_SEASON:
             df[f"{tag}_{c}"] = part[c].values
-        if lag == 0:
-            df["p4"] = part["p4"].values
-            df["fcs"] = (df.division == "fcs").astype(int)
-            df["conference"] = part["conference"].values
-    df["p4"] = df.p4.fillna(0)
+    # From the school's schedule, not from his stats: linemen have none.
+    df["fcs"] = (df.division == "fcs").astype(int)
+    df["p4"] = is_p4(df.conference, df.team, df.final_season)
     return df
 
 

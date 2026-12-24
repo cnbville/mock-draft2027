@@ -143,6 +143,9 @@ Things real draft rooms have that tonight's build leaves for later:
 - Compensatory picks are placeholders until March.
 - Pick ownership comes from trade data that ends in April 2026, plus a small hand table.
 
+## PFF (2026-12-24)
+The player tracker (`docs/tracker.md`) and the draft model rebuilt on the owner's PFF files (`docs/pff-model.md`). Both run from the owner's Mac; the data never enters this repo.
+
 ## Build status (2026-10-15)
 
 Built tonight and merged to `main`:

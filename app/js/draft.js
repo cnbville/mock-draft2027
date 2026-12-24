@@ -47,6 +47,9 @@ export const TUNING = {
     slack: 0.3,             // either side gives a little to get a deal done in minutes (share of the price; tuned)
     vetRate: [0.04, 0.04, 0.025, 0.015, 0, 0, 0],  // chance per pick of a veteran-for-pick look, by round (estimated)
     callRate: [0.6, 0.5, 0.45, 0.35, 0.35, 0.3, 0.3], // chance an interested AI team calls you, by round (estimated)
+    // Chance a team shopping its pick rings you: it calls a few teams, mostly ones close behind it. By round, for the
+    // average distance (estimated; about 8 calls in the first 100 picks, where every such team used to call).
+    shopRate: [0.12, 0.1, 0.08, 0.05, 0.05, 0.05, 0.05],
     // Your offers only (the AI-to-AI market doesn't use these). Tuned on the offers test for 2020-2023 (every real
     // draft-day trade put to the AI both ways, and 15% short) and checked on 2024-2026.
     // callPremium: when you call to move up, the team wasn't shopping its pick, so it takes no deep-tier discount.
@@ -158,6 +161,7 @@ export function newDraft({ prospects, teams, chart, model = DEFAULT_MODEL, marke
     picks: buildPicks(teams), next: 0, taken: new Map(), C, P, T, shared, own, scE, dayScale: nz.day, dayNoise: on, tuning: tr, charts,
     utilityFn: utility, baseFn: baseUtility, base: {},
     dynW: [0, 1, 2].map(b => ({ taken: C.w[C.idx[`taken|${b}`]], run: C.w[C.idx[`run|${b}`]], scarce: C.w[C.idx[`scarce|${b}`]] })),
+    again: Object.fromEntries(GROUPS.map(g => [g, C.w[C.idx[`again|${g}`]]])),
     teamTaken: Object.fromEntries(teamIds.map(t => [t, {}])), recent: [], tradeLog: [], tradesThisRound: 0, round: 1,
     future: Object.fromEntries(teamIds.map(t => [t, (teams.teams[t].future_picks ?? []).map(f => ({ ...f, owner: t }))])),
     year: year ?? teams.draft_year ?? 2027, trades: trades && noise, firm: {}, clock: { pick: -1, used: 0 }, calls: [], callLog: [],
@@ -209,7 +213,7 @@ export function utility(state, team, i, round, groupRank, extraTaken = null) {
   let run = 0;
   for (const g of state.recent) if (g === P.group) run++;
   const W = state.dynW[b];
-  return u + W.taken * tk + W.run * Math.min(4, run) + W.scarce * Math.log(groupRank);
+  return u + (tk ? W.taken * tk + state.again[P.group] : 0) + W.run * Math.min(4, run) + W.scarce * Math.log(groupRank);
 }
 
 // Ranked choices for a team at this pick (no day noise): [{ i, s }], s = utility.

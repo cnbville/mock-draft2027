@@ -39,6 +39,7 @@ export function view(el, D) {
           <p class="lede">${ps.length ? 'Drag players into your order, or type a rank. Add tier breaks and notes from a row’s menu. Saved on this device. Export it to keep a copy or move it to another computer.'
             : 'Rank the 2027 class your way. Your order, tiers, grades and notes stay on this device.'}</p>
         </header>
+        ${me.away.length ? h`<p class="note mine-away">${plural(me.away.length, 'player')} you ranked ${me.away.length === 1 ? 'is' : 'are'} not in the class right now${me.away.some(x => x.name) ? `: ${me.away.map(x => x.name).filter(Boolean).join(', ')}` : ''}. Your notes and grades are kept, and the old spot comes back with the player.</p>` : ''}
         ${ps.length ? toolbar(ps, me) : ''}
         ${ps.length ? h`<div class="mine-grid">
           <section class="mine-main" aria-label="Your ranking">

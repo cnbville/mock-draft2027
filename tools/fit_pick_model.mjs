@@ -4,6 +4,7 @@
 //
 // node tools/fit_pick_model.mjs --train 2020,2021,2023 --test 2024,2025,2026 [--l2 2] [--out app/data/ai_model.json]
 //   [--max-pick 2021:64]   only the first 64 picks of 2021 count (its public board has 130 players)
+//   [--final]              after the test, fit the weights that ship on the train and test drafts together
 import fs from 'node:fs';
 import { GROUPS, NEED_FEATURES, compile, features, featureNames, playerFacts, teamFacts, dot } from '../app/js/ai/model.js';
 
@@ -13,6 +14,9 @@ const TEST = arg('--test', '2026').split(',').filter(Boolean).map(Number);
 const L2 = Number(arg('--l2', '2'));
 const OUT = arg('--out', null);
 const DIR = arg('--dir', 'build/drafts');
+const FINAL = process.argv.includes('--final');
+// Public medical and character flags: too few flagged players a year to fit, and the boards mostly price them in. Estimated.
+const OFF = ['flag_med', 'flag_char'];
 const MAX_PICK = Object.fromEntries((arg('--max-pick', '') || '').split(',').filter(Boolean).map(x => x.split(':').map(Number)));
 const load = Y => JSON.parse(fs.readFileSync(`${DIR}/draft_${Y}.json`, 'utf8'));
 
@@ -142,12 +146,22 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   const res = { train_years: TRAIN, test_years: TEST, l2: L2, seconds: (Date.now() - t0) / 1000,
     train: score(w, train), test: score(w, test), test_board_and_position_only: score(base, test), train_board_and_position_only: score(base, train) };
   console.error(JSON.stringify(res, null, 1));
-  const weights = Object.fromEntries(names.map((n, i) => [n, +w[i].toFixed(5)]).filter(([, v]) => v !== 0));
+  let shipped = w, shipNeeds = needs;
+  if (FINAL) {
+    const all = [...TRAIN, ...TEST].sort();
+    shipNeeds = needStats(all);
+    const m = { needs: shipNeeds, weights: {} }, F = compile(m);
+    shipped = fit(all.flatMap(Y => situations(load(Y), m, F)), F.names.length);
+    res.final_years = all;
+  }
+  const weights = Object.fromEntries(names.map((n, i) => [n, OFF.includes(n) ? 0 : +shipped[i].toFixed(5)]).filter(([n, v]) => v !== 0 || OFF.includes(n)));
   const top = Object.entries(weights).filter(([n]) => !n.startsWith('pos|')).sort((a, b) => Math.abs(b[1]) - Math.abs(a[1])).slice(0, 40);
   console.error(top.map(([n, v]) => `${n} ${v}`).join('\n'));
   if (OUT) {
     const prev = fs.existsSync(OUT) ? JSON.parse(fs.readFileSync(OUT, 'utf8')) : {};
-    fs.writeFileSync(OUT, JSON.stringify({ ...prev, source: `conditional logit fitted on the ${TRAIN.join(', ')} drafts with their consensus boards (computed); tested on ${TEST.join(', ')}`,
-      needs, weights, fit: res }, null, 1));
+    const source = FINAL ? `conditional logit fitted on the ${res.final_years.join(', ')} drafts with their consensus boards (computed). The test: the same fit on ${TRAIN.join(', ')}, scored on ${TEST.join(', ')}`
+      : `conditional logit fitted on the ${TRAIN.join(', ')} drafts with their consensus boards (computed); tested on ${TEST.join(', ')}`;
+    const notes = [`${OFF.join(' and ')}: too few flagged players a year to fit, and the public boards mostly price them in already. Set to 0 (estimated).`];
+    fs.writeFileSync(OUT, JSON.stringify({ ...prev, source, needs: shipNeeds, weights, fit: res, notes }, null, 1));
   }
 }

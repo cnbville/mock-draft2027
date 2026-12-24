@@ -42,6 +42,7 @@ def files(fresh):
     if not fresh:
         yield f"{NFLV}/draft_picks/draft_picks.csv", "draft_picks.csv"
         yield f"{NFLV}/combine/combine.csv", "combine.csv"
+        yield f"{NFLV}/players/players.csv", "players.csv"      # PFF ids of drafted players, for tracker/train_model.py
         yield f"{NFLV}/contracts/historical_contracts.parquet", "contracts.parquet"
 
 

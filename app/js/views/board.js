@@ -15,6 +15,7 @@ import { classShort, ht, wt, pct, int, posName, posPlural, POS_ORDER, dash } fro
 import { starBtn, chips, src, ring, setRing, empty } from '../ui/parts.js';
 import { shared } from './shared.js';
 import { runSimsInBackground } from '../ui/sims-run.js';
+import { fromPffModel } from '../stats.js';
 
 const KEY = 'md27.board';          // sessionStorage: filters and sort, kept for this session only
 const FIRST = 60, MORE = 120;      // rows in the first paint, then per batch
@@ -96,7 +97,7 @@ export function view(el, D) {
       <p class="bd-legend">
         ${src('published', `Consensus and ${boards.map(b => b.short).join(', ')}: public boards (${boardDates})`)}
         ${src('computed', 'Board, model rank, expected pick and chance drafted: the draft model')}
-        ${src('estimated', 'Chance declares: from class and rank')}
+        ${src('estimated', fromPffModel() ? 'Chance declares: from who really came back in past years' : 'Chance declares: from class and rank')}
       </p>
     </header>
     <div class="bd-bar glass" role="search" aria-label="Filter the Big Board">

@@ -1,12 +1,12 @@
-// Which college stats the mock draft screens show. With the user's PFF files on this computer (tracker/history.py) they
-// are PFF's. Without them they are the free play-by-play in app/data/prospects.json, which lacks some stats altogether
+// Where the mock draft's prospects come from. With the user's PFF files on this computer (tracker/history.py), their stats,
+// model numbers, traits and comparisons are made from PFF. Without them they are the free play-by-play in app/data/prospects.json, which lacks some stats altogether
 // in some seasons (2026 has no passing touchdowns, for example): those show as unknown, never as 0.
-// The draft model and the AI teams don't read these: they use the rankings the pipeline built.
 const SHARES = { rec_td: 'sh_dominator', sacks: 'sh_sacks' };
 const CHECK = ['pass_td', 'rush_td', 'rec_td', 'pass_int', 'sacks', 'ints', 'pbu', 'ff', 'fg_made'];
 
-let pff = false;
+let pff = false, pffModel = false;
 export const fromPff = () => pff;
+export const fromPffModel = () => pffModel; // the model, traits and comparisons too
 
 // Stats that are 0 for every prospect of a season were not recorded. Pure, tested in tests/stats.test.js.
 export function blankMissing(prospects) {
@@ -24,13 +24,13 @@ export function blankMissing(prospects) {
   };
 }
 
-export function useStats(D, pffSeasons) {
-  pff = !!pffSeasons;
-  const blank = blankMissing(D.prospects);
-  for (const p of D.prospects) {
-    const own = pffSeasons?.[p.id];
-    const elo = new Map((p.seasons ?? []).map(s => [s.season, s.opp_elo]));
-    p.pff = !!own;
-    p.seasons = own ? own.map(s => ({ ...s, opp_elo: elo.get(s.season) ?? null })) : (p.seasons ?? []).map(blank);
-  }
+// cls: tracker/history.py's class.json, or null. With the PFF model it also brings the AI teams' weights and the test report.
+export function useStats(D, cls) {
+  pff = !!cls;
+  pffModel = !!cls?.model;
+  if (cls) { D.prospects = cls.prospects; D.class_built = cls.built; }
+  if (cls?.model?.ai) D.ai_model = cls.model.ai;
+  if (pffModel) D.model_report = { ...cls.model.report, pff: true, built: cls.model.built };
+  const blank = blankMissing(D.prospects.filter(p => !p.pff));
+  for (const p of D.prospects) if (!p.pff) p.seasons = (p.seasons ?? []).map(blank);
 }

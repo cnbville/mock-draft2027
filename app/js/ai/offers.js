@@ -206,7 +206,8 @@ export function makeCalls(state) {
       if (j == null || j - k > W) continue;
       const sa = sellerAsk(state, s, k, j, null);
       if (sa.loss >= sa.gap) continue;     // only a team whose tier is deep shops its pick
-      if (state.r() >= rate * propensity(state, s, 'down')) continue;
+      const near = 2 * (1 - (j - k) / (W + 1));
+      if (state.r() >= tr.shopRate[round - 1] * near * propensity(state, s, 'down')) continue;
       const pkg = findPackage(state, { payer: user, payee: s, need: sa.ask, payerAssets: spareAssets(state, user, j),
         payeeAssets: giveBacks(state, s, j) });
       if (!pkg) continue;

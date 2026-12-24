@@ -26,6 +26,7 @@ export function featureNames() {
     for (const f of NEED_FEATURES) out.push(`need|${f}|${b}`);
   }
   for (const f of QB_FEATURES) out.push(`qb|${f}|early`, `qb|${f}|late`);
+  for (const g of GROUPS) out.push(`again|${g}`);
   out.push('talent|r1');
   for (const g of GROUPS) out.push(`pos|${g}|r1`);
   out.push('fit|dt_heavy34', 'fit|edge_light34', 'fit|ol_heavy_gap', 'fit|ol_ath_zone', 'fit|cb_speed_man',
@@ -128,6 +129,7 @@ export function features(C, T, P, dyn, out = []) {
   push(`talent|${b}`, P.talent);
   push(`offboard|${b}`, P.offboard);
   push(`taken|${b}`, dyn.taken);
+  if (dyn.taken) push(`again|${g}`, 1); // a second quarterback is far rarer than a second receiver
   push(`run|${b}`, dyn.run);
   push(`scarce|${b}`, Math.log(dyn.groupRank));
   out.push(I[`pos|${g}|${b}`], 1);

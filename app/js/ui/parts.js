@@ -86,7 +86,8 @@ export function facts(items) {
 export const src = (kind, text) => h`<span class="src ${kind}">${text ?? kind[0].toUpperCase() + kind.slice(1)}</span>`;
 
 // tip: a key of ui/glossary.js, for a label that is not enough on its own ('TD'). Other labels are looked up as they are.
-const tipAttr = t => (t.tip ? raw(` data-tip="${esc(t.tip)}"`) : '');
+// tipName: the title over the explanation, when the label is a short form.
+const tipAttr = t => (t.tip ? raw(` data-tip="${esc(t.tip)}"${t.tipName ? ` data-tip-name="${esc(t.tipName)}"` : ''}`) : '');
 
 export function statTiles(items, { cols } = {}) {
   return h`<div class="tiles${cols ? ' fixed' : ''}"${cols ? raw(` style="--cols:${+cols}"`) : ''}>${items.map(t => h`<div${tipAttr(t)}><b>${t.value ?? '–'}</b><small>${t.label}</small>${t.note ? h`<small class="note">${t.note}</small>` : ''}${t.src ? src(t.src) : ''}</div>`)}</div>`;

@@ -3,12 +3,13 @@
 // drop or paste). Below: where he ranks, where he could go (sims) and what players taken there became, last
 // season, size and athletic testing, traits with the user's grades, every college season, comparisons, and
 // the user's scouting notebook (flags, reports, notes). Everything the old profile page showed is here.
-import { h, icon, toast, on } from '../ui/dom.js';
+import { fromPffModel } from '../stats.js';
+import { h, raw, icon, toast, on } from '../ui/dom.js';
 import { face, hasPhoto, pickPhoto, removePhoto, bindPhotoDrop } from '../ui/face.js';
 import { schoolArt, schoolLogo, roomColors, logo, teamArt } from '../ui/art.js';
 import { posName, posPlural, className, ht, wt, pct, num, rank, date, ordinal, OUTCOME_HELP, OUTCOMES, athleticScore } from '../ui/fmt.js';
 import { facts, statTiles, outcomeBar, empty, src, ring, meter } from '../ui/parts.js';
-import { keyStats } from '../ui/draft-parts.js';
+import { keyStats, tackles } from '../ui/draft-parts.js';
 import { store, save } from '../store.js';
 import { shared } from './shared.js';
 import { loadTracker } from '../tracker.js';
@@ -25,6 +26,23 @@ const STAT_COLS = {
   CB: [['pbu', 'PBU', 'Passes broken up'], ['ints', 'Int', 'Interceptions'], ['ff', 'FF', 'Forced fumbles'], ['sacks', 'Sacks', 'Sacks']],
   S: [['pbu', 'PBU', 'Passes broken up'], ['ints', 'Int', 'Interceptions'], ['ff', 'FF', 'Forced fumbles'], ['sacks', 'Sacks', 'Sacks']],
   K: [['fg_made', 'FG', 'Field goals made'], ['fg_missed', 'Missed', 'Field goals missed']],
+};
+// The same table made from the user's PFF files: [key, header, full name, glossary key, digits]
+const usage = side => [['snaps', 'Snaps', 'Snaps', `${side}.snaps`], ['grade', 'PFF', `PFF ${side === 'def' ? 'defense' : 'offense'} grade`, `${side}.grade`, 1]];
+const RUN_BLOCK = ['rb_grade', 'Run blk', 'PFF run-blocking grade', 'block.rb_grade', 1];
+const PRESSURES = ['prs', 'Prs', 'Total pressures', 'def.prs'], STOPS = ['stops', 'Stop', 'Stops', 'def.stop'], TACKLES = ['tackles', 'Tkl', 'Tackles'];
+const LINE = [...usage('off'), ['pb_grade', 'Pass blk', 'PFF pass-blocking grade', 'block.pb_grade', 1], RUN_BLOCK,
+  ['pb_snaps', 'PB snaps', 'Pass-blocking snaps', 'block.pb_snaps'], ['prs_allowed', 'Prs', 'Pressures allowed', 'block.prs'], ['sk_allowed', 'Sk', 'Sacks allowed', 'block.sk']];
+const COVER = [...usage('def'), ['cov_tgt', 'Tgt', 'Targets in coverage', 'def.tgt'], ['cov_rec', 'Rec', 'Catches allowed', 'def.rec'],
+  ['cov_rtg', 'Rtg', 'Passer rating allowed', 'def.rtg', 1], ...STAT_COLS.CB.slice(0, 2), TACKLES];
+const PFF_COLS = {
+  QB: [...usage('off'), ...STAT_COLS.QB], RB: [...usage('off'), ...STAT_COLS.RB], WR: [...usage('off'), ...STAT_COLS.WR],
+  TE: [...usage('off'), ...STAT_COLS.TE, RUN_BLOCK], OT: LINE, IOL: LINE,
+  EDGE: [...usage('def'), PRESSURES, ...STAT_COLS.EDGE.slice(0, 2), STOPS, TACKLES, ...STAT_COLS.EDGE.slice(2, 4)],
+  DT: [...usage('def'), PRESSURES, ...STAT_COLS.DT.slice(0, 2), STOPS, TACKLES, ...STAT_COLS.DT.slice(2, 4)],
+  LB: [...usage('def'), TACKLES, STOPS, PRESSURES, ...STAT_COLS.LB], CB: COVER, S: COVER,
+  K: [['grade', 'PFF', 'PFF field goal grade', 'kick.grade', 1], ...STAT_COLS.K],
+  P: [['grade', 'PFF', 'PFF punting grade', 'punt.grade', 1], ['punts', 'Punts', 'Punts', 'punt.att'], ['punt_avg', 'Avg', 'Yards per punt', 'punt.avg', 1], ['punt_net', 'Net', 'Net yards per punt', 'punt.net', 1]],
 };
 // Combine tests: [key, name, unit]
 const TESTS = [['forty', '40-yard dash', 'sec'], ['vertical', 'Vertical jump', 'in'], ['broad_jump', 'Broad jump', 'in'], ['bench', 'Bench press', 'reps'], ['cone', '3-cone drill', 'sec'], ['shuttle', 'Short shuttle', 'sec']];
@@ -54,7 +72,7 @@ export function view(el, D, arg) {
       </div>
       <section aria-labelledby="plTraitsH">
         <div class="pl-head"><h3 id="plTraitsH">Traits and your grades</h3><span class="note">Tap a number to grade him. Tap it again to clear.</span></div>
-        <p class="note pl-lede">"From stats" is his percentile among drafted ${lowPlural(p.group)} in their final college season, shown on a 1-10 scale. It is not a film grade. Film-only traits need your own grade. Your grade is what your board uses.</p>
+        <p class="note pl-lede">"${fromPffModel() ? 'From PFF' : 'From stats'}" is his percentile among drafted ${lowPlural(p.group)} in their final college season, shown on a 1-10 scale. It is not ${fromPffModel() ? 'your' : 'a'} film grade. Film-only traits need your own grade. Your grade is what your board uses.</p>
         <div id="plTraits">${traitList(p)}</div>
       </section>
       <section aria-labelledby="plSeasonsH">${seasons(p)}</section>
@@ -199,7 +217,7 @@ function hero(p) {
   const sub = [p.level, p.roster_seasons ? `${p.roster_seasons} ${p.roster_seasons === 1 ? 'season' : 'seasons'} on a college roster` : '', others.length ? `Also played for ${others.join(', ')}` : ''].filter(Boolean).join(' · ');
   const onB = store.onBoard(p.id);
   return h`<header class="sh-hero">
-    <span class="onum" aria-hidden="true">${n}</span>
+    <span class="onum" data-tip="${p.consensus_rank ? 'consensus' : 'board rank'}" aria-hidden="true">${n}</span>
     <div class="sh-photo" id="plPhoto">${face(p, 'cut')}</div>
     <div class="sh-in">
       <div class="pl-kick">${schoolLogo(p.school, 46)}<p class="label">${posName(p.group)} · ${p.school}${p.conference ? ` · ${p.conference}` : ''}</p></div>
@@ -238,9 +256,9 @@ function ranks(p, D) {
       { value: p.model_rank, label: 'Model rank', note: 'From his chance to be drafted and his expected pick', src: 'computed' },
       { value: Math.round(p.exp_pick), label: 'Expected pick', note: 'If he is drafted', src: 'computed' },
       { value: pct(p.p_drafted), label: 'Drafted if he declares', src: 'computed' },
-      { value: pct(p.p_declare), label: 'Declares for 2027', note: p.p_declare >= 1 ? 'Out of eligibility' : 'From his class and where the boards rank him', src: 'estimated' },
+      { value: pct(p.p_declare), label: 'Declares for 2027', note: p.p_declare >= 1 ? 'Out of eligibility' : fromPffModel() ? 'From who came back in past years' : 'From his class and where the boards rank him', src: 'estimated' },
       { value: pct(declared), label: 'Drafted in 2027', note: 'Declares, then drafted', src: 'computed' },
-      { value: p.board_rank, label: "Draft AI's board", note: 'Where the mock draft AI starts him: 80% consensus, 20% model', src: 'estimated' },
+      { value: p.board_rank, label: "Draft AI's board", note: `Where the mock draft AI starts him: ${p.consensus_rank ? '80% consensus, 20% model' : fromPffModel() ? 'half the model rank, half where the next man at his position usually goes' : 'the model alone'}`, src: 'estimated' },
     ])}`;
 }
 
@@ -299,7 +317,7 @@ function lastSeason(p) {
   const k = keyStats(p);
   return h`<div class="pl-head"><h3 id="plLastH">${k.stats ? k.note : 'Size'}</h3>${k.stats ? (p.pff ? src('published', 'PFF') : src('computed', 'College play-by-play')) : ''}</div>
     ${statTiles(k.items, { cols: 3 })}
-    ${k.stats ? '' : h`<p class="note">Public play-by-play has no stats at this position.</p>`}`;
+    ${k.stats ? '' : h`<p class="note">${p.pff ? 'No PFF seasons for him yet.' : 'Public play-by-play has no stats at this position.'}</p>`}`;
 }
 
 function sizeBlock(p, D) {
@@ -321,7 +339,7 @@ function traitList(p) {
 function traitRow(t, mine) {
   const v = blank(mine) ? null : +mine;
   const film = t.est == null;
-  const how = film ? 'Film only' : `From stats: ${ordinal((t.pct ?? 0) * 100)} percentile${t.note ? ` (${t.note})` : ''}`;
+  const how = film ? 'Film only' : `From ${t.source?.includes('PFF') ? 'PFF' : 'stats'}: ${ordinal((t.pct ?? 0) * 100)} percentile${t.note ? ` (${t.note})` : ''}`;
   const focusAt = v ?? 1;
   return h`<div class="pl-trait${film ? ' film' : ''}${v != null ? ' graded' : ''}" data-trait="${t.trait}">
     <div class="pl-tl"><b>${t.trait}</b><small>${how}</small></div>
@@ -334,14 +352,15 @@ function traitRow(t, mine) {
 
 // ---------- college seasons ----------
 function seasons(p) {
-  const cols = STAT_COLS[p.group] ?? [];
+  const cols = (p.pff ? PFF_COLS : STAT_COLS)[p.group] ?? [];
   const share = k => k.startsWith('sh_');
-  const cell = (s, k) => (share(k) ? (s[k] == null ? '–' : pct(s[k])) : num(s[k], k === 'sacks' && s[k] % 1 ? 1 : 0));
+  const cell = (s, k, d) => (share(k) ? (s[k] == null ? '–' : pct(s[k])) : num(k === 'tackles' ? tackles(s) : s[k], d ?? (k === 'sacks' && s[k] % 1 ? 1 : 0)));
+  const elo = p.seasons?.some(s => s.opp_elo != null);
   return h`<div class="pl-head"><h3 id="plSeasonsH">College seasons</h3>${(p.pff ? src('published', 'PFF') : src('computed', 'College play-by-play'))}</div>
-    ${p.seasons?.length ? h`<div class="tbl pl-tbl"><table><thead><tr><th>Season</th><th class="l">Team</th><th data-tip="games">G</th>${cols.map(([k, l]) => h`<th data-tip="${k}">${l}</th>`)}<th>Opp. Elo</th></tr></thead>
-      <tbody>${p.seasons.map(s => h`<tr><td>${s.season}</td><td class="l">${s.team}</td><td>${s.games}</td>${cols.map(([k]) => h`<td>${cell(s, k)}</td>`)}<td>${num(s.opp_elo)}</td></tr>`)}</tbody></table></div>`
+    ${p.seasons?.length ? h`<div class="tbl pl-tbl" tabindex="0" role="region" aria-labelledby="plSeasonsH"><table><thead><tr><th>Season</th><th class="l">Team</th><th data-tip="games">G</th>${cols.map(([k, l, name, tip]) => h`<th data-tip="${tip ?? k}"${tip ? raw(` data-tip-name="${name}"`) : ''}>${l}</th>`)}${elo ? h`<th>Opp. Elo</th>` : ''}</tr></thead>
+      <tbody>${p.seasons.map(s => h`<tr><td>${s.season}</td><td class="l">${s.team}</td><td>${s.games}</td>${cols.map(([k, , , , d]) => h`<td>${cell(s, k, d)}</td>`)}${elo ? h`<td>${num(s.opp_elo)}</td>` : ''}</tr>`)}</tbody></table></div>`
       : h`<div class="pl-card"><p class="note">No recorded stats. Linemen have none in this data.</p></div>`}
-    <p class="note pl-after">${p.pff ? 'From your PFF files, through the last weekly update. Shares are worked out from the team totals (computed).' : 'From play-by-play: no tackles, pressures or snaps in the free data, and it misses some touchdowns and pass breakups. A dash means not recorded. G counts games with a recorded stat.'} Opp. Elo is the average pre-game strength of the opponents he had stats against (1500 is an average FBS team), from the free data.</p>`;
+    <p class="note pl-after">${p.pff ? 'From your PFF files, through the last weekly update. Tackles and shares of the team are worked out from them (computed). A dash means not recorded.' : 'From play-by-play: no tackles, pressures or snaps in the free data, and it misses some touchdowns and pass breakups. A dash means not recorded. G counts games with a recorded stat.'}${elo ? ` Opp. Elo is the average pre-game strength of the opponents he had stats against (1500 is an average FBS team)${p.pff ? ', from the free data' : ''}.` : ''}</p>`;
 }
 
 // ---------- athletic testing: the user's combine entries ----------
@@ -372,8 +391,8 @@ function paintCombine(root, p, D) {
 // ---------- comparisons ----------
 function comps(p, D) {
   const alias = D.art?.nfl_alias ?? {};
-  return h`<div class="pl-head"><h3 id="plCompsH">Most similar past prospects</h3>${src('computed', 'Drafted 2017-2026')}</div>
-    <p class="note pl-lede">The closest drafted ${lowPlural(p.group)} by size, production shares, level and team strength. Recent picks have short careers so far.</p>
+  return h`<div class="pl-head"><h3 id="plCompsH">Most similar past prospects</h3>${src('computed', fromPffModel() ? 'Drafted 2015-2026' : 'Drafted 2017-2026')}</div>
+    <p class="note pl-lede">The closest drafted ${lowPlural(p.group)} by ${fromPffModel() ? 'size, PFF grade, snaps, traits and how early they go' : 'size, production shares, level and team strength'}. Recent picks have short careers so far.</p>
     ${p.comps?.length ? h`<div class="pl-comps">${p.comps.map(c => {
       const ab = alias[c.nfl_team] ?? c.nfl_team;
       return h`<div class="pl-comp">

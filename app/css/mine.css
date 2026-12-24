@@ -54,6 +54,7 @@
 .v-mine .mine-tier-x svg{width:13px;height:13px}
 
 /* side panels */
+.v-mine .mine-away{margin:0 0 18px;max-width:72ch}
 .v-mine .mine-side{display:grid;gap:16px}
 .v-mine .mine-panel{padding:18px;display:grid;gap:14px;border-radius:var(--radius-xl)}
 .v-mine .mine-panel h2{font-size:15px;font-weight:700}

@@ -8,9 +8,10 @@ Every figure in the app is labelled as **published** (with its source), **comput
 |---|---|---|
 | `player_stats_{2014-2026}.csv` | cfbfastR-data (`sportsdataverse/cfbfastR-data`, play-level player stats) | College stats per player season |
 | `cfb_rosters_{2013-2026}.csv` | cfbfastR-data | Names, schools, position, class, height, weight, hometown, photo link |
-| `cfb_schedules_{2014-2026}.csv` | cfbfastR-data | Opponent Elo, division (FBS/FCS), conference |
+| `cfb_schedules_{2014-2026}.csv` | cfbfastR-data | Opponent Elo, division (FBS/FCS), conference. A player's conference and level come from his school here, never from his stats: linemen have none (fixed 2026-12-24) |
 | `draft_picks.csv` | nflverse | Past drafts and careers (seasons started, Pro Bowls, career value AV) |
 | `combine.csv` | nflverse | Size and test percentiles by position |
+| `players.csv` | nflverse | PFF ids of drafted players, to train the PFF draft model |
 | `contracts.parquet` | nflverse (from OverTheCap) | Pay, contract end years, cap commitments |
 | `roster_2026.csv`, `snaps_2026.csv` | nflverse | NFL starters, ages, snap shares |
 | `games.csv`, `trades.csv` | nflverse `nfldata` | 2026 results and schedule, pick trades. The app also fetches `games.csv` live for the standings; the 2025-2026 games are built into `teams.json` (`games`) as its fallback |

@@ -7,7 +7,7 @@ Asked for by Raichel on 2026-12-24: a college player tracker with complete histo
 - **Weekly**: `Get new PFF data.command` fetches this season again, then `Open Player Tracker.command` reads what changed and opens the app. The older `get_pff*.sh` scripts never replace a saved file, so they miss new games in a season table or a bowl week that was saved early.
 - **Screens**: `#players` (names), `#players/stats` (stat filters), `#players/following`, `#history/PFF_ID`. Code: `app/js/tracker.js`, `app/js/views/players.js`, `app/js/views/history.js`.
 - **Schools**: PFF relabels a player's whole season with his all-star team. His school is taken from the weekly files. The all-star game stays in PFF's season totals, and the page says so.
-- **Installing**: copy `app/` and the files in `tracker/` into `<pff folder>/tracker/`.
+- **Installing**: copy `app/` and the files in `tracker/` into `<pff folder>/tracker/`, and `draft-model.json` into `<pff folder>/tracker/data/`.
 
 Picked by Claude, confirm later: Players opens first when the data is there; the starting minimums in Stat search (`START` in `tracker.js`); which PFF columns are kept (`GROUPS` in `history.py`).
 
@@ -22,5 +22,5 @@ Rest the mouse on any stat, on any screen, and a box says what it is, how it is 
 
 ## Career totals and the mock draft's stats
 - Career rows add up the counting stats and work out the rates that follow from them (`RATES` in `app/js/tracker.js`). Each formula gives PFF's own season number for every player checked (2026-12-24: rushing, kicking and returns over all seasons; passing, receiving and defense on a sample). Yards per coverage snap does not (PFF counts the snaps differently), so it stays blank, like grades.
-- `history.py` also writes `prospects.json`: the 2027 class's college seasons from PFF. The mock draft's player cards and pages show those when they exist (`app/js/stats.js`). The free play-by-play lacks some stats: 2026 has no passing or receiving touchdowns at all. Without PFF files those show as a dash, not 0.
-- The draft model, traits and AI teams still use the free data. PFF numbers are not in the repo.
+- `history.py` also writes `class.json`: the 700 prospects of the 2027 class with their PFF seasons, and the draft model's numbers when `draft-model.json` is there (`docs/pff-model.md`). The mock draft uses it in place of `app/data/prospects.json` (`app/js/stats.js`). The free play-by-play lacks some stats: 2026 has no passing or receiving touchdowns at all. Without PFF files those show as a dash, not 0.
+- The class is made again with every weekly update, so a player can leave it. My Board keeps his place, tier, notes and grades until he is back (`setClass` in `app/js/store.js`).

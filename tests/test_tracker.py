@@ -51,7 +51,8 @@ class Tracker(unittest.TestCase):
            'away_franchise_id': 2, 'score': {'home_team': 21, 'away_team': 14}}]})
         gz(r + '/extras/nfl/2026/teams.json.gz', {'games': [], 'teams': [{'franchise_id': 1, 'city': 'Seattle', 'nickname': 'Seahawks', 'groups': []}]})
         with open(r + '/p.json', 'w') as f:
-            json.dump([{'id': 55, 'name': 'Al Pha', 'group': 'WR', 'school': 'Ohio State'}, {'id': 56, 'name': 'Al Pha', 'group': 'QB', 'school': 'Ohio State'}], f)
+            facts = {'name': 'Al Pha', 'school': 'Ohio State', 'level': 'Power 4', 'teams': 'Ohio State', 'roster_seasons': 4, 'class_year': 4, 'p_declare': 1}
+            json.dump([{**facts, 'id': 55, 'group': 'WR'}, {**facts, 'id': 56, 'group': 'QB'}], f)
 
     def tearDown(self):
         self.tmp.cleanup()

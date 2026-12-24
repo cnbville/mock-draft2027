@@ -19,8 +19,9 @@ import { initTips } from './ui/tip.js';
 import { date, dateLong } from './ui/fmt.js';
 import { fetchGames } from './standings.js';
 import { refreshStandings, standingsLine } from './live.js';
-import { loadTracker, pffSeasons } from './tracker.js';
-import { useStats } from './stats.js';
+import { loadTracker, pffClass } from './tracker.js';
+import { useStats, fromPffModel } from './stats.js';
+import { store } from './store.js';
 import { initTracker } from './ui/tracker-parts.js';
 
 const FILES = ['prospects', 'teams', 'value_chart', 'hit_rates', 'combine_pct', 'meta', 'model_report', 'ai_model',
@@ -182,7 +183,8 @@ function onScroll() { top.classList.toggle('solid', window.scrollY > 8); }
 
 // ---------- data pill, footer, More ----------
 function dataStatus() {
-  const built = D.meta.built;
+  const built = D.meta.built, pff = D.class_built;
+  if (pff) return { short: `PFF data: ${date(pff)}`, long: `College stats${fromPffModel() ? ', the draft model and the class' : ''} built from your PFF files on ${dateLong(pff)}. Public boards and team data built ${dateLong(built)}.` };
   return { short: `Draft data: ${date(built)}`, long: `Data built ${dateLong(built)} at ${String(built).slice(11, 16) || '–'}.` };
 }
 
@@ -229,7 +231,7 @@ async function boot() {
   // Start the live standings now, while the data loads. A failure is handled below, never thrown here.
   const live = fetchGames(DRAFT_YEAR - 1);
   live.catch(() => {});
-  const pff = pffSeasons(); // null when this computer has no PFF files
+  const pff = pffClass(); // null when this computer has no PFF files
   try {
     D = await loadData(FILES, { optional: OPTIONAL });
   } catch (e) {
@@ -237,10 +239,11 @@ async function boot() {
       <p class="muted">Open the app through a local server (run <code>npm start</code> in the repo), not by double-clicking the file.</p></div>`);
     return;
   }
+  useStats(D, await pff);
   D.byId = new Map(D.prospects.map(p => [p.id, p]));
   D.index = new Map(D.prospects.map((p, i) => [p.id, i]));
+  store.setClass(D.byId);
   await refreshStandings(D, { live }); // the order and records follow the latest games; falls back to the saved or built-in ones
-  useStats(D, await pff);
   window.__md27 = D; // handy in the console while building screens
   initArt(D);
   initTracker(D);

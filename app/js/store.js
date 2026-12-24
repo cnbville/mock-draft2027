@@ -1,9 +1,23 @@
 // Your board, notes, grades, combine entries and standings edits. Saved in this browser, and exportable to a file.
 const KEY = 'mockdraft2027.v1';
 
-const empty = () => ({ board: [], tiers: {}, notes: {}, grades: {}, combine: {}, reports: {}, flags: {}, standings: {}, settings: {}, follow: [] });
+const empty = () => ({ board: [], tiers: {}, notes: {}, grades: {}, combine: {}, reports: {}, flags: {}, standings: {}, settings: {}, follow: [], away: [], names: {} });
 
 let data = load();
+let players = null;   // the class on screen: Map of id -> prospect
+
+// The class can change with every data update. A player on your board who isn't in it steps aside, with the place he had,
+// and comes back to it when he returns. His tier, notes and grades stay.
+function sync() {
+  if (!players) return;
+  const gone = data.board.map((id, at) => ({ id, at, name: data.names[id] })).filter(x => !players.has(x.id));
+  const back = data.away.filter(x => players.has(x.id) && !data.board.includes(x.id)).sort((a, b) => a.at - b.at);
+  data.board = data.board.filter(id => players.has(id));
+  data.away = [...data.away.filter(x => !players.has(x.id)), ...gone];
+  for (const x of back) data.board.splice(Math.min(x.at, data.board.length), 0, x.id);
+  for (const id of data.board) data.names[id] = players.get(id).name;
+  if (gone.length || back.length) save();
+}
 
 function load() {
   try {
@@ -19,8 +33,9 @@ export function save() {
 
 export const store = {
   get: () => data,
+  setClass(byId) { players = byId; sync(); },
   onBoard: id => data.board.includes(id),
-  add(id) { if (!data.board.includes(id)) data.board.push(id); save(); },
+  add(id) { if (!data.board.includes(id)) data.board.push(id); if (players?.has(id)) data.names[id] = players.get(id).name; save(); },
   remove(id) { data.board = data.board.filter(x => x !== id); delete data.tiers[id]; save(); },
   move(id, to) {
     const b = data.board.filter(x => x !== id);
@@ -47,6 +62,7 @@ export const store = {
     if (d.app !== 'mock-draft2027') throw new Error('This file is not a Mock Draft 2027 board.');
     data = { ...empty(), ...d };
     delete data.app; delete data.saved;
+    sync();
     save();
   },
   reset() { data = empty(); save(); },

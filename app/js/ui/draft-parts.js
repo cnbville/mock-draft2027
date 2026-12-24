@@ -26,7 +26,9 @@ export function hitBand(D, group, pick) {
   return rows.find(b => pick >= b.lo && pick <= b.hi) ?? rows[rows.length - 1];
 }
 
-// Key numbers from his last full college season (cfbfastR play data, totals computed by the pipeline).
+export const tackles = s => (s.solo == null && s.ast == null ? null : (s.solo ?? 0) + (s.ast ?? 0));
+
+// Key numbers from his last full college season: the user's PFF files, or cfbfastR play data (totals computed by the pipeline).
 export function keyStats(p) {
   const ss = p.seasons ?? [];
   const s = [...ss].reverse().find(x => x.games >= 3) ?? ss[ss.length - 1];
@@ -45,9 +47,21 @@ export function keyStats(p) {
     LB: [['Sacks', sk(s.sacks), 'sacks'], ['INT', num(s.ints), 'ints'], ['Breakups', num(s.pbu), 'pbu']],
     CB: back, S: back,
     K: [['FG made', num(s.fg_made), 'fg_made'], ['FG missed', num(s.fg_missed), 'fg_missed'], ['Games', num(s.games), 'games']],
+    ...(p.pff ? pffStats(s, sk) : {}),
   }[p.group];
   if (!m) return size;
-  return { items: m.map(([label, value, tip]) => ({ label, value, tip })), note: `${s.season} season, ${s.games} games`, stats: true };
+  return { items: m.map(([label, value, tip, tipName]) => ({ label, value, tip, tipName })), note: `${s.season} season, ${s.games} games`, stats: true };
+}
+
+// What PFF has and the free data doesn't. [label, value, glossary key, full name]
+function pffStats(s, sk) {
+  const prs = ['Pressures', num(s.prs), 'def.prs', 'Total pressures'], tkl = ['Tackles', num(tackles(s)), 'tackles'];
+  const line = [['Pass block', num(s.pb_grade, 1), 'block.pb_grade', 'PFF pass-blocking grade'], ['Run block', num(s.rb_grade, 1), 'block.rb_grade', 'PFF run-blocking grade'],
+    ['Prs. allowed', num(s.prs_allowed), 'block.prs', 'Pressures allowed']];
+  const front = [['Sacks', sk(s.sacks), 'sacks'], prs, tkl];
+  const back = [['INT', num(s.ints), 'ints'], ['Breakups', num(s.pbu), 'pbu'], tkl];
+  return { OT: line, IOL: line, EDGE: front, DT: front, LB: [tkl, ['Stops', num(s.stops), 'def.stop', 'Stops'], ['Sacks', sk(s.sacks), 'sacks']], CB: back, S: back,
+    P: [['Punts', num(s.punts), 'punt.att', 'Punts'], ['Average', num(s.punt_avg, 1), 'punt.avg', 'Yards per punt'], ['Net', num(s.punt_net, 1), 'punt.net', 'Net yards per punt']] };
 }
 
 // The next open pick of any of `teams` at or after index `from`.

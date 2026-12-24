@@ -9,7 +9,7 @@
 // Play grades, big-time throws, turnover-worthy plays, stops, hurries and hits follow PFF's published articles.
 // tests/glossary.test.js fails when a tracker column has no entry here.
 
-import { fromPff } from '../stats.js';
+import { fromPff, fromPffModel } from '../stats.js';
 
 const PFF = 'Published by PFF';
 const COUNT = 'Published by PFF; career rows are added up by this app';
@@ -284,6 +284,7 @@ const T = {
   sh_dominator: E('Dominator', 'His share of the team\'s receiving yards and touchdowns. It shows how much of the passing game was his, whatever the team threw. Higher is better.', PLAYS),
   sacks: E('Sacks', 'Quarterback tackled behind the line while passing. A shared sack counts as half.', PLAYS),
   sh_sacks: E('Share of team sacks', 'His sacks divided by the team\'s sacks. It shows how much of the pass rush was his.', PLAYS),
+  tackles: E('Tackles', 'His solo tackles and the ones he helped with, added together.', PLAYS),
   ff: E('Forced fumbles', 'Times he knocked the ball loose from a player.', PLAYS),
   pbu: E('Passes broken up', 'Passes he knocked down or knocked loose.', PLAYS),
   ints: E('Interceptions', 'Passes he caught from the other team.', PLAYS),
@@ -401,6 +402,7 @@ const T = {
   'draft.scale': E('Who wins the trade', 'The gap between what you give and what you get in trade points. To the right is good for you.', 'Computed'),
   'draft.clock': E('The clock', 'Your time left on this pick, or the number of the pick being made.', ''),
   // ---- model and data ----
+  'built from your pff files': E('Built from your PFF files', 'The day the app last read your PFF files. College stats, the draft model\'s ranks, traits and comparisons are as new as this.', ''),
   'data built': E('Data built', 'The day the app\'s prospect data was last rebuilt.', ''),
   'nfl standings as of': E('NFL standings as of', 'The day of the newest NFL results used for the draft order.', 'Published by nflverse'),
   'prospects in the pool': E('Prospects in the pool', 'How many college players the mock draft can choose from.', 'Computed'),
@@ -446,9 +448,34 @@ export function clean(label) {
     .replace(/’/g, "'").replace(/\s*\((?:10-90%|est\.|auc)\)$/, '')
     .replace(/^\d+ (?:college|nfl) seasons?$/, 'seasons played').replace(/^entered the nfl in .*/, 'draft year').replace(/^\d+ picks? in \d+$/, 'picks')
     .replace(/^\d+'\d+" · .*/, 'size').replace(/^(?:redshirt )?(?:freshman|sophomore|junior|senior|fifth.year.*|graduate.*)$/, 'class')
-    .replace(/^(record) as of .*/, '$1').replace(/^(data built) .*/, '$1').replace(/^(height|weight) .*/, '$1').trim();
+    .replace(/^(record) as of .*/, '$1').replace(/^(data built|built from your pff files) .*/, '$1').replace(/^(height|weight) .*/, '$1').trim();
 }
 
+// What the traits are made of when the class comes from PFF (tracker/draft_model.py, TRAITS)
+const PFF_TRAIT = {
+  accuracy: 'PFF\'s adjusted completion rate: catchable passes, drops included.',
+  'big-play passing': 'How often he makes a big-time throw, PFF\'s name for a great deep or tight-window pass.',
+  'avoids turnovers': 'How rarely he makes a turnover-worthy play, by PFF\'s count.',
+  'avoids sacks': 'How rarely pressure on him ends in a sack.', mobility: 'His rushing yards per game.',
+  'arm strength': 'PFF\'s grade on his deep passes. A stand-in for his arm, not a measure of it.',
+  'pocket feel': 'PFF\'s passing grade under pressure.', explosiveness: 'The share of his rushing yards that came on long runs.',
+  receiving: 'PFF\'s receiving grade.', 'pass protection': 'PFF\'s pass blocking grade.',
+  'contact balance': 'His yards after contact per carry.', hands: 'How rarely he drops a catchable pass.',
+  'route running': 'His receiving yards per route run.', 'release vs press': 'PFF\'s grade against man coverage. A stand-in: PFF\'s files don\'t split out press.',
+  'after the catch': 'His yards after the catch per catch.', 'inline blocking': 'PFF\'s run blocking grade.', 'pass sets': 'PFF\'s pass blocking grade.',
+  'run blocking': 'PFF\'s run blocking grade.', 'get-off': 'How often he beats his blocker when he rushes the passer (pass rush win rate).',
+  power: 'How often he beats his blocker when he rushes the passer (pass rush win rate).', 'run defense': 'PFF\'s run defense grade.',
+  'coverage plays': 'PFF\'s coverage grade.', 'pass rush': 'PFF\'s pass rush grade.', tackling: 'PFF\'s tackling grade.',
+  instincts: 'How often he makes a stop on run plays, a tackle that leaves the offense short.', range: 'PFF\'s coverage grade.',
+  press: 'PFF\'s grade in man coverage.', 'hang time and distance': 'His average hang time.', 'directional punting': 'His net yards per punt.',
+};
+const PFF_MODEL = {
+  'mock range': 'Where he went in 8 of 10 simulated drafts. The lowest and highest tenth are left out. In tests on the 2024 to 2026 drafts the real pick fell inside such a range about 7 times in 10, so take it as a bit narrow.',
+  'draft ai\'s board': 'Where the mock draft\'s computer teams start him: 80% consensus and 20% model. A player on no public board starts between his model rank and the pick where the next man at his position usually goes. Each team then adds its own view.',
+  'board rank': 'His place on the draft AI\'s board: 80% consensus and 20% model. A player on no public board is placed between his model rank and the pick where the next man at his position usually goes.',
+  'model rank': 'His rank by this app\'s draft model, from his chance to be drafted and his expected pick. It uses his last two seasons in PFF, his size and his team, never film. The public boards are more reliable near the top.',
+  'declares for 2027': 'The chance that he enters the 2027 draft and does not play another college season. Worked out from who really came back after the 2022 to 2025 seasons, by years in college and draft stock.',
+};
 // Where PFF counts differently from the play-by-play
 const PFF_TEXT = { games: 'Games he played in.', sacks: TRACKER['def.sk'] };
 
@@ -461,6 +488,10 @@ export function find(key, name) {
   }
   const k = Object.hasOwn(TERMS, key) ? key : clean(key);
   const e = Object.hasOwn(TERMS, k) ? TERMS[k] : null;
+  if (e && fromPffModel()) {
+    if (Object.hasOwn(PFF_TRAIT, k)) return { ...trait(e.title, PFF_TRAIT[k]), src: 'Computed from your PFF files' };
+    if (Object.hasOwn(PFF_MODEL, k)) return { ...e, text: PFF_MODEL[k], src: k === 'model rank' ? 'Computed from your PFF files' : e.src };
+  }
   if (e?.src !== PLAYS || !fromPff()) return e;
-  return { ...e, text: PFF_TEXT[k] ?? e.text, src: k.startsWith('sh_') ? 'Computed from your PFF files' : 'Published by PFF' };
+  return { ...e, text: PFF_TEXT[k] ?? e.text, src: k.startsWith('sh_') || k === 'tackles' ? 'Computed from your PFF files' : 'Published by PFF' };
 }

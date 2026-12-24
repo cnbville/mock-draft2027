@@ -5,7 +5,7 @@ A front-office draft room for the real 2027 NFL draft. Owner: Raichel (GitHub `c
 ## Read first
 1. `docs/plan.md`: what it does, Claude's picks waiting for Raichel's OK, and what's next.
 2. `docs/data.md`: sources, joins and known gaps.
-3. `docs/model-report.md`: the draft model's test results.
+3. `docs/model-report.md`: the free draft model's test results. `docs/pff-model.md`: the model on the owner's PFF files, used wherever those files are.
 
 ## Working rules (from Raichel)
 - Ask before design decisions, with a concrete proposal. Exception: the first build (2026-10-15) ran overnight without pausing; its choices are listed in `docs/plan.md` as "picked by Claude, confirm later".
@@ -18,7 +18,7 @@ A front-office draft room for the real 2027 NFL draft. Owner: Raichel (GitHub `c
 - `pipeline/`: Python that turns `raw/` downloads into `app/data/*.json`. `fetch.py` downloads, `run_all.py` rebuilds (about 2 minutes).
 - `app/`: the app's front end (Showtime look, plain ES modules, no build). `js/draft.js` and `js/ai/` are the mock draft engine (pure logic, every tuning number in `TUNING`); `js/views/` are the screens; `js/ui/` the shared parts (every stat needs an explanation in `js/ui/glossary.js`, shown on hover); `js/platform.js` the browser/Mac layer; `js/store.js` saves your board and your standings entries; `js/standings.js` and `js/live.js` fetch live standings and re-project the draft order.
 - `src-tauri/`: the Mac app (Tauri 2). How it works: `docs/mac-app.md`. GitHub builds the .dmg (`.github/workflows/mac.yml`, artifact Mock-Draft-2027-mac). Claude's redesign picks waiting for Raichel: `docs/redesign-picks.md`.
-- `tracker/`: reads the owner's PFF files into the player tracker (`docs/tracker.md`). PFF data must never be committed: this repo is public.
+- `tracker/`: reads the owner's PFF files into the player tracker (`docs/tracker.md`) and scores the 2027 class with the PFF draft model (`docs/pff-model.md`). PFF data must never be committed: this repo is public.
 - `data/boards/`: public big boards copied by hand, one CSV per board and date. Add a new one and list it in `BOARDS` in `pipeline/build_app.py`.
 - `tests/`: `npm test` (engine) and `python3 -m unittest discover tests` (data).
 
