@@ -1,6 +1,6 @@
 // The shell: loads the data, then routes between screens.
 //
-// Routes (hash): #home (default), #mock, #board, #mine, #teams, #team/ABBR, #player/ID, #sims, #about, #kit (dev).
+// Routes (hash): #home (default; #players when this computer has tracker data), #players, #history/PFF_ID, #mock, #board, #mine, #teams, #team/ABBR, #player/ID, #sims, #about, #kit (dev).
 // View contract: each module in js/views exports view(el, D, arg). It renders into el (a fresh
 // <section class="v-NAME">) and may return a cleanup function (or a promise of one). The router calls the
 // previous screen's cleanup before rendering the next one.
@@ -18,6 +18,8 @@ import { initSearch } from './ui/search.js';
 import { date, dateLong } from './ui/fmt.js';
 import { fetchGames } from './standings.js';
 import { refreshStandings, standingsLine } from './live.js';
+import { loadTracker } from './tracker.js';
+import { initTracker } from './ui/tracker-parts.js';
 
 const FILES = ['prospects', 'teams', 'value_chart', 'hit_rates', 'combine_pct', 'meta', 'model_report', 'ai_model',
   'trade_market', 'art'];
@@ -29,6 +31,8 @@ if (isApp && isMac) document.documentElement.classList.add('app-mac');
 
 const ROUTES = {
   home: { mod: 'home', title: 'Home', tab: 'home' },
+  players: { mod: 'players', title: 'Players', tab: 'players' },
+  history: { mod: 'history', title: 'Player history', tab: 'players' },
   mock: { mod: 'draft', title: 'Mock Draft', tab: 'mock', foot: false },
   board: { mod: 'board', title: 'Big Board', tab: 'board' },
   mine: { mod: 'mine', title: 'My Board', tab: 'mine' },
@@ -54,7 +58,7 @@ function parse(hash = location.hash) {
   const [name, ...rest] = s.split('/');
   const arg = rest.join('/') || undefined;
   if (name === 'player' && arg) return { name, arg, key: `player/${arg}` };
-  if (!ROUTES[name] || (name === 'team' && !arg)) return { name: 'home', key: 'home' };
+  if (!ROUTES[name] || ((name === 'team' || name === 'history') && !arg)) return { name: 'home', key: 'home' };
   return { name, arg, key: arg ? `${name}/${arg}` : name };
 }
 
@@ -235,6 +239,7 @@ async function boot() {
   await refreshStandings(D, { live }); // the order and records follow the latest games; falls back to the saved or built-in ones
   window.__md27 = D; // handy in the console while building screens
   initArt(D);
+  initTracker(D);
   await initFaces();
   install();
   initSearch(D);
@@ -244,6 +249,7 @@ async function boot() {
   document.addEventListener('md:standings', () => { if (!$('#foot').hidden) renderFoot(); });
   window.addEventListener('scroll', onScroll, { passive: true });
   window.addEventListener('hashchange', route);
+  if (!location.hash && await loadTracker()) history.replaceState(null, '', '#players'); // the tracker is the front door when it has data
   await route();
   // warm up the other screens while the user looks at this one
   const idle = window.requestIdleCallback ?? (fn => setTimeout(fn, 600));

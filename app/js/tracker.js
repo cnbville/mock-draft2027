@@ -1,0 +1,143 @@
+// Player tracker data: every college player since 2014 and every NFL player since 2006, from the user's own PFF
+// files. tracker/history.py writes the data on their computer; the local server hands it out under local/.
+// It is never part of the app or the repo, so every call here copes with "no tracker data on this computer".
+//
+//   loadTracker()            {meta, index, byId, links} or null when there is no data (asked for once)
+//   history(rec)             every season of one player, newest first (see seasonLine)
+//   leaders(group, picks)    leaderboard rows for a stat group over [{lg, season}]
+//   search(index, opts) / applyFilters(rows, conds) / totals(...)  pure, tested in tests/tracker.test.js
+import { isApp } from './platform.js';
+
+export const LEVELS = { fbs: 'FBS', fcs: 'FCS', nfl: 'NFL' };
+// PFF position -> the label the rest of the app uses
+export const POS = { HB: 'RB', ED: 'EDGE', DI: 'DT', T: 'OT', G: 'OG', C: 'OC' };
+export const posLabel = p => POS[p] ?? p ?? '';
+export const POS_LIST = ['QB', 'HB', 'FB', 'WR', 'TE', 'T', 'G', 'C', 'ED', 'DI', 'LB', 'CB', 'S', 'K', 'P', 'LS'];
+const MAIN_GROUP = { QB: 'pass', HB: 'rush', FB: 'block', WR: 'rec', TE: 'rec', T: 'block', G: 'block', C: 'block', K: 'kick', P: 'punt', LS: 'st',
+  ED: 'def', DI: 'def', LB: 'def', CB: 'def', S: 'def' };
+export const mainGroup = pos => MAIN_GROUP[pos] ?? 'st';
+// Where a leaderboard starts, so one-snap players don't top it. Shown on screen and easy to change.
+export const START = {
+  pass: { min: ['db', 150], sort: 'grade' }, rush: { min: ['att', 60], sort: 'grade' }, rec: { min: ['tgt', 40], sort: 'yprr' },
+  block: { min: ['pb_snaps', 200], sort: 'pb_grade' }, def: { min: ['snaps', 300], sort: 'grade' }, off: { min: ['snaps', 300], sort: 'grade' },
+  kick: { min: ['fga', 10], sort: 'fg_pct' }, punt: { min: ['att', 20], sort: 'net' }, ret: { min: ['kr', 8], sort: 'kr_avg' },
+  st: { min: ['kc', 50], sort: 'grade' },
+};
+// Stats where a low number is the good one: the first click on the column sorts them upwards.
+export const LOW_GOOD = new Set(['int', 'twp', 'twp_pct', 'p2s', 'drop', 'drop_pct', 'mt', 'mt_pct', 'ycs', 'fum', 'pen']);
+
+const get = async path => {
+  const r = await fetch(`local/${path}`, { cache: 'no-cache' });
+  if (!r.ok) throw new Error(`Could not read ${path}`);
+  return r.json();
+};
+const files = new Map();
+const cached = path => {
+  if (!files.has(path)) {
+    const p = get(path);
+    p.catch(() => files.delete(path));
+    files.set(path, p);
+    if (files.size > 120) files.delete(files.keys().next().value);
+  }
+  return files.get(path);
+};
+
+export const norm = s => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+  .replace(/[.'’`]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
+
+// index.json rows -> records
+export const record = (r, teams) => ({
+  id: r[0], name: r[1], n: norm(r[1]), pos: r[2], team: r[3], nfl: r[4], fbs: r[5], fcs: r[6], pro: r[7], snaps: r[8], grade: r[9],
+  draft: r[10], elig: r[11], school: teams.ncaa[r[3]]?.name ?? '', nflName: teams.nfl[r[4]]?.name ?? '',
+  first: Math.min(...[r[5][0], r[6][0], r[7][0]].filter(Boolean)), last: Math.max(...[r[5].at(-1), r[6].at(-1), r[7].at(-1)].filter(Boolean)),
+});
+
+let loading = null;
+export function loadTracker() {
+  loading ??= (async () => {
+    if (isApp) return null; // the Mac app can't read the folder yet
+    try {
+      const meta = await get('meta.json');
+      const [rows, links] = await Promise.all([get('index.json'), get('links.json')]);
+      const index = rows.map(r => record(r, meta.teams));
+      const prospectOf = new Map(Object.entries(links).map(([p, id]) => [id, +p]));
+      return { meta, index, byId: new Map(index.map(p => [p.id, p])), links, prospectOf };
+    } catch (e) { return null; }
+  })();
+  return loading;
+}
+
+export const seasonsOf = p => [...p.fbs.map(season => ({ lg: 'fbs', season })), ...p.fcs.map(season => ({ lg: 'fcs', season })),
+  ...p.pro.map(season => ({ lg: 'nfl', season }))].sort((a, b) => b.season - a.season || (a.lg === 'nfl' ? -1 : 1));
+
+export async function history(p, T, picks = seasonsOf(p)) {
+  const shard = String(p.id % T.meta.buckets).padStart(2, '0');
+  const rows = await Promise.all(picks.map(async s => ({ ...s, line: (await cached(`s/${s.lg}-${s.season}/p${shard}.json`))[p.id] })));
+  return rows.filter(r => r.line);
+}
+
+// Leaderboard rows: {id, team, pos, g, season, lg, v: {key: value}}
+export async function leaders(T, group, picks) {
+  const keys = T.meta.groups[group].cols.map(c => c[0]);
+  const parts = await Promise.all(picks.map(async s => (await cached(`s/${s.lg}-${s.season}/lb-${group}.json`)).map(r => ({
+    id: r[0], team: r[1], pos: r[2], g: r[3], season: s.season, lg: s.lg, v: Object.fromEntries(keys.map((k, i) => [k, r[i + 4]])),
+  }))));
+  return parts.flat();
+}
+
+// ---------- pure logic ----------
+// Every word must start a word of the name, or (after at least one name word) of the school, NFL team or position.
+export function search(index, { q = '', pos = '', level = '', season = '', school = '' } = {}) {
+  const toks = norm(q).split(' ').filter(Boolean), sch = norm(school), out = [];
+  const year = +season || 0, whole = toks.join(' ');
+  for (const p of index) {
+    if (pos && p.pos !== pos) continue;
+    const years = level === 'college' ? null : level === 'fbs' ? p.fbs : level === 'fcs' ? p.fcs : level === 'nfl' ? p.pro : null;
+    if (years && !(year ? years.includes(year) : years.length)) continue;
+    if (level === 'college' && !(year ? p.fbs.includes(year) || p.fcs.includes(year) : p.fbs.length || p.fcs.length)) continue;
+    if (!level && year && !(p.fbs.includes(year) || p.fcs.includes(year) || p.pro.includes(year))) continue;
+    if (sch && !norm(p.school).includes(sch) && !norm(p.nflName).includes(sch)) continue;
+    let sc = 0;
+    if (toks.length) {
+      const words = p.n.split(' ');
+      const inName = toks.filter(t => words.some(w => w.startsWith(t))).length;
+      if (p.n === whole) sc = 0;
+      else if (p.n.startsWith(whole)) sc = 1;
+      else if (inName === toks.length) sc = 2;
+      else if (inName) {
+        const rest = `${norm(p.school)} ${norm(p.nflName)} ${norm(posLabel(p.pos))}`.split(' ');
+        if (!toks.every(t => words.some(w => w.startsWith(t)) || rest.some(w => w.startsWith(t)))) continue;
+        sc = 3;
+      } else continue;
+    }
+    out.push([sc, p]);
+  }
+  return out.sort((a, b) => a[0] - b[0] || b[1].snaps - a[1].snaps).map(x => x[1]);
+}
+
+// conds: [{key, op: 'min'|'max', value}] - a blank value is ignored; a player without the stat never passes
+export function applyFilters(rows, conds, pos = '') {
+  const cs = conds.filter(c => c.value !== '' && c.value != null && !Number.isNaN(+c.value));
+  return rows.filter(r => (!pos || r.pos === pos) && cs.every(c => r.v[c.key] != null && (c.op === 'max' ? r.v[c.key] <= +c.value : r.v[c.key] >= +c.value)));
+}
+
+export function sortRows(rows, key, dir = -1) {
+  return rows.slice().sort((a, b) => {
+    const x = a.v[key], y = b.v[key];
+    if (x == null || y == null) return x == null && y == null ? 0 : x == null ? 1 : -1;
+    return (x - y) * dir;
+  });
+}
+
+// Counting stats added up; grades, rates and longest plays have no honest total, so they stay empty.
+export function totals(lines, cols) {
+  return cols.map(([key, , , dec], i) => {
+    if (dec !== 0 || key === 'long' || key.endsWith('_pct')) return null;
+    const have = lines.map(l => l[i]).filter(v => v != null);
+    return have.length ? have.reduce((a, b) => a + b, 0) : null;
+  });
+}
+
+const NFL_WEEKS = { 28: 'Wild card', 29: 'Divisional', 30: 'Conf. final', 32: 'Super Bowl' };
+export const weekLabel = (lg, w) => (lg === 'nfl' && NFL_WEEKS[w]) || `Week ${w}`;
+export const result = (us, them) => (us == null || them == null ? '' : `${us > them ? 'W' : us < them ? 'L' : 'T'} ${us}-${them}`);

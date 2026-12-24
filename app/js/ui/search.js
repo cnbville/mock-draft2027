@@ -6,6 +6,8 @@ import { $, h, icon } from './dom.js';
 import { face } from './face.js';
 import { logo, teamArt } from './art.js';
 import { rank } from './fmt.js';
+import { loadTracker, search as searchHistory } from '../tracker.js';
+import { mark, homeOf, head, span } from './tracker-parts.js';
 
 const norm = s => String(s ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
   .replace(/[^a-z0-9 ]+/g, ' ').replace(/\s+/g, ' ').trim();
@@ -34,7 +36,8 @@ export function initSearch(D) {
     return { t, a, n: norm(a.name), k: norm(a.nick), ab: t.abbr.toLowerCase() };
   });
 
-  let items = [], active = -1;
+  let items = [], active = -1, tracker = null;
+  loadTracker().then(t => { tracker = t; });
 
   function find(raw) {
     const q = norm(raw);
@@ -71,12 +74,19 @@ export function initSearch(D) {
       const i = items.push({ href: `#player/${p.id}` }) - 1;
       return h`<a class="qopt" role="option" id="qo-${i}" href="#player/${p.id}" aria-selected="false">${face(p, 'round')}<span><b>${p.name}</b><small>${p.group} · ${p.school}</small></span><em>${p.consensus_rank ? rank(p.consensus_rank) : `Board ${p.board_rank}`}</em></a>`;
     })}` : '';
+    // Everyone else in the tracker, without repeating the draft prospects above
+    const inClass = new Set(f.players.map(([, , p]) => tracker?.links[p.id]));
+    const past = tracker && q.trim().length > 1 ? searchHistory(tracker.index, { q }).filter(p => !inClass.has(p.id)).slice(0, 6) : [];
+    const pastHtml = past.length ? h`<p class="qgroup">Player history</p>${past.map(p => {
+      const w = homeOf(p);
+      return h`<a class="qopt" role="option" href="#history/${p.id}" aria-selected="false">${mark(tracker, w.lg, w.f, 36)}<span><b>${p.name}</b><small>${head(p)}</small></span><em>${span(p)}</em></a>`;
+    })}` : '';
     // the stronger kind of match goes first
     const first = f.bestT < f.bestP ? [teamHtml, playerHtml] : [playerHtml, teamHtml];
-    if (!first[0] && !first[1]) {
+    if (!first[0] && !first[1] && !pastHtml) {
       res.innerHTML = String(h`<p class="qnone">No players or teams match “${q.trim()}”.</p>`);
     } else {
-      res.innerHTML = String(h`${first[0]}${first[1]}`);
+      res.innerHTML = String(h`${first[0]}${first[1]}${pastHtml}`);
       // ids follow the visual order for keyboard moves
       [...res.querySelectorAll('.qopt')].forEach((a, i) => { a.id = `qo-${i}`; items[i] = { href: a.getAttribute('href') }; });
     }

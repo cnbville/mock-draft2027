@@ -1,0 +1,27 @@
+// Shared pieces for the tracker screens: team marks, grade colours, stat cells.
+import { h } from './dom.js';
+import { logo, schoolLogo, schoolArt, teamArt, monogram, lightPair } from './art.js';
+import { num, dash } from './fmt.js';
+import { LEVELS, posLabel } from '../tracker.js';
+
+const isGrade = k => k === 'grade' || k.endsWith('_grade');
+const band = v => (v >= 80 ? 'g-hi' : v >= 70 ? 'g-ok' : v >= 60 ? '' : 'g-lo');
+export const cell = (key, v, dec) => (v == null ? h`<span class="nil">${dash}</span>` : isGrade(key) ? h`<b class="${band(v)}">${num(v, dec)}</b>` : num(v, dec));
+
+let nflByNick = null;
+export function initTracker(D) {
+  nflByNick = new Map(Object.keys(D.teams.teams ?? {}).map(a => [teamArt(a).nick, a]));
+}
+export const teamOf = (T, lg, f) => T.meta.teams[lg === 'nfl' ? 'nfl' : 'ncaa'][f];
+export function mark(T, lg, f, size = 30) {
+  const t = teamOf(T, lg, f);
+  if (lg === 'nfl' && nflByNick?.has(t?.nick)) return logo(nflByNick.get(t.nick), size);
+  if (schoolArt(t?.name).logo) return schoolLogo(t.name, size);
+  const [a, b] = lightPair(t?.c1, t?.c2);
+  return h`<span class="logo school" style="--s:${size}px;--lc1:${a};--lc2:${b}" role="img" aria-label="${t?.name ?? 'Unknown team'}"><span class="mono" aria-hidden="true">${monogram(t?.name)}</span></span>`;
+}
+// The newest place he played: NFL team if he has one, else his school
+export const homeOf = p => (p.pro.length ? { lg: 'nfl', f: p.nfl } : { lg: 'fbs', f: p.team });
+export const levelText = p => [p.fbs.length && LEVELS.fbs, p.fcs.length && LEVELS.fcs, p.pro.length && LEVELS.nfl].filter(Boolean).join(', ');
+export const span = p => (p.first === p.last ? `${p.first}` : `${p.first}-${p.last}`);
+export const head = p => h`${posLabel(p.pos)}${p.school ? ` · ${p.school}` : ''}${p.nflName ? ` · ${p.nflName}` : ''}`;

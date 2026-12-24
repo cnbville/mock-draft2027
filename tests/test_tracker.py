@@ -1,0 +1,119 @@
+"""The tracker's reader, on a small made-up PFF folder. Run: python3 -m unittest discover tests"""
+import csv
+import datetime
+import gzip
+import json
+import os
+import sys
+import tempfile
+import threading
+import unittest
+import urllib.error
+import urllib.request
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'tracker'))
+import history  # noqa: E402
+import recent_weeks  # noqa: E402
+import serve  # noqa: E402
+
+STAR = [{'name': 'NCAA All Star'}]
+
+
+def gz(path, data):
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with gzip.open(path, 'wt') as f:
+        json.dump(data, f)
+
+
+def rec(pid, name, team, fid, tgt, yds, **kw):
+    return dict(player_id=pid, player=name, position='WR', team_name=team, franchise_id=fid, targets=tgt, routes=tgt * 4, yards=yds,
+                receptions=tgt // 2, touchdowns=1, grades_pass_route=75.04, player_game_count=1, **kw)
+
+
+class Tracker(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        r = self.root = self.tmp.name
+        self.out = r + '/tracker/data'
+        # Season file labels the player with his all-star team, as PFF does; a CSV holds everything as text.
+        os.makedirs(r + '/ncaa-fbs/receiving_summary')
+        rows = [rec(7, 'Al Pha Jr.', 'EAST', 900, 20, 300), rec(8, 'Star Only', 'EAST', 900, 2, 10)]
+        with open(r + '/ncaa-fbs/receiving_summary/2025.csv', 'w', newline='') as f:
+            w = csv.DictWriter(f, rows[0].keys()); w.writeheader(); w.writerows(rows)
+        for wk, yds in ((1, 100), (2, 180)):
+            gz('%s/weekly/ncaa-fbs/receiving_summary/2025/week-%d.json.gz' % (r, wk), {'receiving_summary': [rec(7, 'Al Pha Jr.', 'OSU', 1, 9, yds)]})
+        gz(r + '/nfl/receiving_summary/2026.json.gz', {'receiving_summary': [rec(7, 'Al Pha', 'SEA', 1, 50, 700, draft_season=2026)]})
+        gz(r + '/extras/ncaa/2025/teams.json.gz', {
+            'games': [{'id': 1, 'week': 1, 'start': '2025-09-01T00:00:00Z', 'home_franchise_id': 1, 'away_franchise_id': 2}],
+            'teams': [{'franchise_id': 1, 'city': 'Ohio State', 'nickname': 'Buckeyes', 'groups': []}, {'franchise_id': 2, 'city': 'Texas', 'groups': []},
+                      {'franchise_id': 900, 'city': 'East', 'nickname': 'Shrine', 'groups': STAR}]})
+        gz(r + '/extras/ncaa/2025/games/week-1.json.gz', {'games': [{'id': 1, 'week': 1, 'start': '2025-09-01T00:00:00Z', 'home_franchise_id': 1,
+           'away_franchise_id': 2, 'score': {'home_team': 21, 'away_team': 14}}]})
+        gz(r + '/extras/nfl/2026/teams.json.gz', {'games': [], 'teams': [{'franchise_id': 1, 'city': 'Seattle', 'nickname': 'Seahawks', 'groups': []}]})
+        with open(r + '/p.json', 'w') as f:
+            json.dump([{'id': 55, 'name': 'Al Pha', 'group': 'WR', 'school': 'Ohio State'}, {'id': 56, 'name': 'Al Pha', 'group': 'QB', 'school': 'Ohio State'}], f)
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def run_it(self):
+        return history.main([self.root, '--prospects', self.root + '/p.json', '--jobs', '1'])
+
+    def load(self, p):
+        with open(self.out + '/' + p) as f:
+            return json.load(f)
+
+    def test_history(self):
+        self.assertEqual(self.run_it(), 0)
+        a = self.load('s/fbs-2025/p07.json')['7']
+        self.assertEqual((a['t'], a['star']), ([1], 900))                       # his school, not the all-star team
+        self.assertEqual(a['s']['rec'][:5], [75, 80, 20, 10, 300])
+        self.assertEqual(a['w'][0][:7], [1, 1, 2, 1, '2025-09-01', 21, 14])     # opponent, home, date, score
+        self.assertIsNone(a['w'][1][2])                                         # week 2 isn't on the schedule
+        self.assertEqual(self.load('s/fbs-2025/p08.json')['8']['only'], 1)
+        self.assertEqual([r[0] for r in self.load('s/fbs-2025/lb-rec.json')], [7])
+        row = next(r for r in self.load('index.json') if r[0] == 7)
+        self.assertEqual((row[3], row[4], row[5], row[7], row[10]), (1, 1, [2025], [2026], 2026))   # one player, college and NFL
+        self.assertEqual(self.load('links.json'), {'55': 7})                    # the quarterback with his name is not him
+
+    def test_weekly_update_reads_only_what_changed(self):
+        self.run_it()
+        nfl, fbs = [os.stat(self.out + '/s/%s/sum.json' % s).st_mtime_ns for s in ('nfl-2026', 'fbs-2025')]
+        gz(self.root + '/weekly/ncaa-fbs/receiving_summary/2025/week-3.json.gz', {'receiving_summary': [rec(7, 'Al Pha Jr.', 'OSU', 1, 4, 44)]})
+        self.assertEqual(self.run_it(), 0)
+        self.assertEqual([w[0] for w in self.load('s/fbs-2025/p07.json')['7']['w']], [1, 2, 3])
+        self.assertEqual(os.stat(self.out + '/s/nfl-2026/sum.json').st_mtime_ns, nfl)
+        self.assertNotEqual(os.stat(self.out + '/s/fbs-2025/sum.json').st_mtime_ns, fbs)
+
+    def test_newer_file_wins_and_damage_is_reported(self):
+        gz(self.root + '/ncaa-fbs/receiving_summary/2025.json.gz', {'receiving_summary': [rec(7, 'Al Pha Jr.', 'OSU', 1, 30, 999)]})
+        os.utime(self.root + '/ncaa-fbs/receiving_summary/2025.csv', (1, 1))
+        with open(self.root + '/weekly/ncaa-fbs/receiving_summary/2025/week-2.json.gz', 'wb') as f:
+            f.write(b'\x1f\x8bbroken')
+        self.assertEqual(self.run_it(), 0)
+        self.assertEqual(self.load('s/fbs-2025/p07.json')['7']['s']['rec'][4], 999)
+        self.assertIn('week-2.json.gz', self.load('meta.json')['problems'][0])
+
+    def test_recent_weeks(self):
+        g = [{'week': 13, 'start': '2026-11-25'}, {'week': 18, 'start': '2026-12-12'}, {'week': 18, 'start': '2027-01-03'}, {'week': 20, 'start': '2027-01-12'},
+             {'week': -2, 'start': '2026-12-20'}]
+        self.assertEqual(recent_weeks.recent(g, datetime.date(2026, 12, 24)), [18])
+
+    def test_server_stays_inside_its_folders(self):
+        self.run_it()
+        os.makedirs(self.root + '/app')
+        with open(self.root + '/app/index.html', 'w') as f:
+            f.write('hi')
+        s = serve.server(self.root + '/app', self.out, 0)
+        threading.Thread(target=s.serve_forever, daemon=True).start()
+        base = 'http://127.0.0.1:%d' % s.server_address[1]
+        self.assertEqual(urllib.request.urlopen(base + '/').read(), b'hi')
+        self.assertEqual(json.load(urllib.request.urlopen(base + '/local/links.json')), {'55': 7})
+        for bad in ('/local/', '/local/../../p.json', '/local/%2e%2e/%2e%2e/p.json', '/../p.json'):
+            with self.assertRaises(urllib.error.HTTPError):
+                urllib.request.urlopen(base + bad)
+        s.shutdown(); s.server_close()
+
+
+if __name__ == '__main__':
+    unittest.main()

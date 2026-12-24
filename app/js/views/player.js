@@ -11,6 +11,7 @@ import { facts, statTiles, outcomeBar, empty, src, ring, meter } from '../ui/par
 import { keyStats } from '../ui/draft-parts.js';
 import { store, save } from '../store.js';
 import { shared } from './shared.js';
+import { loadTracker } from '../tracker.js';
 
 // Season columns per position (every column the old profile showed). [key, short label, full name]
 const STAT_COLS = {
@@ -61,6 +62,13 @@ export function view(el, D, arg) {
       <section aria-labelledby="plCompsH">${comps(p, D)}</section>
       <section aria-labelledby="plBookH" class="pl-book">${notebook(p)}</section>
     </div>`);
+
+  loadTracker().then(T => {
+    const id = T?.links[p.id], slot = el.querySelector('#plHistory');
+    if (!id || !slot) return;
+    slot.innerHTML = String(h`<a class="btn small glass" href="#history/${id}">PFF grades and full history</a>`);
+    slot.hidden = false;
+  });
 
   // ----- hero: My Board and photo -----
   const star = el.querySelector('#plStar'), photoBtn = el.querySelector('#plPhotoBtn'), rmBtn = el.querySelector('#plPhotoRm');
@@ -204,6 +212,7 @@ function hero(p) {
         <button class="btn glass" type="button" id="plPhotoBtn">${icon('camera')}<span></span></button>
         <button class="btn glass" type="button" id="plPhotoRm" hidden>${icon('trash')}<span>Remove my photo</span></button>
       </div>
+      <p id="plHistory" hidden></p>
       <p class="pl-photo-note" id="plPhotoNote" hidden>No photo loaded. Add one, drop one on the picture, or paste one. It stays on this device.</p>
     </div>
   </header>`;

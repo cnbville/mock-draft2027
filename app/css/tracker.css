@@ -1,0 +1,65 @@
+/* Player tracker: Players (.v-players) and one player's history (.v-history). Shared pieces come from showtime.css. */
+.v-players,.v-history{display:block;padding-bottom:40px}
+.tk-tabs{margin:0 0 16px}
+.tk-filters{display:flex;flex-wrap:wrap;gap:12px;padding:16px;border-radius:var(--radius-lg)}
+.tk-filters label{display:grid;gap:6px;flex:1 1 140px;min-width:0}
+.tk-filters .tk-q{flex:3 1 260px}
+.tk-filters .input,.tk-filters .select{width:100%}
+.tk-conds{display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;padding:12px 16px;margin-top:10px;border-radius:var(--radius-lg)}
+.tk-cond{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.tk-cond .select{max-width:230px}
+.tk-cond .input{width:84px}
+.tk-count{margin:14px 2px 10px}
+.tk-list{display:grid;gap:4px}
+.tk-more{margin:12px auto;display:flex}
+
+.tk-row{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:12px;padding:0 12px 0 0;border-radius:var(--radius-md);transition:background .15s}
+.tk-row:nth-child(odd){background:var(--fill-1)}
+.tk-row:hover{background:var(--fill-2)}
+.tk-row > a{display:flex;align-items:center;gap:14px;padding:9px 12px;min-width:0;border-radius:var(--radius-md)}
+.tk-name{flex:1 1 0;min-width:0}
+.tk-name b,.tk-name small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tk-name b{font-size:16px}
+.tk-name small{font-size:12.5px;color:var(--fg2)}
+.tk-c{flex:0 0 92px;text-align:right;font-variant-numeric:tabular-nums;font-size:14px;white-space:nowrap}
+.tk-c small,.tk-mini small{display:block;font-size:11px;color:var(--fg3)}
+.tk-follow{min-width:112px}
+.tk-last{flex:2 1 0;min-width:0;font-size:14px;color:var(--fg2)}
+.tk-last > small{font-size:12.5px}
+.tk-mini{display:flex;flex-wrap:wrap;gap:4px 18px;margin-top:4px;color:var(--fg);font-variant-numeric:tabular-nums}
+
+.g-hi{color:#7ee08f}.g-ok{color:#d5e8a0}.g-lo{color:#ff9f97}
+.nil{color:var(--fg3)}
+.tk-table th button{border:0;background:none;padding:0;font:inherit;letter-spacing:inherit;text-transform:inherit;color:inherit}
+.tk-table th button:hover,.tk-table th[aria-sort$="ending"] button{color:var(--fg)}
+.tk-table td.on{background:var(--fill-1);font-weight:700}
+.tk-table .tk-who{display:flex;align-items:center;gap:10px}
+.tk-table .tk-who i{width:26px;text-align:right;font-style:normal;color:var(--fg3);font-size:12px}
+.tk-table .tk-who small{display:block;font-size:12px;color:var(--fg2)}
+.tk-table th:first-child,.tk-table td:first-child,#tkSeasons th:first-child,#tkSeasons td:first-child{position:sticky;left:0;z-index:1;background:var(--ground)}
+
+.v-history .tk-hero{min-height:360px;padding-top:var(--top-h)}
+.v-history .tk-hero::after{background:linear-gradient(transparent, var(--ground))}
+.v-history .tk-hero .sh-in{padding-left:var(--gl);padding-right:var(--gr)}
+.tk-mark{position:absolute;right:max(6%, calc((100% - var(--page)) / 2));bottom:70px}
+.tk-hist{display:grid;grid-template-columns:minmax(0,1fr);gap:28px;padding-top:18px}
+.tk-hist h3{font-size:13px;letter-spacing:.12em;text-transform:uppercase;color:var(--fg3);font-weight:700;margin-bottom:12px}
+.tk-hist section > .note{margin-top:10px}
+.tk-path{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:10px}
+.tk-path li{display:flex;align-items:center;gap:12px;padding:10px 18px 10px 10px;border-radius:var(--radius-md);background:var(--fill-1)}
+.tk-path b,.tk-path small{display:block}
+.tk-path small{font-size:12.5px;color:var(--fg2)}
+.tk-ghead{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;margin-bottom:8px}
+.tk-ghead h3{margin:0}
+.tk-opp{display:inline-flex;align-items:center;gap:8px}
+.tk-star td{color:var(--fg3)}
+
+@media (max-width:760px){
+  .hide-s{display:none}
+  .tk-row{grid-template-columns:minmax(0,1fr);padding:0}
+  .tk-row > a{flex-wrap:wrap}
+  .tk-c{flex:0 0 auto}
+  .tk-last{flex-basis:100%}
+  .tk-follow{margin:0 12px 10px;justify-self:start}
+  .tk-mark{display:none}
+}
