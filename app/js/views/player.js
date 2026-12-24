@@ -7,7 +7,7 @@ import { fromPffModel } from '../stats.js';
 import { h, raw, icon, toast, on } from '../ui/dom.js';
 import { face, hasPhoto, pickPhoto, removePhoto, bindPhotoDrop } from '../ui/face.js';
 import { schoolArt, schoolLogo, roomColors, logo, teamArt } from '../ui/art.js';
-import { posName, posPlural, className, ht, wt, pct, num, rank, date, ordinal, OUTCOME_HELP, OUTCOMES, athleticScore } from '../ui/fmt.js';
+import { posName, posPlural, className, canStay, reported, ht, wt, pct, num, rank, date, ordinal, OUTCOME_HELP, OUTCOMES, athleticScore } from '../ui/fmt.js';
 import { facts, statTiles, outcomeBar, empty, src, ring, meter } from '../ui/parts.js';
 import { keyStats, tackles } from '../ui/draft-parts.js';
 import { store, save } from '../store.js';
@@ -229,7 +229,7 @@ function hero(p) {
       <h2 class="wide">${p.name}</h2>
       ${sub ? h`<p class="pl-sub">${sub}</p>` : ''}
       ${facts([className(p.class_year), `${ht(p.height)} · ${wt(p.weight)}`, p.home ? `From ${p.home}` : '',
-        ['Consensus', p.consensus_rank ? rank(p.consensus_rank) : 'Not ranked'], ['Model', rank(p.model_rank)], ['Declares', pct(p.p_declare)]])}
+        ['Consensus', p.consensus_rank ? rank(p.consensus_rank) : 'Not ranked'], ['Model', rank(p.model_rank)], ['Declares', p.decision ? h`<span title="${reported(p.decision)}">Yes</span>` : pct(p.p_declare)]])}
       <div class="actions">
         <button class="btn primary pl-star${onB ? ' on' : ''}" type="button" id="plStar" data-star="${p.id}" aria-pressed="${String(onB)}" aria-label="${onB ? `Remove ${p.name} from My Board` : `Add ${p.name} to My Board`}">${icon('star')}<span></span></button>
         <button class="btn glass" type="button" id="plPhotoBtn">${icon('camera')}<span></span></button>
@@ -261,9 +261,9 @@ function ranks(p, D) {
       { value: p.model_rank, label: 'Model rank', note: 'From his chance to be drafted and his expected pick', src: 'computed' },
       { value: Math.round(p.exp_pick), label: 'Expected pick', note: 'If he is drafted', src: 'computed' },
       { value: pct(p.p_drafted), label: 'Drafted if he declares', src: 'computed' },
-      { value: pct(p.p_declare), label: 'Declares for 2027', note: p.p_declare >= 1 ? 'Out of eligibility' : fromPffModel() ? 'From who came back in past years' : 'From his class and where the boards rank him', src: 'estimated' },
+      { value: p.decision ? 'Yes' : pct(p.p_declare), label: 'Declares for 2027', note: p.decision ? reported(p.decision) : canStay(p) ? 'From who came back in past years' : 'No college season left', src: p.decision ? 'published' : 'estimated' },
       { value: pct(declared), label: 'Drafted in 2027', note: 'Declares, then drafted', src: 'computed' },
-      { value: p.board_rank, label: "Draft AI's board", note: `Where the mock draft AI starts him: ${p.consensus_rank ? '80% consensus, 20% model' : fromPffModel() ? 'half the model rank, half where the next man at his position usually goes' : 'the model alone'}`, src: 'estimated' },
+      { value: p.board_rank, label: "Draft AI's board", note: `Where the mock draft AI starts him: ${p.consensus_rank ? '80% consensus, 20% model' : 'behind the public boards, as if they went on to 300 names'}`, src: 'estimated' },
     ])}`;
 }
 
@@ -299,11 +299,12 @@ function landing(p, D, sim, sims) {
   const total = picks.length || 224;
   const ends = [];
   picks.forEach((k, i) => { if (picks[i + 1]?.round !== k.round) ends.push(i + 1); });
+  const may = canStay(p) && !sims.allDeclare ? 'Includes the chance he stays in school' : '';
   if (sim.p50 == null) {
-    return h`<div class="pl-card pl-wait"><b>Not drafted in any of the ${num(sims.n)} simulated drafts.</b><p class="note">This includes the chance he stays in school.</p></div>`;
+    return h`<div class="pl-card pl-wait"><b>Not drafted in any of the ${num(sims.n)} simulated drafts.</b>${may ? h`<p class="note">${may}.</p>` : ''}</div>`;
   }
   const x = v => `${(Math.max(1, Math.min(total, v)) - 0.5) / total * 100}%`;
-  const opts = [sims.allDeclare ? 'every underclassman declares' : 'underclassmen may stay in school', sims.trades ? 'AI trades on' : 'AI trades off'].join(', ');
+  const opts = [sims.allDeclare ? 'every undecided player declares' : 'undecided players may stay in school', sims.trades ? 'AI trades on' : 'AI trades off'].join(', ');
   return h`<div class="pl-card">
     <div class="pl-range" role="img" aria-label="Middle 80% of his picks: ${sim.p10} to ${sim.p90}, middle pick ${sim.p50}">
       <div class="pl-track">${ends.slice(0, -1).map(e => h`<span class="rd" style="left:${(e / total) * 100}%"></span>`)}
@@ -311,7 +312,7 @@ function landing(p, D, sim, sims) {
         <span class="pl-mid" style="left:${x(sim.p50)}"><b>${sim.p50}</b></span></div>
       <div class="pl-rounds">${ends.map((e, i) => h`<span style="left:${(((i ? ends[i - 1] : 0) + e) / 2 / total) * 100}%">R${i + 1}</span>`)}</div>
     </div>
-    ${statTiles([{ value: `${sim.p10}-${sim.p90}`, label: 'Middle 80% of his picks' }, { value: pct(sim.r1), label: 'Round 1' }, { value: pct(sim.drafted), label: 'Drafted', tip: 'sim.drafted', note: 'Includes the chance he stays in school' }], { cols: 3 })}
+    ${statTiles([{ value: `${sim.p10}-${sim.p90}`, label: 'Middle 80% of his picks' }, { value: pct(sim.r1), label: 'Round 1' }, { value: pct(sim.drafted), label: 'Drafted', tip: 'sim.drafted', note: may }], { cols: 3 })}
     ${sim.teams?.length ? h`<div class="pl-teams"><span class="label">Most likely teams</span>${sim.teams.map(([t, c]) => h`<a class="pl-team" href="#team/${t}">${logo(t, 30)}<span>${teamArt(t).nick}</span><b>${pct(c)}</b></a>`)}</div>` : ''}
     <p class="note">Last run: ${opts}.</p>
   </div>`;

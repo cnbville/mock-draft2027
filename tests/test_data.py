@@ -8,6 +8,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "pipeline"))
 
+import decisions  # noqa: E402
 from common import norm_college, norm_name  # noqa: E402
 
 
@@ -37,10 +38,11 @@ class AppData(unittest.TestCase):
         cls.H = load("hit_rates")
 
     def test_pool(self):
-        self.assertEqual(len(self.P), 700)
+        self.assertTrue(650 < len(self.P) < 800, len(self.P))
+        self.assertTrue(500 < sum(p["p_declare"] for p in self.P) < 580)       # enough for 257 picks and the UDFA rush
         ids = [p["id"] for p in self.P]
         self.assertEqual(len(set(ids)), len(ids))
-        self.assertEqual([p["board_rank"] for p in self.P], list(range(1, 701)))
+        self.assertEqual([p["board_rank"] for p in self.P], list(range(1, len(self.P) + 1)))
         for p in self.P:
             self.assertTrue(0 < p["p_declare"] <= 1)
             self.assertTrue(0 <= p["p_drafted"] <= 1)
@@ -50,6 +52,22 @@ class AppData(unittest.TestCase):
         top = sorted((p for p in self.P if p["consensus_rank"]), key=lambda p: p["consensus_rank"])
         self.assertEqual(top[0]["name"], "Jeremiah Smith")
         self.assertGreater(len(top), 190)
+
+    def test_who_stays_in_college_is_left_out(self):
+        said, stay = decisions.by_player(), load("meta")["staying"]
+        for r in decisions.load():
+            self.assertIn(r["status"], ("in", "out"))
+            self.assertRegex(r["date"], r"^(202[67]-\d\d-\d\d)?$")
+            self.assertTrue(r["name"] and r["school"] and r["source"], r)
+        self.assertEqual(len(said), len(decisions.load()))          # nobody is on the list twice
+        for p in self.P:
+            d = said.get((norm_name(p["name"]), norm_college(p["school"])))
+            self.assertEqual(p.get("decision"), d, p["name"])
+            self.assertTrue(d is None or (d["status"], p["p_declare"]) == ("in", 1), p["name"])
+        self.assertTrue(stay and all(p["status"] == "out" for p in stay))
+        self.assertEqual([p["rank"] for p in stay], sorted(p["rank"] for p in stay))
+        ranks = sorted(p["consensus_rank"] for p in self.P if p["consensus_rank"])
+        self.assertLess(ranks[-1], len(ranks) + 1)                  # the others moved up
 
     def test_value_chart_falls(self):
         v = [p["value"] for p in self.V["points"]]

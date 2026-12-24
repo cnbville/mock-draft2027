@@ -110,7 +110,7 @@ export function snapshot(state, top = 70) {
   const round = state.picks[k].round;
   const cands = [];
   const seen = {};
-  for (const i of state.ordered) {
+  for (const i of state.look) {
     if (!state.declared[i] || state.taken.has(i)) continue;
     const g = state.P[i].group;
     seen[g] = (seen[g] ?? 0) + 1;

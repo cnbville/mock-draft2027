@@ -95,6 +95,16 @@ class Tracker(unittest.TestCase):
         row = next(r for r in self.load('index.json') if r[0] == 7)
         self.assertEqual(row[12], [[[2022, 2], [2025, 1]], 0])                                               # three seasons in Texas, then Ohio State
 
+    def test_a_history_knows_what_he_said_he_does(self):
+        with gzip.open(os.path.join(os.path.dirname(history.__file__), 'class-2027.json.gz')) as f:
+            him = next(p for p in json.load(f) if p['group'] == 'WR' and p.get('decision', {}).get('status') == 'out')
+        gz('%s/ncaa-fbs/receiving_summary/2026.json.gz' % self.root, {'receiving_summary': [rec(9, him['name'], 'HIS', 3, 9, 90)]})
+        gz(self.root + '/extras/ncaa/2026/teams.json.gz', {'games': [], 'teams': [{'franchise_id': 3, 'city': him['school'], 'groups': []}]})
+        self.assertEqual(self.run_it(), 0)
+        d = him['decision']
+        self.assertEqual(self.load('meta.json')['decisions'], {'9': ['out', d['date'], d['source']]})
+        self.assertEqual(self.load('links.json'), {'55': 7})                    # he is not in the 2027 class
+
     def test_weekly_update_reads_only_what_changed(self):
         self.run_it()
         nfl, fbs = [os.stat(self.out + '/s/%s/sum.json' % s).st_mtime_ns for s in ('nfl-2026', 'fbs-2025')]

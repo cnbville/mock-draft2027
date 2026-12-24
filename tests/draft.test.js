@@ -3,6 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import * as D from '../app/js/draft.js';
+import { playerFacts } from '../app/js/ai/model.js';
 
 const j = f => JSON.parse(fs.readFileSync(new URL(`../app/data/${f}.json`, import.meta.url)));
 const prospects = j('prospects'), teams = j('teams'), chart = j('value_chart');
@@ -89,6 +90,27 @@ test('simulations: about 257 players drafted per run, sensible first-round shape
   assert.ok((r1.K ?? 0) + (r1.P ?? 0) + (r1.LS ?? 0) < 0.1);
   assert.ok(r1.QB > 1 && r1.EDGE > 1);
   assert.ok(s.round1TradesPerDraft > 2 && s.round1TradesPerDraft < 10);
+  // About as many at each position as the drafts of 2015 to 2026 (fewest and most in a year, computed from nflverse's picks).
+  const all = {}, real = { QB: [7, 15], RB: [13, 30], WR: [28, 36], TE: [11, 22], CB: [26, 50], S: [8, 24], LB: [13, 33], K: [0, 3], P: [0, 4], LS: [0, 2] };
+  for (const x of s.summary) all[prospects[x.i].group] = (all[prospects[x.i].group] ?? 0) + x.drafted;
+  for (const [g, [least, most]] of Object.entries(real)) assert.ok(all[g] > 0.8 * least && all[g] < 1.3 * most, `${g} ${all[g]}`);
+  // In the drafts of 2020 and 2023 to 2026, 53 picks a year came from beyond the first 300 names of a list like this one.
+  const deep = s.summary.reduce((a, x) => a + (prospects[x.i].ai.guess && prospects[x.i].ai.model_rank > 300 ? x.drafted : 0), 0);
+  assert.ok(deep > 35 && deep < 75, `${deep} picks from beyond 300`);
+});
+
+test('a player the short public boards do not reach is not held against as if a long one had passed him over', () => {
+  const p = { group: 'WR', consensus_rank: null, model_rank: 40, ai: { model_rank: 210, guess: true } };
+  const off = q => playerFacts({ ...p, ...q }).offboard;
+  assert.equal(playerFacts(p).rank, 210);
+  assert.equal(off({}), 0.5);
+  assert.equal(off({ group: 'K' }), 0.75);
+  assert.equal(off({ ai: { model_rank: 210, guess: false } }), 1);
+  assert.equal(off({ consensus_rank: 210 }), 0);
+  // Teams look at him where the league sees him that day, so a late name can be among the first ones.
+  const st = draft({ seed: 1 }), at = i => st.look.indexOf(i), by = st.ordered.filter(i => st.P[i].guess);
+  assert.ok(by.some(i => at(i) < st.ordered.indexOf(i) - 50) && by.some(i => at(i) > st.ordered.indexOf(i) + 50));
+  assert.deepEqual(draft({ noise: false }).look, st.ordered);
 });
 
 test('the most likely draft takes no kicker, punter or long snapper in round 1', () => {

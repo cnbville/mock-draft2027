@@ -20,6 +20,7 @@ A front-office draft room for the real 2027 NFL draft. Owner: Raichel (GitHub `c
 - `src-tauri/`: the Mac app (Tauri 2). How it works: `docs/mac-app.md`. GitHub builds the .dmg (`.github/workflows/mac.yml`, artifact Mock-Draft-2027-mac). Claude's redesign picks waiting for Raichel: `docs/redesign-picks.md`.
 - `tracker/`: reads the owner's PFF files into the player tracker (`docs/tracker.md`) and scores the 2027 class with the PFF draft model (`docs/pff-model.md`). PFF data must never be committed: this repo is public.
 - `data/boards/`: public big boards copied by hand, one CSV per board and date. Add a new one and list it in `BOARDS` in `pipeline/build_app.py`.
+- `data/decisions-2027.csv`: who declared (`in`) and who stays in college (`out`), each with its source. Rebuild after a change (`run_all.py`), then `tracker/class-2027.json.gz` carries it to the tracker.
 - `tests/`: `npm test` (engine) and `python3 -m unittest discover tests` (data).
 
 ## Commands

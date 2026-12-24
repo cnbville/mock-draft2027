@@ -167,6 +167,10 @@ export function newDraft({ prospects, teams, chart, model = DEFAULT_MODEL, marke
     year: year ?? teams.draft_year ?? 2027, trades: trades && noise, firm: {}, clock: { pick: -1, used: 0 }, calls: [], callLog: [],
     ordered: prospects.map((_, i) => i).sort((a, b) => P[b].talent - P[a].talent || prospects[b].board_value - prospects[a].board_value),
   };
+  // Who a pick looks at first. A player whose place is only this app's guess (model.js) stands where the league sees him in this draft,
+  // so one from far down the list can go: about 50 picks of a real draft come from beyond the first 300 names of such a list.
+  const seen = i => P[i].talent + (P[i].guess ? shared[i] : 0);
+  state.look = state.ordered.slice().sort((a, b) => seen(b) - seen(a));
   state.avgTradeRate = teamIds.reduce((a, t) => a + (teams.teams[t].habits?.draft_trades_per_year ?? 1), 0) / teamIds.length || 1;
   return state;
 }
@@ -180,7 +184,7 @@ export function candidates(state) {
   const out = [];
   const seen = {};
   let n = 0;
-  for (const i of state.ordered) {
+  for (const i of state.look) {
     if (!state.declared[i] || state.taken.has(i)) continue;
     const g = state.P[i].group;
     seen[g] = (seen[g] ?? 0) + 1;

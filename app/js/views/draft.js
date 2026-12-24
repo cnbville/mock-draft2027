@@ -89,7 +89,7 @@ function setup(el, D, pre) {
         </section>
         <section class="glass panel dr-opts" aria-label="Options">
           <h2>Options</h2>
-          <label class="check"><input type="checkbox" data-opt="allDeclare" ${raw(o.allDeclare ? 'checked' : '')}><span>Every underclassman declares<small>Otherwise each one is drawn by his chance to declare.</small></span></label>
+          <label class="check"><input type="checkbox" data-opt="allDeclare" ${raw(o.allDeclare ? 'checked' : '')}><span>Every undecided player declares<small>Otherwise each one is drawn by his chance to declare.</small></span></label>
           <label class="check"><input type="checkbox" data-opt="trades" ${raw(o.trades ? 'checked' : '')}><span>AI teams can trade<small>With each other and with you.</small></span></label>
           <div class="dr-field"><span class="label">Seed</span>
             <div class="dr-seed"><input class="input tnum" data-seed inputmode="numeric" aria-label="Seed" value="${randomSeed()}"><button type="button" class="icon-btn" data-act="dice" aria-label="New seed">${icon('dice')}</button></div>

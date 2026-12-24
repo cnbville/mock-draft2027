@@ -3,7 +3,7 @@
 // The runner is views/shared.js (runSims), run inside a web worker by ui/sims-run.js so the page stays responsive
 // (one draft takes about half a second). The last run stays in shared.sims for every screen (player pages, the Big
 // Board, team pages).
-// Options: number of drafts (100-1000), every underclassman declares, AI trades on or off.
+// Options: number of drafts (100-1000), every undecided player declares, AI trades on or off.
 // While it runs: a progress ring. Results: headline tiles (drafts, round 1 trades per draft), each player's landing
 // range (10th to 90th percentile with the middle pick) as a range bar with his chance of round 1, chance of being
 // drafted and most likely teams; search, position filter and sort; then each team's most likely first pick.
@@ -103,7 +103,7 @@ export function view(el, D) {
       <div class="sm-ctl">
         <div class="sm-field"><span class="label" id="smN">Drafts</span><span class="sm-n"></span></div>
         <div class="sm-checks">
-          <label class="check"><input type="checkbox" id="smAll" ${raw(opts.allDeclare ? 'checked' : '')}>Every underclassman declares</label>
+          <label class="check"><input type="checkbox" id="smAll" ${raw(opts.allDeclare ? 'checked' : '')}>Every undecided player declares</label>
           <label class="check"><input type="checkbox" id="smTr" ${raw(opts.trades ? 'checked' : '')}>AI trades</label>
         </div>
         <div class="sm-go"><button type="button" class="btn primary" id="smGo">${icon('dice')}<span>Run drafts</span></button>
@@ -127,7 +127,7 @@ export function view(el, D) {
     ringBox.innerHTML = String(ring(s ? 1 : 0, { size: 132, cls: s ? 'good' : '', label: s ? `${s.n} drafts run` : 'No drafts run yet', inner: h`${s ? int(s.n) : 0}<small>drafts run</small>` }));
     go.disabled = false;
     go.querySelector('span').textContent = s ? 'Run again' : 'Run drafts';
-    status.textContent = s ? `Last run: ${int(s.n)} drafts${s.allDeclare ? ', every underclassman declares' : ''}${s.trades ? ', with trades' : ', no trades'}.` : 'It runs in the background, so you can keep browsing.';
+    status.textContent = s ? `Last run: ${int(s.n)} drafts${s.allDeclare ? ', every undecided player declares' : ''}${s.trades ? ', with trades' : ', no trades'}.` : 'It runs in the background, so you can keep browsing.';
   };
   const showRunning = progress => {
     go.disabled = true;
@@ -166,7 +166,7 @@ export function view(el, D) {
     out.innerHTML = String(h`
       <section class="sm-sec">
         ${statTiles([
-          { value: int(s.n), label: 'Drafts run', note: `${s.allDeclare ? 'Every underclassman declares' : 'Underclassmen declare by chance'}. ${s.trades ? 'AI trades on' : 'No trades'}.` },
+          { value: int(s.n), label: 'Drafts run', note: `${s.allDeclare ? 'Every undecided player declares' : 'Undecided players declare by chance'}. ${s.trades ? 'AI trades on' : 'No trades'}.` },
           { value: num(s.round1TradesPerDraft, 1), label: 'Round 1 trades per draft', note: realR1(D), src: 'computed' },
           { value: int(r1Players), label: 'Players taken in round 1 at least once', src: 'computed' },
           { value: int(all.length), label: 'Players drafted in more than 2% of runs', src: 'computed' },

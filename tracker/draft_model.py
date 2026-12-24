@@ -12,9 +12,11 @@ from collections import Counter, defaultdict
 
 import draft_features as F
 
-OFF_BOARD = 230                # where a player on none of the public boards would stand on them (estimated)
 SEASON = 2026                  # the draft follows this season
-POOL = 700
+ENTRANTS = 540                 # players in the app who should enter the draft: about 700 with the ones who may go back to school
+# Kickers, punters and long snappers among them: as many as in the past classes the AI teams learned from (pipeline/draft_inputs.py).
+# Boards leave nearly all of them out, and a draft takes four or five.
+SPECIAL = {'K': 6, 'P': 6, 'LS': 3}
 # Trait -> (number, 1 if high is good or -1). Everything else in the app's trait list needs film.
 TRAITS = {
     'QB': {'Accuracy': ('pass.acc_pct', 1), 'Big-play passing': ('pass.btt_pct', 1), 'Avoids turnovers': ('pass.twp_pct', -1),
@@ -83,10 +85,28 @@ def predict(M, x):
     return logit, max(0.0, min(math.log(262), pick))
 
 
+# Chance that a player with a college season left enters the draft instead, by his place among everybody: log-odds = b + slope * ln(place)
+# for a third or a fourth year in college. Computed by train_model.py from who came back after the 2022 to 2025 seasons and could.
+# 'board' is added for a place on the public boards, which pick prospects better than the model: in January 2026, 51 of the 81 players
+# in the top 150 with a season left entered (published by Yahoo Sports, 2026-11-28).
+DECLARE = {3: (2.47, -0.65), 4: (3.29, -0.71), 'QB': -0.89, 'board': 0.59}
+
+
+def declares(place, years, group, board=True):
+    b, slope = DECLARE[4 if years >= 4 else 3]
+    return 1 / (1 + math.exp(-(b + slope * math.log(place) + DECLARE['QB'] * (group == 'QB') + DECLARE['board'] * board)))
+
+
+def years_in(q):
+    """Years in college: on a roster, or by his class where the rosters miss his first years. Since 2026 everybody has five seasons
+    in five years (NCAA, 23 June 2026), so a player in his fourth year can come back and one in his fifth can't."""
+    return max(q['roster_seasons'], q['class_year'] or 0)
+
+
 def enters(M, logit, years, group):
-    """Chance he enters the draft instead of playing another college season. Fitted on who really came back. Quarterbacks
-    come back far more often than other prospects as good as them, also the ones near the top of the boards."""
-    e, k, qb = M['enter'], str(max(3, min(6, years))), group == 'QB'
+    """The same chance from the model's own score, for players no public board ranks. Past the fourth year: who left when his seasons
+    were up (nearly all; a few came back on a waiver). Quarterbacks come back more often than other prospects as good as them."""
+    e, k, qb = M['enter'], str(max(3, min(6, years))), group == 'QB' and years <= 4
     z = e['b'][k] + e['logit'][k] * max(-3, min(e.get('qb_max', 7) if qb else 7, logit)) + (e.get('qb', 0) if qb else 0)
     return 1 / (1 + math.exp(-z))
 
@@ -113,6 +133,9 @@ def build(root, out, app_data, links):
     byid = {p['id']: p for p in old}
     rows = []
     for b in bios:
+        said = b.get('decision')
+        if said and said['status'] == 'out':        # he plays on in college
+            continue
         i = links.get(b['id'])
         lines = S.players.get(i) or {}
         f = lines.get(SEASON) or lines.get(SEASON - 1)
@@ -129,12 +152,9 @@ def build(root, out, app_data, links):
         logit, lp = predict(M, x)
         q = dict(p or blank(b, combine.get(group, {})), group=group, seen=True, level=b['level'], conference=b['conference'])
         q['p_drafted'], q['exp_pick'] = round(1 / (1 + math.exp(-logit)), 3), round(math.exp(lp), 1)
-        rank = q.get('consensus_rank')
-        # The public boards know his stock better than the model alone: same 80/20 as the board value. A place on a board
-        # as log-odds of being drafted is estimated: No. 1 is a lock, No. 150 about 90%. A senior from a smaller school has
-        # been in college longer than the rosters show.
-        q['p_declare'] = round(enters(M, 0.8 * (6 - min(rank, 200) / 40) + 0.2 * logit if rank else logit,
-                                      max(b['years'], b['class_year'] or 0), group), 2)
+        q['p_declare'] = 1.0 if said else round(enters(M, logit, years_in(q), group), 2)
+        if said:
+            q['decision'] = said
         q['traits'] = traits(M, group, f, [t['trait'] for t in q['traits']] if p and p['group'] == group else M['trait_names'][group])
         q['comps'] = comps(M, group, size, f, lp)
         rows.append(q)
@@ -145,15 +165,16 @@ def build(root, out, app_data, links):
         rank = q.get('consensus_rank')
         q['stock'] = None
         q['board_value'] = round(0.8 * chart(rank) + 0.2 * q['value'], 1) if rank else 0
-    off_board(rows, M['slots'], chart)
-    pool = choose(rows, M['shares'])
+        if rank and not q.get('decision') and years_in(q) <= 4:     # 80% his place on the boards, 20% the model's, as in the board value
+            q['p_declare'] = round(declares(math.exp(0.8 * math.log(rank) + 0.2 * math.log(k + 1)), years_in(q), q['group']), 2)
+    pool = place(rows, M['shares'], chart)
     tall = sizes(pool)
     for k, q in enumerate(pool):
         q['board_rank'] = k + 1
         ai = dict(q.get('ai') or {'variance': None, 'tests': {}, 'athletic': None, 'senior_bowl': False, 'shrine': False, 'flags': [],
                                   'combine_invite': None, 'senior': (q['class_year'] or 0) >= 4 or q['roster_seasons'] >= 4},
                   p4=q['level'] == 'Power 4', fcs=q['level'] == 'FCS')
-        value, stock = q.pop('value'), q.pop('stock')
+        value, stock, ai['guess'] = q.pop('value'), q.pop('stock'), q.pop('guess')
         ai['model_rank'] = rank_worth(value, chart) if stock is None else round(stock, 1)
         ai['height_z'], ai['weight_z'] = (z(q[t], *tall[q['group'], t]) for t in ('height', 'weight'))
         q['ai'] = ai
@@ -161,21 +182,56 @@ def build(root, out, app_data, links):
     return pool
 
 
-def off_board(rows, slots, chart):
-    """Where the players no public board lists would stand on one (estimated weights). Half is the model's rank pulled towards
-    the end of the boards: three boards that leave a player out say something too. Half is the pick where the next man
-    at his position usually goes, counting everyone ahead of him who should enter: the 13th quarterback waits, the 9th
-    running back doesn't."""
-    ahead = defaultdict(float)
+# How many players of each position are among the first 32, 64... names of a public board with 300 names: the average before the drafts of
+# 2020 and 2023 to 2026 (data/history_boards; computed by train_model.py). Each of those boards had 13 to 15 quarterbacks. Kickers and
+# punters stood at the very end or not at all, and no board had a long snapper.
+DEEP_AT = (32, 64, 100, 150, 200, 250, 300)
+DEEP = {'QB': (2.8, 4.2, 5.4, 7.4, 9.8, 11.6, 13.8), 'RB': (1.6, 3.4, 6.4, 12.0, 15.6, 20.4, 25.2), 'WR': (4.8, 9.8, 15.6, 21.8, 27.2, 34.0, 42.4),
+        'TE': (1.4, 3.0, 5.0, 8.2, 13.6, 15.6, 18.2), 'OT': (5.2, 7.8, 11.0, 14.4, 18.4, 22.0, 24.8), 'IOL': (1.4, 4.0, 7.2, 12.6, 18.6, 23.8, 28.6),
+        'EDGE': (4.8, 9.0, 13.4, 17.8, 21.6, 27.2, 31.2), 'DT': (3.0, 6.6, 10.0, 15.8, 20.2, 24.8, 30.2), 'LB': (1.2, 3.8, 6.6, 10.2, 15.8, 20.2, 25.0),
+        'CB': (4.0, 9.0, 12.2, 19.6, 24.6, 30.0, 35.6), 'S': (1.8, 3.4, 7.2, 10.2, 14.6, 20.4, 23.4), 'K': (0, 0, 0, 0, 0, 0, 1.0),
+        'P': (0, 0, 0, 0, 0, 0, 0.6), 'LS': (0, 0, 0, 0, 0, 0, 0)}
+
+
+def deep_place(group, n):
+    """Where a board of 300 names has its n-th player of a position. Past the end it goes on at the same pace."""
+    places, counts = (0, *DEEP_AT), (0, *DEEP[group])
+    for a, b, x, y in zip(places, places[1:], counts, counts[1:]):
+        if n <= y and x < y:
+            return a + (b - a) * (n - x) / (y - x)
+    return DEEP_AT[-1] * n / max(counts[-1], 0.1)
+
+
+def off_board(rows, chart):
+    """Places for the players no public board lists, as if the boards went on to 300 names like the ones the AI teams learned from. A
+    position's players come in the model's order, and it gets about as many of the 300 places as it usually has. Three quarters of a
+    player's place come from that and a quarter from the model's rank among everybody. For quarterbacks and specialists it is all from the
+    usual number, which hardly changes from year to year (estimated weights). Only players who should enter take up room."""
+    ahead, place, order = Counter(), 0.0, []
     for q in rows:
         if q.get('consensus_rank'):
             ahead[q['group']] += q['p_declare']
+            place += q['p_declare']
+    listed = place
     for q in sorted((q for q in rows if not q.get('consensus_rank')), key=lambda q: -q['value']):
-        g = slots.get(q['group']) or [400]
-        slot = g[min(len(g) - 1, int(ahead[q['group']]))]
-        ahead[q['group']] += q['p_declare'] * q['p_drafted']
-        q['stock'] = math.exp((2 * math.log(OFF_BOARD) + math.log(q['model_rank'])) / 6 + math.log(slot) / 2)
-        q['board_value'] = round(chart(q['stock']) if q['stock'] <= 262 else 262 / q['stock'], 3)
+        g, half = q['group'], q['p_declare'] / 2
+        usual = 1 if g == 'QB' or g in SPECIAL else 0.75
+        order.append((usual * math.log(deep_place(g, ahead[g] + half)) + (1 - usual) * math.log(place + half), q))
+        ahead[g] += q['p_declare']
+        place += q['p_declare']
+    place = listed
+    for _, q in sorted(order, key=lambda x: x[0]):
+        place += q['p_declare']
+        q['stock'] = place
+        q['board_value'] = round(chart(place) if place <= 262 else 262 / place, 3)
+
+
+def may_stay(q):
+    """The warning for a player who could play another college season and has not said what he does."""
+    if q.get('decision') or years_in(q) > 4:
+        return None
+    who = 'Senior who can play a fifth season' if (q['class_year'] or 0) >= 4 else 'Underclassman'
+    return who + ': may stay in college (deadline to declare: January 19)'
 
 
 def flags(q):
@@ -187,8 +243,8 @@ def flags(q):
         out.append('Played for %d schools: %s' % (len(schools), ', '.join(schools)))
     if q['roster_seasons'] >= 5:
         out.append('Older prospect: fifth season or more on a college roster')
-    if q['class_year'] and q['class_year'] <= 3 and q['p_declare'] < 1:
-        out.append('Underclassman: may return to school (declare deadline mid-January)')
+    if may_stay(q):
+        out.append(may_stay(q))
     if S[-1]['season'] < SEASON:
         out.append("No snaps in %d (injury, suspension or left the team: the data can't say which)" % SEASON)
     before = max([s['snaps'] or 0 for s in S[:-1]], default=0)
@@ -212,19 +268,27 @@ def blank(b, combine):
 
 
 def choose(rows, shares):
-    """Every board player, then the best of the rest by value times the chance he enters, in the shares real drafts
-    give each position."""
-    board = [q for q in rows if q.get('consensus_rank')]
-    rest = sorted((q for q in rows if not q.get('consensus_rank')), key=lambda q: -q['board_value'] * q['p_declare'])
-    have, take = Counter(q['group'] for q in board), []
-    room = {g: round(s * POOL) - have[g] for g, s in shares.items()}
-    for q in rest:
-        if room.get(q['group'], 0) > 0 and len(take) < POOL - len(board):
-            room[q['group']] -= 1
+    """Every board player, then the likeliest picks (his chance to enter times his chance to be drafted), until each position has the
+    share of the entrants that real drafts give it."""
+    take, room = [q for q in rows if q.get('consensus_rank')], {**{g: s * ENTRANTS for g, s in shares.items()}, **SPECIAL}
+    for q in take:
+        room[q['group']] -= q['p_declare']
+    for q in sorted((q for q in rows if not q.get('consensus_rank')), key=lambda q: -q['p_drafted'] * q['p_declare']):
+        if room.get(q['group'], 0) >= 0.5:
+            room[q['group']] -= q['p_declare']
             take.append(q)
-    got = {q['id'] for q in take}
-    take += [q for q in rest if q['id'] not in got][:POOL - len(board) - len(take)]
-    return sorted(board + take, key=lambda q: -q['board_value'])
+    return take
+
+
+def place(rows, shares, chart):
+    """The players of the app in the order of the draft AI's board. guess: his place is this app's own, because the public boards are too
+    short to reach him (app/js/ai/model.js)."""
+    pool = choose(rows, shares)
+    off_board(pool, chart)
+    short = sum(bool(q.get('consensus_rank')) for q in pool) < 250
+    for q in pool:
+        q['guess'] = short and not q.get('consensus_rank')
+    return sorted(pool, key=lambda q: -q['board_value'])
 
 
 def sizes(pool):

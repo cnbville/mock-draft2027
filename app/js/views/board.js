@@ -1,4 +1,4 @@
-// Big Board: the 700 players most likely to be drafted, as mockup C's glass rows.
+// Big Board: the 700 or so players most likely to be drafted, as mockup C's glass rows.
 //
 // Everything the old table had: search by name or school, position filter, level filter (Power 4, Group of 5, FCS),
 // "on a public board" filter, sort by any figure (both ways), a star per row for My Board, the three public board
@@ -6,16 +6,15 @@
 // latest run from anywhere in the app), and flags. New: expected pick and chance drafted as columns, and filters kept for the session.
 //
 // Columns follow the width: all of them on a wide window, fewer on a laptop or tablet, and on a phone one column
-// (the one you sort by, else expected pick). Rows render in batches as you scroll, so 700 rows stay smooth.
+// (the one you sort by, else expected pick). Rows render in batches as you scroll, so the long list stays smooth.
 
 import { h, raw, icon, on } from '../ui/dom.js';
 import { face } from '../ui/face.js';
 import { playerStyle } from '../ui/art.js';
-import { classShort, ht, wt, pct, int, posName, posPlural, POS_ORDER, dash } from '../ui/fmt.js';
+import { classShort, reported, date, ht, wt, pct, int, posName, posPlural, POS_ORDER, dash } from '../ui/fmt.js';
 import { starBtn, chips, src, ring, setRing, empty } from '../ui/parts.js';
 import { shared } from './shared.js';
 import { runSimsInBackground } from '../ui/sims-run.js';
-import { fromPffModel } from '../stats.js';
 
 const KEY = 'md27.board';          // sessionStorage: filters and sort, kept for this session only
 const FIRST = 60, MORE = 120;      // rows in the first paint, then per batch
@@ -30,7 +29,7 @@ function saveState(s) {
 
 export function view(el, D) {
   const P = D.prospects;
-  const boards = D.meta.boards ?? [];
+  const boards = D.meta.boards ?? [], staying = D.meta.staying ?? [];
   const sim = p => shared.sims?.summary?.[D.index.get(p.id)];
   const r0 = v => (v == null ? null : Math.round(v));
 
@@ -61,7 +60,7 @@ export function view(el, D) {
     { k: 'model', label: 'Model', tier: 'lg', v: p => p.model_rank ?? dash },
     { k: 'exp', label: 'Exp. pick', tier: 'md', v: p => r0(p.exp_pick) ?? dash },
     { k: 'drafted', label: 'Drafted', tier: 'lg', v: p => pct(p.p_drafted) },
-    { k: 'declare', label: 'Declares', tier: 'md', v: p => pct(p.p_declare) },
+    { k: 'declare', label: 'Declares', tier: 'md', v: p => (p.decision ? h`<span title="${reported(p.decision)}">Yes</span>` : pct(p.p_declare)) },
     { k: 'mock', label: 'Mock range', tier: 'xl', w: true, sims: true, v: p => { const s = sim(p); return s?.p50 ? `${s.p10}–${s.p90}` : dash; } },
     { k: 'r1', label: 'Round 1', tier: 'lg', sims: true, v: p => { const s = sim(p); return s ? pct(s.r1) : dash; } },
     { k: 'flags', label: 'Flags', tier: 'xl', n: true, v: p => p.flags?.length ? h`<span class="bd-flag" title="${p.flags.join('\n')}">${icon('info')}${p.flags.length}</span>` : '' },
@@ -97,8 +96,11 @@ export function view(el, D) {
       <p class="bd-legend">
         ${src('published', `Consensus and ${boards.map(b => b.short).join(', ')}: public boards (${boardDates})`)}
         ${src('computed', 'Board, model rank, expected pick and chance drafted: the draft model')}
-        ${src('estimated', fromPffModel() ? 'Chance declares: from who really came back in past years' : 'Chance declares: from class and rank')}
+        ${src('estimated', 'Chance declares: from who came back in past years, until he has said so')}
       </p>
+      ${staying.length ? h`<details class="bd-out"><summary>${icon('down')}${staying.length} players from the public boards play on in college and are left out</summary>
+        <ul>${staying.map(p => h`<li><b>${p.rank}</b><span>${p.name}<small>${p.group} · ${p.school} · ${reported(p)}</small></span></li>`)}</ul>
+        <p class="note">The number is his place on the boards before he was taken out. As of ${date(D.meta.decided_by)}.</p></details>` : ''}
     </header>
     <div class="bd-bar glass" role="search" aria-label="Filter the Big Board">
       <div class="bd-row1">

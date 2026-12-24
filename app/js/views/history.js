@@ -1,7 +1,7 @@
 // One player's full history (#history/PFF_ID): where he played, every season by stat group, and every game.
 import { h, on } from '../ui/dom.js';
 import { chips, empty, facts, src } from '../ui/parts.js';
-import { date, plural } from '../ui/fmt.js';
+import { date, plural, reported } from '../ui/fmt.js';
 import { face } from '../ui/face.js';
 import { roomColors } from '../ui/art.js';
 import { loadTracker, history, mainGroup, posLabel, totals, weekLabel, result, LEVELS } from '../tracker.js';
@@ -59,14 +59,17 @@ function draw(el, D, T, p, seasons, offs) {
   }
   const jersey = seasons.find(s => s.line.n)?.line.n;
   const stars = seasons.filter(s => s.line.star).map(s => `${teamOf(T, s.lg, s.line.star)?.name} (${s.season})`);
+  const [status, day, source] = T.meta.decisions?.[p.id] ?? [], said = status && reported({ date: day, source });
   const nfl = real.filter(s => s.lg === 'nfl').length, col = new Set(real.filter(s => s.lg !== 'nfl').map(s => s.season)).size;
   el.innerHTML = String(h`<header class="sh-hero tk-hero">
       ${prospect ? h`<div class="sh-photo">${face(prospect, 'cut')}</div>` : h`<div class="tk-mark">${mark(T, w.lg, w.f, 190)}</div>`}
       <div class="sh-in page"><p class="label">${posLabel(p.pos)} · ${t?.name ?? ''}</p><h2 class="wide">${p.name}</h2>
-        ${facts([jersey ? `#${String(jersey).replace(/^\D*0*(?=\d)/, '')}` : '', col ? plural(col, 'college season') : '', nfl ? plural(nfl, 'NFL season') : '', p.draft && nfl ? `Entered the NFL in ${p.draft}` : ''].filter(Boolean))}
+        ${facts([jersey ? `#${String(jersey).replace(/^\D*0*(?=\d)/, '')}` : '', col ? plural(col, 'college season') : '', nfl ? plural(nfl, 'NFL season') : '', p.draft && nfl ? `Entered the NFL in ${p.draft}` : '',
+          said ? ['2027 draft', h`<span title="${said}">${status === 'in' ? 'Enters' : 'Plays on in college'}</span>`] : ''].filter(Boolean))}
         <div class="actions">${followBtn(p.id, p.name)}${cmpBtn(p.id, p.name)}${prospect ? h`<a class="btn small glass" href="#player/${prospect.id}">2027 draft page</a>` : ''}${exportBtn('glass')}<a class="btn small glass" href="#players">All players</a></div></div></header>
     <div class="page tk-hist">
       <section><h3>Where he played</h3><ol class="tk-path">${stops.map(s => h`<li>${mark(T, s.lg, s.f, 40)}<span><b>${teamOf(T, s.lg, s.f)?.name ?? 'Unknown'}</b><small>${s.from === s.to ? s.from : `${s.from}-${s.to}`} · ${LEVELS[s.lg]}</small></span></li>`)}</ol>
+        ${said ? h`<p class="note">${status === 'in' ? 'He enters the 2027 draft' : 'He plays another college season and is not in the 2027 draft'}. ${said}.</p>` : ''}
         ${stars.length ? h`<p class="note">All-star games: ${stars.join(', ')}. PFF adds the all-star game to that season's totals.</p>` : ''}</section>
       <div class="tk-groups"></div>
       <section><h3>Season by season</h3><div class="tbl" id="tkSeasons"></div><p class="note">${src('published', 'PFF')} · The NFL and College rows add up the counting stats and work out the rates from them (computed). Hover a stat to see what it means.</p></section>

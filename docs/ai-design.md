@@ -18,6 +18,25 @@ On a computer with the PFF files the weights are refitted on the PFF draft model
 - Each simulated draft adds three layers of noise: the league's view of a player, each team's own view, and the call on the day. The day's noise is halved in rounds 2-3 (`TUNING.noise.day`, tuned), which cut the big reaches and falls without narrowing round 1's ranges.
 - Public medical and character flags are in the data but carry no weight (estimated). The fit gave them the wrong sign: about 22 flagged players a year is too few, and the public board already prices most flags.
 
+## Behind the short boards
+The weights come from public boards of 300 names. In fall and winter the boards list 150, so from about pick 120 the teams choose among players only this app ranks (2026-12-24):
+- Their places: `off_board` in `tracker/draft_model.py`. They carry `guess` in `prospects.json`.
+- Being off a list of 150 says less than being off one of 300, so half of that term counts (`SHORT_BOARD`), three quarters for kickers, punters and long snappers.
+- Teams look at the 150 best players left. For these players that is by how the league sees them in that draft, not by our order, so a name from far down can go.
+
+Tested by cutting the boards of 2020 and 2023 to 2026 to 150 names (PFF model, 120 test drafts, computed). Share of the players that was drafted, by place on the extended list:
+
+| Place | 1-100 | 101-150 | 151-200 | 201-250 | 251-300 | 301-400 | after 400 |
+|---|---|---|---|---|---|---|---|
+| Test drafts | 97% | 93% | 55% | 41% | 32% | 21% | 11% |
+| Teams | 100% | 91% | 45% | 34% | 23% | 19% | 11% |
+
+- In the top 100 from off the short boards: 6.0 in test drafts, 7.2 in real ones. It was 0.6 before.
+- How well the drafted ones were told apart (log loss, lower is better): 0.479, was 0.558.
+- By position, test against real: QB 13.2 / 12.4, RB 20.1 / 18.6, WR 33.6 / 34.0, TE 14.7 / 15.4, line 46.2 / 47.2, EDGE 26.6 / 22.0, DT 26.6 / 28.0, LB 21.3 / 23.2, CB 32.2 / 35.4, S 19.2 / 16.2, K 1.6 / 2.4, P 1.4 / 1.8, LS 0.5 / 0.4.
+- Players off the short boards by the chance the draft model gives them, drafted by teams / in test drafts: 8% chance: 8% / 7%. 15%: 12% / 12%. 25%: 19% / 21%. 45%: 32% / 37%. 65%: 50% / 47%. 86%: 59% / 59%. In the 2027 class: 14%, 19%, 29%, 42%, 58% and 60% in test drafts.
+- Boards of 250 names or more switch this off. Past drafts with 300 names run as before (same picks, checked).
+
 ## How trades work
 - `app/js/ai/market.js` and `trades.js`.
 - Every team values picks on a chart fitted to 353 real draft-day trades 2011-2023 (computed; 10-90% of real prices 0.91-1.14 of the chart). Each team's GM slants that chart. 2028 picks count at 0.47 of a pick at their likely slot.
@@ -80,10 +99,9 @@ What changed (`TUNING.trades`, your offers only; the AI-to-AI market is untouche
 - Reaches and falls: down 3-4 and 1 a draft, but still above real drafts. The rest seems to come from the pick model, not the noise: narrowing the noise further drops round 1's 80% ranges below 80%.
 - Day-3 lowballs: see above. Rounds 1-3 now refuse them about 9 in 10 times.
 - 2022 has no usable public board, and 2021's covers only the top 130.
-- `npm test`: 9 of 10 pass. The simulation test fails because a kicker (board rank 457) went in round 1 in 1 of 40 sims. It already failed on the branch before this tuning (checked with the old code), so it isn't caused by it. Not fixed yet.
 
 ## Choices made overnight without Raichel (2026-10-16, Raichel asked not to stop for questions)
 - Kept real deals over refusing day-3 lowballs: day 3 accepts about 1 in 4 lowballs so it can take about 2 in 3 real deals.
 - Tuned the offers on 2020-2023 and kept 2024-2026 as the check, so the reported numbers aren't fitted to the same drafts.
 - Narrowed the spread only in rounds 2-3, since round 1's ranges were already on target.
-- Left the kicker test failure for a separate fix.
+- Left the kicker test failure for a separate fix (fixed since).

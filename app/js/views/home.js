@@ -7,12 +7,12 @@
 //
 // Shelves: Your board (when it has players), Top 10, Quarterbacks, Where the boards disagree, Pick your team
 // (2027 order, each tile opens the draft room with that team chosen: #mock/ABBR), Best at each position,
-// Underclassmen who may stay in school, and The model's sleepers. Every player item opens #player/ID.
+// Who can still go back to school, and The model's sleepers. Every player item opens #player/ID.
 
 import { h, raw, icon, on, reduceMotion } from '../ui/dom.js';
 import { face } from '../ui/face.js';
 import { schoolArt, accentStyle } from '../ui/art.js';
-import { posName, className, classShort, ht, wt, firstLast, pct, int, POS_ORDER } from '../ui/fmt.js';
+import { posName, className, classShort, canStay, reported, ht, wt, firstLast, pct, int, POS_ORDER } from '../ui/fmt.js';
 import { posPill, poster, ranked, split, teamTile, starBtn, pill, src } from '../ui/parts.js';
 import { buildPicks } from '../draft.js';
 import { store } from '../store.js';
@@ -21,8 +21,6 @@ import { fromPffModel } from '../stats.js';
 
 const SLIDES = 5;          // top N of the consensus board in the hero
 const SHELF_MAX = 12;
-// Seniors with a year left can come back too, but they are no underclassmen.
-const mayStay = p => p.p_declare < 1 && p.class_year >= 1 && p.class_year <= 3;
 const ICON_PAUSE = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="5" width="4" height="14" rx="1.2"/><rect x="14" y="5" width="4" height="14" rx="1.2"/></svg>';
 
 // Board names for sentences: "CBS Sports (Mike Renner)" -> "CBS Sports"
@@ -86,9 +84,8 @@ export function view(el, D) {
     .map(g => byBoard.find(p => p.group === g)).filter(Boolean)
     .map(p => poster(p, { sub: posName(p.group), tag: rankTag('board rank', p.board_rank) }));
 
-  const shown = new Set(topTen.map(p => p.id));
-  const under = byCons.filter(p => mayStay(p) && !shown.has(p.id)).slice(0, SHELF_MAX)
-    .map(p => poster(p, { sub: `${classShort(p.class_year)} · ${pct(p.p_declare)} to declare`, tag: rankTag('consensus', p.consensus_rank) }));
+  const open = byBoard.filter(p => p.consensus_rank && canStay(p)).slice(0, SHELF_MAX)
+    .map(p => poster(p, { sub: `${classShort(p.class_year)} · ${pct(p.p_declare)} to declare`, tag: rankTag('board rank', p.board_rank) }));
 
   // The model's sleepers: players the draft model ranks far above the boards, or rates highly while no board lists them.
   const sleepers = byBoard.filter(p => p.model_rank && (p.consensus_rank ? p.consensus_rank - p.model_rank >= 50 : p.model_rank <= 60))
@@ -125,7 +122,7 @@ export function view(el, D) {
       ${shelfX({ title: 'Where the boards disagree', note: src('published', 'Biggest gap between the three public boards'), items: splits })}
       ${shelfX({ title: 'Pick your team', note: src('computed', `In projected 2027 draft order, from ${int(D.teams.sims ?? 2000)} simulations`), items: teams, cls: 'hm-teams' })}
       ${shelfX({ title: 'Best at each position', note: 'No. 1 at each spot on the Big Board', items: bestAt })}
-      ${shelfX({ title: 'Underclassmen who may stay in school', note: src('estimated', fromPffModel() ? 'Chance to declare: from who really came back in past years' : 'Chance to declare is an estimate from class and rank'), items: under })}
+      ${shelfX({ title: 'Who can still go back to school', note: src('estimated', 'Chance to declare: from who came back in past years. The deadline is January 19'), items: open })}
       ${shelfX({ title: "The model's sleepers", note: src('computed', `Draft model, from ${fromPffModel() ? 'your PFF files' : 'college stats'} only. A second opinion.`), items: sleepers })}
     </div>`);
 
@@ -147,7 +144,7 @@ export function view(el, D) {
       <p class="label hm-eyebrow">${posName(p.group)} · ${p.school}</p>
       <h1 class="hero-name">${first}${last ? h`<br>${last}` : ''}</h1>
       <p class="hero-meta">${posPill(p.group)}<span>${[className(p.class_year), ht(p.height), wt(p.weight), p.home].filter(Boolean).join(' · ')}</span></p>
-      <p class="hero-line">${boardLine(p, D)}${mayStay(p) ? ' As an underclassman he can still choose to stay in school.' : ''}${simLine}</p>
+      <p class="hero-line">${boardLine(p, D)}${p.decision ? ` He enters the draft. ${reported(p.decision)}.` : canStay(p) ? ' He can still choose to stay in school.' : ''}${simLine}</p>
       <div class="actions">
         <a class="btn primary" href="#mock">${icon('play')}Start a mock draft</a>
         <a class="btn glass" href="#player/${p.id}">See profile</a>

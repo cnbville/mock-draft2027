@@ -113,7 +113,7 @@ class Data:
         fill(self.X, self.M.group, self.size)
 
     def returners(self, years):
-        """Every player with three or more seasons on a roster, and whether he played another college season."""
+        """Every player with three or more seasons on a roster, whether he could play another college season, and whether he did."""
         X, R = [], []
         for i, lines in self.S.players.items():
             for s in years:
@@ -121,12 +121,19 @@ class Data:
                     continue
                 x, a = self.row(i, s)
                 if a and s - self.first[a] >= 2:
+                    used = sum(q['g'] > 4 for y, q in lines.items() if y <= s and y != 2020)
                     X.append(x)
-                    R.append((s + 1, F.group_of(lines[s]), int(max(lines) > s), min(6, s - self.first[a] + 1)))
-        R = pd.DataFrame(R, columns=['year', 'group', 'back', 'years'])
+                    R.append((s + 1, F.group_of(lines[s]), int(max(lines) > s), min(6, s - self.first[a] + 1), season_left(self.first[a], s, used)))
+        R = pd.DataFrame(R, columns=['year', 'group', 'back', 'years', 'left'])
         X = matrix(X)
         fill(X, R.group, self.size)
         return X, R
+
+
+def season_left(first, season, used):
+    """Could he play another college season, by the rules of that year? Five years for four seasons (more than four games makes a
+    season), and 2020 counted for neither. From 2026 on it is five seasons in five years, so a fourth-year senior can come back."""
+    return season - first + 1 < 5 + (first <= 2020) and used < (4 if season < 2026 else 5)
 
 
 def matrix(rows):
@@ -193,28 +200,47 @@ def test_report(D, chart):
             'spearman': float(spearmanr(dr.e, dr.pick)[0]), 'top100': top, 'by_group': by}
 
 
-def enter_model(D, years=range(2022, 2026)):
-    """From drafts since 2023: earlier classes chose before players were paid."""
+def enter_model(D, chart, years=range(2022, 2026)):
+    """Who enters the draft and who comes back, from drafts since 2023: earlier classes chose before players were paid.
+    Two groups: players who could play another season, and players who could not (a few came back on a waiver). The newest season
+    counts most (each year back 0.7 times as much): the share that enters has been falling."""
     X, R = D.returners(years)
     S = np.zeros((len(R), 2))
     for y in sorted(R.year.unique()):
         S[(R.year == y).values] = score(fit(D.X[(D.M.year != y).values], D.M[D.M.year != y], 1), X[(R.year == y).values])
-    keep = S[:, 0] > -3                          # hopeless prospects are no guide to real ones
-    R, S = R[keep], S[keep]
-    ks, qb = [3, 4, 5, 6], (R.group == 'QB').values
-    # Quarterbacks have a term of their own: the good ones are paid to stay, and many do
-    Z = np.column_stack([(R.years == k).astype(float) for k in ks] + [(R.years == k) * np.clip(S[:, 0], -3, 7) for k in ks] + [qb.astype(float)])
-    m = LogisticRegression(C=10, fit_intercept=False, max_iter=2000).fit(Z, 1 - R.back)
-    w = m.coef_[0]
-    p = m.predict_proba(Z)[:, 1]
-    print('enters: fitted on', len(R), 'player seasons')
-    print(pd.DataFrame({'years': R.years, 'bin': pd.cut(1 / (1 + np.exp(-S[:, 0])), [0, .25, .5, .75, .9, 1]), 'fit': p, 'real': 1 - R.back})
-          .groupby(['years', 'bin'], observed=True).agg(n=('fit', 'size'), fit=('fit', 'mean'), real=('real', 'mean')).round(2).to_string())
-    good = qb & (S[:, 0] > 0)
-    print('quarterbacks more likely than not to be drafted:', int(good.sum()), 'seasons, fit', round(p[good].mean(), 2), 'real', round(1 - R.back[good].mean(), 2))
+    R['s'], R['enter'] = np.clip(S[:, 0], -3, 7), 1 - R.back
+    R['value'] = [chart(math.exp(e)) / (1 + math.exp(-s)) for s, e in S]
+    R['place'] = np.log(R.groupby('year').value.rank(ascending=False, method='first'))
+    R = R[S[:, 0] > -3]                          # hopeless prospects are no guide to real ones
+    could, out = R[R.left & (R.years <= 4)], R[~R.left & (R.years >= 5)]
+
+    def curve(d, ks, x, qb):
+        """log-odds = b[years] + slope[years] * x, and a term for quarterbacks: the good ones are paid to stay, and many do."""
+        Z = np.column_stack([(d.years == k) * 1. for k in ks] + [(d.years == k) * d[x] for k in ks] + [(d.group == 'QB') * 1.] * qb)
+        m = LogisticRegression(C=10, fit_intercept=False, max_iter=2000).fit(Z, d.enter, sample_weight=0.5 ** ((d.year.max() - d.year) / 2))
+        w = m.coef_[0]
+        return m.predict_proba(Z)[:, 1], dict(zip(ks, w)), dict(zip(ks, w[len(ks):])), w[-1] if qb else 0
+
+    p, b, slope, qb = curve(could, [3, 4], 's', 1)
+    _, b5, slope5, _ = curve(out, [5, 6], 's', 0)
+    print('enters: fitted on', len(could), 'player seasons with a college season left and', len(out), 'without one')
+    t = could.assign(fit=p, bin=pd.cut(1 / (1 + np.exp(-could.s)), [0, .25, .5, .75, .9, 1]))
+    print(t.groupby(['years', 'bin'], observed=True).agg(n=('fit', 'size'), fit=('fit', 'mean'), real=('enter', 'mean')).round(2).to_string())
+    good = t[t.s > 0]
+    print('more likely than not to be drafted, by draft year:', good.groupby('year').enter.agg(['size', 'mean']).round(2).to_dict('index'))
+    print('no season left: entered', round(out.enter.mean(), 3), 'of the good ones', round(out.enter[out.s > 0].mean(), 3))
+    # The same by place among everybody instead of by the model's score: a public board gives a place. A board picks prospects better
+    # than the model, so its players enter more often: moved up until the top 150 matches January 2026, when 51 of 81 entered.
+    p, c, k, q = curve(could, [3, 4], 'place', 1)
+    top = could[(could.year == could.year.max()) & (could.place <= math.log(150))]
+    lo = lambda d, up: 1 / (1 + np.exp(-(d.years.map(c) + d.years.map(k) * d.place + q * (d.group == 'QB') + up)))
+    up = min(np.arange(0, 2, .01), key=lambda u: abs(lo(top, u).mean() - 51 / 81))
+    print('place curve for draft_model.DECLARE:', {**{y: (round(c[y], 2), round(k[y], 2)) for y in (3, 4)}, 'QB': round(q, 2), 'board': round(up, 2)},
+          'top 150 of', could.year.max(), len(top), 'fit', round(lo(top, 0).mean(), 2), 'real', round(top.enter.mean(), 2))
+    quarterbacks = good[good.group == 'QB']
     # No past quarterback's stock was above qb_max, so a high place on a public board counts no more than that
-    return {'b': {str(k): w[i] for i, k in enumerate(ks)}, 'logit': {str(k): w[4 + i] for i, k in enumerate(ks)}, 'qb': w[8],
-            'qb_max': float(np.percentile(S[good, 0], 95))}
+    return {'b': {str(y): float(v) for y, v in {**b, **b5}.items()}, 'logit': {str(y): float(v) for y, v in {**slope, **slope5}.items()}, 'qb': float(qb),
+            'qb_max': float(np.percentile(quarterbacks.s, 95))}
 
 
 def backtest_rows(D, years, build):
@@ -244,14 +270,15 @@ def backtest_rows(D, years, build):
               'of which with PFF', int(sum(isinstance(r, tuple) and d for r, d in zip(hit, P.drafted))))
 
 
-def slots(D):
-    """The usual pick of the first, second, third... player taken at each position. Past the last one, it runs on past the draft."""
-    out, m = {}, D.M[D.M.pick.notna()]
-    years = sorted(m.year.unique())
-    for g, h in m.groupby('group'):
-        lists = [sorted(h.pick[h.year == y]) for y in years]
-        out[g] = [round(float(np.mean([p[n] if n < len(p) else min(400, 262 + 6 * (n - len(p) + 1)) for p in lists])), 1) for n in range(60)]
-    return out
+def deep_boards(folder):
+    """draft_model.DEEP from the backtest's past classes: how many of each position the boards with 300 names had in their top 32, 64..."""
+    boards = []
+    for f in sorted(folder.glob('draft_*.json')):
+        b = [(p['consensus_rank'], p['group']) for p in json.loads(f.read_text())['prospects'] if p['consensus_rank']]
+        if len(b) >= DM.DEEP_AT[-1]:
+            boards.append(b)
+    count = lambda g, k: np.mean([sum(r <= k and x == g for r, x in b) for b in boards])
+    print(len(boards), 'boards, for draft_model.DEEP:', {g: tuple(round(float(count(g, k)), 1) for k in DM.DEEP_AT) for g in F.GROUPS})
 
 
 def references(D):
@@ -294,11 +321,12 @@ def main():
         return backtest_rows(D, [int(y) for y in o.backtest.split(',')], HERE.parent / 'build')
     report = test_report(D, chart)
     print(json.dumps(report, indent=1))
+    deep_boards(HERE.parent / 'build' / 'drafts')
     traits, comp = references(D)
     names = json.loads((HERE.parent / 'app/data/meta.json').read_text())['traits']
     shares = pd.Series([F.GROUP.get(D.S.players[i][y - 1]['pos']) for i, (y, _) in D.pick.items() if y - 1 in D.S.players.get(i, {})]).value_counts(normalize=True)
-    model = {'names': F.NAMES, 'built': pd.Timestamp.now().strftime('%Y-%m-%d'), **fit(D.X, D.M), 'enter': enter_model(D), 'size': D.size,
-             'school_picks': {str(t): D.school(t, LAST + 1) for t in D.teams}, 'shares': shares.round(4).to_dict(), 'slots': slots(D), 'trait_names': names,
+    model = {'names': F.NAMES, 'built': pd.Timestamp.now().strftime('%Y-%m-%d'), **fit(D.X, D.M), 'enter': enter_model(D, chart), 'size': D.size,
+             'school_picks': {str(t): D.school(t, LAST + 1) for t in D.teams}, 'shares': shares.round(4).to_dict(), 'trait_names': names,
              'traits': traits, 'comps': comp, 'report': report, 'ai': json.loads(Path(o.ai).read_text()) if o.ai else None}
     Path(o.out).write_text(json.dumps(model, separators=(',', ':')))
 

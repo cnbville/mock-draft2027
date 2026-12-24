@@ -198,12 +198,23 @@ def prospects(Y, P, vpick):
     if added:
         P = pd.concat([P, pd.DataFrame(added)], ignore_index=True)
     P["board_value"] = np.where(P.cons_value.notna(), 0.8 * P.cons_value + 0.2 * P.model_value, 0.6 * P.model_value)
-    BA.group_shares = lambda: shares_before(Y)
-    pool = BA.select_pool(P).copy()
+    pool = select_pool(P, shares_before(Y))
     pool = add_specialists(pool, P)
     pool["board_rank"] = range(1, len(pool) + 1)
     match_real_picks(pool, Y)
     return pool, unmatched
+
+
+def select_pool(P, shares, size=700):
+    """Every board player, then the best of the rest by the model, in real draft proportions per group."""
+    board = P[P.consensus_rank.notna()]
+    rest = P[P.consensus_rank.isna()].sort_values("board_value", ascending=False)
+    room = size - len(board)
+    extra = pd.concat([rest[rest.group == g].head(max(0, int(round(sh * size)) - int((board.group == g).sum()))) for g, sh in shares.items()])
+    extra = extra.sort_values("board_value", ascending=False).head(room)
+    if len(extra) < room:  # quotas round down: top up with the best of the rest
+        extra = pd.concat([extra, rest[~rest.index.isin(extra.index)].head(room - len(extra))])
+    return pd.concat([board, extra]).sort_values("board_value", ascending=False).copy()
 
 
 def add_specialists(pool, P):

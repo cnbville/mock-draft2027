@@ -18,13 +18,15 @@ Every figure in the app is labelled as **published** (with its source), **comput
 | `data/boards/*.csv` (in git) | PFF (2026-04-28), CBS Sports Mike Renner (2026-10-14), NFL Draft Buzz (fetched 2026-10-15) | The consensus |
 | `art/nfl_teams_colors_logos.csv`, `art/cfb_teams_colors_logos.csv` | nflverse (`nflverse-pbp`), cfbfastR-data (`teams/`) | Team names, colours and logos (`pipeline/art.py`, see "Team art") |
 
-The public boards were copied from the public pages by a summariser on 2026-10-15. Spot-check them. The CBS list had Carter Smith twice (99 and 108); the second was dropped.
+The public boards were copied from the public pages by a summariser on 2026-10-15. Spot-check them. The CBS list had Carter Smith twice (99 and 108); the second was dropped. "Cade Uluavu" was a copying mistake for Cade Uluave (corrected 2026-12-24).
+
+`data/decisions-2027.csv` (in git) holds who enters the 2027 draft and who plays on in college: name, school, `in` or `out`, date, source. Published, collected by hand on 2026-12-24 from the trackers of [Draftanomics](https://draftanomics.com/declarations), [Pro Football Network](https://www.profootballnetwork.com/nfl-draft-hq/draft-declarations), [Deepfield](https://deepfieldsports.com/declarations) and [We-Draft](https://we-draft.com/events/declarations/2027), each line with the outlet or person that reported it. Only firm statements count: CJ Carr, Arch Manning, Darian Mensah, Sam Leavitt and Matayo Uiagalelei were still open that day. `pipeline/decisions.py` links them to the rosters by name and school.
 
 ## How things are joined
 
 - **Stats to players**: the play rows carry the offense's team, so defensive stats sat under the opponent. Every player-game is moved to the player's roster team for that season.
 - **Past drafts to college players**: last roster season S, drafted in S+1, by normalised name and school, then by name alone when it is unique that year. Matched share of real picks: 82-85% for 2017-18, 90-99% from 2019. Before 2017 the rosters are too thin, so the model trains on 2017-2026.
-- **Board players to roster players**: by normalised name, then school. Two nicknames are mapped by hand (`NAME_ALIASES` in `pipeline/build_app.py`). Not found on a 2026 roster and left out: Brendan Sorsby, Cade Uluavu, Ezra Christensen.
+- **Board players to roster players**: by normalised name, then school. Two nicknames are mapped by hand (`NAME_ALIASES` in `pipeline/build_app.py`). A player who declared but is on no 2026 roster (he sat out, or the list misses him) comes from his 2025 roster (`off_roster` in `pipeline/players.py`), for example Brendan Sorsby and Ezra Christensen. All board players are found now.
 - **Positions**: the boards' position wins. Otherwise the roster position, with vague ones split by size (OL: 6'5" and up is a tackle; DL: 285 lb and up is an interior lineman unless he has a sack every three games; DB: 200 lb and up is a safety). Estimated cut-offs.
 - **Pick ownership**: each team's own picks moved by the trade list in date order. When a team traded a pick in a round where it held two, the data doesn't say which; the tool assumes its own. `data/pick_overrides.csv` can fix a known case (empty for now).
 

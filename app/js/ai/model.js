@@ -54,6 +54,12 @@ export function probit(p) {
   return (((((a[0] * s + a[1]) * s + a[2]) * s + a[3]) * s + a[4]) * s + a[5]) * r / (((((b[0] * s + b[1]) * s + b[2]) * s + b[3]) * s + b[4]) * s + 1);
 }
 
+// The weights come from public boards of 300 names. In fall and winter they list 150, so a player they don't reach (guess) was passed
+// over by a list half as long: half of the term for that. With the boards of 2020 and 2023 to 2026 cut to 150 names, test drafts then
+// take players from each part of the list about as often as teams did (docs/ai-design.md). Long boards leave out most kickers, punters
+// and long snappers too, so for those it is three quarters: four or five go in a test draft, as in real ones.
+const SHORT_BOARD = 0.5, SPECIALISTS = { K: 0.75, P: 0.75, LS: 0.75 };
+
 // Per-player facts that don't depend on the team. `rank` is the public board rank, or for a player off the
 // board the board rank his model value is worth.
 // The live app keeps these facts in an "ai" block (its own fields are for the page); past drafts have them flat.
@@ -68,7 +74,8 @@ export function playerFacts(q, opts = {}) {
   const sev = type => (p.flags ?? []).filter(f => f.type === type).reduce((m, f) => Math.max(m, f.severity), 0);
   const modelGap = onBoard && p.model_rank != null ? clip(Math.log(p.consensus_rank / p.model_rank), -2.5, 2.5) : 0;
   return {
-    group: p.group, rank, talent: -Math.log(rank), offboard: onBoard ? 0 : 1,
+    group: p.group, rank, talent: -Math.log(rank),
+    offboard: onBoard ? 0 : p.guess ? SPECIALISTS[p.group] ?? SHORT_BOARD : 1, guess: !onBoard && p.guess ? 1 : 0,
     speed, athletic, hz, wz, size: (hz + wz) / 2,
     nocombine: opts.combineDone && p.combine_invite === false ? 1 : 0,
     senior: p.senior ? 1 : 0, p4: p.p4 ? 1 : 0, fcs: p.fcs ? 1 : 0,

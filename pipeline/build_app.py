@@ -9,10 +9,12 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from common import APP_DATA, BUILD, CURRENT_SEASON, DATA, RAW, norm_name
+import decisions
+from common import APP_DATA, BUILD, CURRENT_SEASON, DATA, RAW, ROOT, norm_name
 from players import GROUPS
 
-POOL_SIZE = 700
+sys.path.append(str(ROOT / "tracker"))
+import draft_model  # noqa: E402  chance to declare, pool and places behind the public boards: the same as for the PFF class
 
 # Board files: weight in the consensus (picked by Claude: the newest board counts double).
 BOARDS = [
@@ -122,16 +124,13 @@ def consensus(boards):
     return out, labels
 
 
-def p_declare(row, cons_rank):
-    """Chance an underclassman enters the draft (estimated from how early entrants usually project)."""
-    senior = (row.roster_year >= 4) if pd.notna(row.roster_year) else (row.n_roster_seasons >= 4)
-    if senior or row.n_roster_seasons >= 5:
+def p_declare(r):
+    """Chance he enters the draft: certain once he has said so or has no season left, else from who came back in past years, by
+    his place on the public boards. A player no board ranks stands behind them."""
+    years, ranked = max(r.n_roster_seasons, 0 if pd.isna(r.roster_year) else r.roster_year), pd.notna(r.consensus_rank)
+    if r.decision or years > 4:
         return 1.0
-    r = cons_rank if cons_rank else 400
-    for cut, p in ((32, 0.92), (64, 0.8), (100, 0.6), (150, 0.4), (250, 0.2)):
-        if r <= cut:
-            return p
-    return 0.1
+    return round(draft_model.declares(r.consensus_rank if ranked else max(250, r.model_rank), years, r.group, ranked), 2)
 
 
 def percentile_tables():
@@ -178,29 +177,6 @@ def group_shares():
     return g.value_counts(normalize=True).to_dict()
 
 
-def select_pool(P):
-    """Every board player, then the best of the rest by the model, in real draft proportions per group.
-    The model's lineman grades are weak, so quotas stop it from flooding the pool with tackles."""
-    board = P[P.consensus_rank.notna()]
-    # Fill-ins are ranked by value times the chance they enter the draft, so the pool holds enough
-    # likely entrants for 257 picks and the UDFA rush.
-    rest = P[P.consensus_rank.isna()].assign(entry_value=lambda d: d.board_value * d.p_declare)
-    rest = rest.sort_values("entry_value", ascending=False)
-    shares = group_shares()
-    room = POOL_SIZE - len(board)
-    picks = []
-    for g, sh in shares.items():
-        quota = int(round(sh * POOL_SIZE)) - int((board.group == g).sum())
-        if quota > 0:
-            picks.append(rest[rest.group == g].head(quota))
-    extra = pd.concat(picks).sort_values("entry_value", ascending=False).head(room)
-    if len(extra) < room:  # quotas round down: top up with the best of the rest
-        more = rest[~rest.index.isin(extra.index)].head(room - len(extra))
-        extra = pd.concat([extra, more])
-    pool = pd.concat([board, extra]).sort_values("board_value", ascending=False).copy()
-    return pool
-
-
 def main():
     P = pd.read_csv(BUILD / "prospects_scored.csv", low_memory=False)
     H = pd.read_csv(BUILD / "history_scored.csv", low_memory=False)
@@ -227,14 +203,27 @@ def main():
     for k, i in matched.items():
         P.at[i, "cons_key"] = k
     P["consensus_rank"] = P.cons_key.map(lambda k: cons[k]["consensus_rank"] if k else None)
+    # Who plays on in college leaves the class, and the players behind him on the boards move up.
+    P["decision"] = decisions.of(P)
+    out = P.decision.map(lambda d: d is not None and d["status"] == "out")
+    staying = [{"name": cons[r.cons_key]["name"], "school": r.team, "group": cons[r.cons_key]["group"], "rank": int(r.consensus_rank), **r.decision}
+               for r in P[out & P.consensus_rank.notna()].sort_values("consensus_rank").itertuples()]
+    P = P[~out].copy()
+    P["consensus_rank"] = P.consensus_rank.rank()
     P.loc[P.cons_key.notna(), "group"] = P.cons_key.dropna().map(lambda k: cons[k]["group"])
-    P["p_declare"] = [p_declare(r, r.consensus_rank if pd.notna(r.consensus_rank) else None) for r in P.itertuples()]
+    P = P[P.group != "UNK"].copy()          # no position on any roster, so nothing to rate him by
     P["model_value"] = P.p_drafted * P.exp_pick.map(vpick)
     P["model_rank"] = P.model_value.rank(ascending=False, method="first").astype(int)
-    # Blended board value for the AI (picked by Claude, estimated weights).
+    P["p_declare"] = [p_declare(r) for r in P.itertuples()]
+    # Blended board value for the AI (picked by Claude, estimated weights). A player on no public board gets a place behind them.
     P["cons_value"] = P.consensus_rank.map(lambda r: vpick(r) if pd.notna(r) else np.nan)
-    P["board_value"] = np.where(P.cons_value.notna(), 0.8 * P.cons_value + 0.2 * P.model_value, 0.6 * P.model_value)
-    pool = select_pool(P)
+    P["board_value"] = 0.8 * P.cons_value.fillna(0) + 0.2 * P.model_value
+    rows = [{"id": i, "group": r.group, "consensus_rank": pd.notna(r.consensus_rank), "board_value": r.board_value, "p_declare": r.p_declare,
+             "p_drafted": r.p_drafted, "value": r.model_value} for i, r in zip(P.index, P.itertuples())]
+    order = draft_model.place(rows, group_shares(), vpick)
+    pool = P.loc[[q["id"] for q in order]].copy()
+    for c in ("stock", "board_value", "guess"):
+        pool[c] = [q.get(c) for q in order]
     pool["board_rank"] = range(1, len(pool) + 1)
 
     # Season stat lines for each pool player.
@@ -302,8 +291,9 @@ def main():
             out.append(f"Played for {len(teams)} schools: {', '.join(teams)}")
         if r.n_roster_seasons >= 5:
             out.append("Older prospect: fifth season or more on a college roster")
-        if pd.notna(r.roster_year) and r.roster_year <= 3 and r.p_declare < 1:
-            out.append("Underclassman: may return to school (declare deadline mid-January)")
+        stay = draft_model.may_stay({"decision": r.decision, "roster_seasons": r.n_roster_seasons, "class_year": None if pd.isna(r.roster_year) else r.roster_year})
+        if stay:
+            out.append(stay)
         if r.group in ("WR", "TE", "RB") and len(line) >= 2:
             best = max(x["sh_scrimmage"] for x in line)
             prev = [x["sh_scrimmage"] for x in line[:-1]]
@@ -334,11 +324,12 @@ def main():
             "board_rank": int(r.board_rank), "board_value": round(float(r.board_value), 1),
             "p_drafted": round(float(r.p_drafted), 3), "exp_pick": round(float(r.exp_pick), 1),
             "p_declare": r.p_declare, "size_pct": size, "traits": trait_rows(r), "comps": comps(r),
-            "flags": flags(r, line), "seasons": line,
+            "flags": flags(r, line), "seasons": line, **({"decision": r.decision} if r.decision else {}),
+            "ai": None if pd.isna(r.stock) else {"model_rank": round(r.stock, 1), "guess": bool(r.guess)},  # ai_inputs.py adds the rest
         })
     # "schema" is the shape of the app data; the Mac app only uses a downloaded data set with its own schema.
     meta = {"schema": 1, "built": pd.Timestamp.now().strftime("%Y-%m-%d %H:%M"), "boards": BOARDS,
-            "pool_size": len(out), "unmatched_board_players": unmatched, "groups": GROUPS,
+            "pool_size": len(out), "unmatched_board_players": unmatched, "staying": staying, "decided_by": max(d["date"] for d in decisions.load()), "groups": GROUPS,
             "traits": {g: [t[0] for t in v] for g, v in TRAITS.items()}}
     (APP_DATA / "prospects.json").write_text(json.dumps(out, separators=(",", ":")))
     (APP_DATA / "combine_pct.json").write_text(json.dumps(pcts))

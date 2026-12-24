@@ -9,6 +9,7 @@
 //   date(s)          '2026-10-15 23:34' -> 'Oct 15'    dateLong(s) -> 'October 15, 2026'
 //   POS_NAME / posName(g) / posPlural(g)      'Edge rusher', 'Edge rushers'
 //   CLASS_NAME / className(y) / classShort(y)  3 -> 'Junior' / 'Jr'
+//   canStay(p)       can still play another college season     reported(d)  'Reported by ESPN, Dec 15'
 //   pickLabel(round, slot)  'Round 1, pick 7'    roundLabel(r) 'Round 1'
 //   firstLast(name)  ['Jeremiah', 'Smith'] for two-line hero names
 //   boardShort(label, meta)  'CBS Sports (Mike Renner)' -> 'CBS'
@@ -65,6 +66,10 @@ export const CLASS_NAME = { 1: 'Freshman', 2: 'Sophomore', 3: 'Junior', 4: 'Seni
 const CLASS_SHORT = { 1: 'Fr', 2: 'So', 3: 'Jr', 4: 'Sr', 5: 'Sr+', 6: 'Sr+' };
 export const className = y => CLASS_NAME[y] ?? 'Class unknown';
 export const classShort = y => CLASS_SHORT[y] ?? dash;
+// p.decision = {status, date, source} once it is reported what he does after the season (data/decisions-2027.csv). Without one, everybody
+// has five seasons in five years, so only a player in his fifth year is sure to leave (years_in in tracker/draft_model.py).
+export const canStay = p => !p.decision && Math.max(p.roster_seasons ?? 0, p.class_year ?? 0) <= 4;
+export const reported = d => `Reported by ${d.source}${d.date ? `, ${date(d.date).replace(' ', '\u00a0')}` : ''}`;
 
 export const roundLabel = r => `Round ${r}`;
 export const pickLabel = (round, slot) => `Round ${round}, pick ${slot}`;

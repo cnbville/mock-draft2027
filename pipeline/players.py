@@ -9,6 +9,7 @@ import sys
 import numpy as np
 import pandas as pd
 
+import decisions
 from common import BUILD, CURRENT_SEASON, RAW, YEARS_COLLEGE, norm_college, norm_name
 
 P4 = {"SEC", "Big Ten", "Big 12", "ACC", "Pac-12"}
@@ -65,13 +66,26 @@ def load_rosters():
     r["athlete_id"] = pd.to_numeric(r.athlete_id, errors="coerce")
     r = r[r.athlete_id.notna()]
     r["athlete_id"] = r.athlete_id.astype(np.int64)
-    r["name"] = (r.first_name.fillna("") + " " + r.last_name.fillna("")).str.strip()
+    r["name"] = (r.first_name.fillna("") + " " + r.last_name.fillna("")).str.strip().str.replace(" ESPN ", " ")  # "Gideon ESPN Lampron"
     r["height"] = pd.to_numeric(r.height, errors="coerce")
     r["weight"] = pd.to_numeric(r.weight, errors="coerce")
     r["year"] = pd.to_numeric(r.year, errors="coerce")
     r.loc[~r.year.between(1, 6), "year"] = np.nan
     r["group0"] = r.position.map(ROSTER_POS)
     return r.drop_duplicates(["athlete_id", "season", "team"])
+
+
+def off_roster(r):
+    """Players who enter the draft but are on no 2026 roster (he sat out, or the list misses him): his 2025 row, at his 2026 school."""
+    now, last = r[r.season == CURRENT_SEASON], r[r.season == CURRENT_SEASON - 1]
+    last = last[~last.athlete_id.isin(now.athlete_id)]
+    have, key, out = set(zip(now.name.map(norm_name), now.team.map(norm_college))), last.name.map(norm_name), []
+    for d in decisions.load():
+        c = last[key == norm_name(d["name"])]
+        if d["status"] == "in" and (norm_name(d["name"]), norm_college(d["school"])) not in have and len(c) == 1:
+            out.append(c.assign(season=CURRENT_SEASON, team=d["school"], year=(c.year + 1).clip(upper=4)))
+    print("2027 entrants on no 2026 roster:", [x.name.iloc[0] for x in out], file=sys.stderr)
+    return pd.concat([r] + out)
 
 
 def team_divisions():
@@ -132,7 +146,7 @@ def career(sf):
 
 
 def main():
-    r = load_rosters()
+    r = off_roster(load_rosters())
     div = team_divisions()
     r = r.merge(div, on=["team", "season"], how="left")
     r = r[r.division.isin(["fbs", "fcs"]) | (r.season == CURRENT_SEASON)]

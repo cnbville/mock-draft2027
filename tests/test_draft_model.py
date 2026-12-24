@@ -36,12 +36,59 @@ class DraftModel(unittest.TestCase):
         self.assertEqual(DM.enters(M, 6, 4, 'QB'), DM.enters(M, 3.2, 4, 'QB'))    # first on a public board changes nothing more
         self.assertGreater(DM.enters(M, 6, 4, 'WR'), DM.enters(M, 3.2, 4, 'WR'))
 
+    def test_a_place_on_the_boards_says_how_many_come_back(self):
+        self.assertGreater(DM.declares(5, 3, 'WR'), DM.declares(60, 3, 'WR') + 0.1)
+        self.assertGreater(DM.declares(60, 4, 'WR'), DM.declares(60, 3, 'WR'))
+        self.assertLess(DM.declares(20, 4, 'QB'), DM.declares(20, 4, 'WR') - 0.1)
+        self.assertGreater(DM.declares(60, 3, 'WR'), DM.declares(60, 3, 'WR', board=False))
+        for place in (1, 40, 700):
+            self.assertTrue(0.02 < DM.declares(place, 3, 'QB') < DM.declares(place, 4, 'WR') < 0.99)
+
+    def test_only_a_fifth_year_player_has_no_season_left(self):
+        q = lambda years, cls, **o: {'roster_seasons': years, 'class_year': cls, **o}
+        self.assertEqual(DM.years_in(q(2, 4)), 4)                               # the rosters miss his first years at a small school
+        self.assertEqual(DM.may_stay(q(4, 4)), 'Senior who can play a fifth season: may stay in college (deadline to declare: January 19)')
+        self.assertIsNone(DM.may_stay(q(5, 4)))
+        self.assertIsNone(DM.may_stay(q(3, 3, decision={'status': 'in'})))      # he has said so
+
+    def test_a_long_board_has_a_usual_place_for_the_next_man(self):
+        for g, counts in DM.DEEP.items():
+            for at, n in zip(DM.DEEP_AT, counts):
+                if n and n != counts[-1]:
+                    self.assertAlmostEqual(DM.deep_place(g, n), at)                # as many as such boards had in their top 32, 64...
+            places = [DM.deep_place(g, n / 2) for n in range(1, 120)]
+            self.assertEqual(places, sorted(places))
+            self.assertGreater(places[-1], 300)                                   # and it goes on past the end
+        self.assertGreater(DM.deep_place('QB', 15), DM.deep_place('WR', 15))
+
     def test_players_off_the_boards_wait_behind_a_full_position(self):
-        board = [{'group': 'QB', 'consensus_rank': k, 'p_declare': 1.0} for k in range(1, 13)]
-        off = [{'group': g, 'value': 900.0, 'model_rank': 10, 'p_declare': 1.0, 'p_drafted': 0.9} for g in ('QB', 'RB')]
-        DM.off_board(board + off, {'QB': [10 * k for k in range(1, 40)], 'RB': [16, 32, 54]}, lambda k: 300 - k)
-        self.assertGreater(off[0]['stock'], off[1]['stock'])
-        self.assertLess(off[0]['board_value'], off[1]['board_value'])
+        ranked = lambda g, k: {'group': g, 'consensus_rank': k, 'p_declare': 1.0}
+        free = lambda g, value, enters=1.0: {'group': g, 'value': value, 'p_declare': enters}
+        board = [ranked('QB' if k <= 12 else 'CB', k) for k in range(1, 41)]      # 12 quarterbacks, as many as go in a whole draft
+        off = [free('QB', 900.0), free('RB', 800.0), free('RB', 700.0), free('WR', 750.0, 0.1), free('WR', 740.0)]
+        DM.off_board(board + off, lambda k: 300 - k)
+        qb, rb, rb2, wr, wr2 = off
+        self.assertGreater(qb['stock'], rb['stock'])                              # a better grade, but teams have 12 others
+        self.assertLess(qb['board_value'], rb['board_value'])
+        self.assertLess(rb['stock'], rb2['stock'])                                # within a position the model decides
+        self.assertLess(wr['stock'], wr2['stock'])
+        self.assertGreater(min(q['stock'] for q in off), 40)                      # everybody starts behind the public boards
+        self.assertAlmostEqual(max(q['stock'] for q in off), 40 + 4.1)            # and takes up as much room as his chance to enter
+        self.assertTrue(all('stock' not in q for q in board))
+
+    def test_the_pool_has_the_usual_mix_of_entrants(self):
+        rows = [{'id': k, 'group': g, 'p_declare': (k % 10 + 1) / 10, 'p_drafted': (k * 7 % 97) / 100, 'value': k * 7 % 97, 'consensus_rank': None}
+                for k, g in enumerate(('QB', 'WR', 'K', 'P', 'LS') * 1000)]
+        rows += [{'id': -k, 'group': 'WR', 'p_declare': 0.1, 'p_drafted': 0, 'value': 1, 'consensus_rank': k, 'board_value': 900 - k} for k in range(1, 9)]
+        pool = DM.place(rows, {'QB': 0.25, 'WR': 0.7, 'K': 0.02, 'P': 0.02, 'LS': 0.01}, lambda k: 300 - k)
+        enter = lambda g: sum(q['p_declare'] for q in pool if q['group'] == g)
+        for g, n in (('QB', 0.25 * DM.ENTRANTS), ('WR', 0.7 * DM.ENTRANTS), *DM.SPECIAL.items()):
+            self.assertAlmostEqual(enter(g), n, delta=0.6)
+        self.assertEqual(sum(q['id'] < 0 for q in pool), 8)                       # the public boards' players are always in
+        chance, ids = lambda q: q['p_drafted'] * q['p_declare'], {q['id'] for q in pool}
+        self.assertGreaterEqual(min(chance(q) for q in pool if q['group'] == 'QB'), max(chance(q) for q in rows if q['group'] == 'QB' and q['id'] not in ids))
+        self.assertEqual({bool(q['consensus_rank']) for q in pool if not q['guess']}, {True})
+        self.assertEqual([q['board_value'] for q in pool], sorted((q['board_value'] for q in pool), reverse=True))
 
     def test_too_few_plays_give_no_trait(self):
         self.assertIsNone(DM.number({'g': 2, 'pass.att': 5, 'pass.acc_pct': 80}, 'pass.acc_pct'))
@@ -58,14 +105,14 @@ class DraftModel(unittest.TestCase):
     def test_flags_come_from_his_pff_seasons(self):
         s = lambda y, g, n, t=13: {'season': y, 'games': g, 'snaps': n, 'team_games': t}
         q = {'level': 'Power 4', 'teams': 'Iowa', 'roster_seasons': 3, 'class_year': 3, 'p_declare': 0.6}
-        first = 'Underclassman: may return to school (declare deadline mid-January)'
+        first, said = 'Underclassman: may stay in college (deadline to declare: January 19)', {'decision': {'status': 'in'}}
         flags = lambda *S, **o: DM.flags({**q, **o, 'seasons': list(S)})
         self.assertEqual(flags(s(2025, 13, 700), s(2026, 12, 700)), [first])
         self.assertEqual(flags(s(2025, 6, 40), s(2026, 13, 700)), [first, 'One year of production: never more than 40 snaps in a season before 2026'])
-        self.assertEqual(flags(s(2025, 13, 500), s(2026, 5, 30), p_declare=1),
+        self.assertEqual(flags(s(2025, 13, 500), s(2026, 5, 30), **said),
                          ["Played 5 of 13 games in 2026 (injury, suspension or depth: the data can't say which)"])
-        self.assertEqual(flags(s(2025, 4, 20), s(2026, 13, 300), p_declare=1), [])      # a backup's missing games say nothing
-        self.assertIn('No snaps in 2026', flags(s(2025, 13, 700), class_year=4)[0])
+        self.assertEqual(flags(s(2025, 4, 20), s(2026, 13, 300), **said), [])      # a backup's missing games say nothing
+        self.assertIn('No snaps in 2026', flags(s(2025, 13, 700), **said)[0])
 
     def test_the_class_list_gives_every_school_its_league(self):
         import gzip

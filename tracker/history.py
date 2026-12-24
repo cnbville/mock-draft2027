@@ -10,7 +10,7 @@ Python 3.9 or newer (what macOS ships).
 PFF data is licensed to the person who downloaded it. It stays on their computer: never commit the output.
 
 Output (all JSON):
-  meta.json               columns, teams, counts, build time
+  meta.json               columns, teams, counts, build time, who declared or stays in college (by PFF id)
   index.json              one row per player (the search index)
   links.json              2027 prospect id -> PFF player id
   class.json              the mock draft's 2027 prospects in the shape of app/data/prospects.json, with their seasons
@@ -606,12 +606,13 @@ def draft_class(out, links, people, teams):
 
 
 def write_class(out, prospects, app_data, people, teams):
-    """class.json. Returns the links of the players in it."""
+    """class.json. Returns the links of the players in it, and what each college player has said he does after the season."""
     everyone = load_json(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'class-2027.json.gz'), []) or []
     known = {p['id'] for p in prospects}
     links = link_prospects(prospects + [p for p in everyone if p['id'] not in known], people, teams)
     # A public board can use a short first name: look him up again by the name on his roster.
     links.update(link_prospects([p for p in everyone if p['id'] in known and p['id'] not in links], people, teams))
+    said = {links[p['id']]: [p['decision'][k] for k in ('status', 'date', 'source')] for p in everyone if p.get('decision') and p['id'] in links}
     pool = draft_model.build(os.path.dirname(os.path.dirname(out)), out, app_data, links)
     modelled = pool is not None
     pool = pool or prospects
@@ -631,7 +632,7 @@ def write_class(out, prospects, app_data, people, teams):
         p['pff'] = bool(own)
     info = (load_json(out + '/draft-model.json') or {}) if modelled else {}
     write_json(out + '/class.json', {'built': time.strftime('%Y-%m-%d %H:%M'), 'model': {k: info.get(k) for k in ('built', 'report', 'ai')} if modelled else None, 'prospects': pool})
-    return links
+    return links, said
 
 
 def combine(out, prospects_path):
@@ -675,13 +676,13 @@ def combine(out, prospects_path):
              for p in people.values() if p['name']]
     index.sort(key=lambda r: -r[8])
     write_json(out + '/index.json', index)
-    links = write_class(out, load_json(prospects_path, []) or [], os.path.dirname(prospects_path), people, teams['ncaa']) if prospects_path else {}
+    links, said = write_class(out, load_json(prospects_path, []) or [], os.path.dirname(prospects_path), people, teams['ncaa']) if prospects_path else ({}, {})
     write_json(out + '/links.json', links)
     write_json(out + '/meta.json', {
         'version': VERSION, 'built': time.strftime('%Y-%m-%d %H:%M'), 'buckets': BUCKETS, 'players': len(index), 'seasons': seasons,
         'groups': {g: {'label': s['label'], 'cols': [list(c[:4]) for c in s['cols']], 'game': [c[0] for c in s['cols'] if c[0] in s['game']]}
                    for g, s in GROUPS.items()},
-        'teams': teams, 'problems': problems})
+        'teams': teams, 'decisions': said, 'problems': problems})
     return len(index), len(links), problems
 
 
