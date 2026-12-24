@@ -424,6 +424,9 @@ const T = {
   'draft year': E('Draft year', 'The year he came into the NFL, by PFF\'s data.', PFF),
   g: E('Games', 'Games he played in, by PFF\'s data.', COUNT),
   result: E('Result', 'His team\'s result: W for a win, L for a loss and T for a tie, with his team\'s points first.', 'Published'),
+  // ---- side by side ----
+  percentile: E('Percentile', 'Where this season stands among players at the same position, level and season who played enough. 90th means better than 90 of 100. Where a low number is the good one, such as the drop rate, it is turned round, so high is always good.', 'Computed from your PFF files'),
+  'compare.pick': E('What is compared', 'The season or career picked for this player above. Best values are marked in each row. A rate that rests on few plays can\'t be the best.', ''),
   // ---- the labels on figures ----
   published: E('Published', 'This number comes straight from a named source.', ''),
   computed: E('Computed', 'This app worked the number out from published data.', ''),

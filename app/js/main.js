@@ -1,6 +1,6 @@
 // The shell: loads the data, then routes between screens.
 //
-// Routes (hash): #home (default; #players when this computer has tracker data), #players, #history/PFF_ID, #mock, #board, #mine, #teams, #team/ABBR, #player/ID, #sims, #about, #kit (dev).
+// Routes (hash): #home (default; #players when this computer has tracker data), #players, #history/PFF_ID, #compare/PFF_ID,PFF_ID, #mock, #board, #mine, #teams, #team/ABBR, #player/ID, #sims, #about, #kit (dev).
 // View contract: each module in js/views exports view(el, D, arg). It renders into el (a fresh
 // <section class="v-NAME">) and may return a cleanup function (or a promise of one). The router calls the
 // previous screen's cleanup before rendering the next one.
@@ -23,6 +23,7 @@ import { loadTracker, pffClass } from './tracker.js';
 import { useStats, fromPffModel } from './stats.js';
 import { store } from './store.js';
 import { initTracker } from './ui/tracker-parts.js';
+import { refreshCompareBar } from './ui/compare-bar.js';
 
 const FILES = ['prospects', 'teams', 'value_chart', 'hit_rates', 'combine_pct', 'meta', 'model_report', 'ai_model',
   'trade_market', 'art'];
@@ -36,6 +37,7 @@ const ROUTES = {
   home: { mod: 'home', title: 'Home', tab: 'home' },
   players: { mod: 'players', title: 'Players', tab: 'players' },
   history: { mod: 'history', title: 'Player history', tab: 'players' },
+  compare: { mod: 'compare', title: 'Side by side', tab: 'players' },
   mock: { mod: 'draft', title: 'Mock Draft', tab: 'mock', foot: false },
   board: { mod: 'board', title: 'Big Board', tab: 'board' },
   mine: { mod: 'mine', title: 'My Board', tab: 'mine' },
@@ -97,6 +99,7 @@ function setChrome(r) {
   document.body.dataset.route = r?.name ?? 'home';
   const t = r?.name === 'team' && D?.teams?.teams?.[r.arg] ? D.teams.teams[r.arg].name : cfg.title;
   document.title = r?.name === 'home' ? 'Mock Draft 2027' : `${t} · Mock Draft 2027`;
+  refreshCompareBar();
 }
 
 async function renderBase(r, { first = false } = {}) {
@@ -257,6 +260,12 @@ async function boot() {
   document.addEventListener('md:standings', () => { if (!$('#foot').hidden) renderFoot(); });
   window.addEventListener('scroll', onScroll, { passive: true });
   window.addEventListener('hashchange', route);
+  // A screen that changed what it shows (another player to compare) keeps the address in step, without starting over
+  document.addEventListener('md:here', e => {
+    if (!base) return;
+    Object.assign(base, parse(`#${e.detail}`));
+    if (!player) history.replaceState(history.state, '', `#${e.detail}`);
+  });
   if (!location.hash && await loadTracker()) history.replaceState(null, '', '#players'); // the tracker is the front door when it has data
   await route();
   // warm up the other screens while the user looks at this one

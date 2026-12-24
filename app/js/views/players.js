@@ -1,11 +1,12 @@
 // Players (#players): search every player in the user's PFF files, search by stats, and follow players week to week.
-// Tabs: #players (names), #players/stats, #players/following.
+// Tabs: #players (names), #players/stats, #players/following. #compare (views/compare.js) shares the row of tabs.
 import { h, on, icon } from '../ui/dom.js';
 import { seg, empty, src } from '../ui/parts.js';
 import { int, dateLong, date, plural } from '../ui/fmt.js';
 import { loadTracker, search, near, leaders, applyFilters, sortRows, history, seasonsOf, mainGroup, posLabel, weekLabel, result,
   LEVELS, POS_LIST, START, lowGood } from '../tracker.js';
 import { mark, homeOf, head, span, levelText, cell, teamOf } from '../ui/tracker-parts.js';
+import { cmpBtn, initCompareBar } from '../ui/compare-bar.js';
 import { store } from '../store.js';
 
 const PAGE = 60;
@@ -13,7 +14,10 @@ const state = { q: '', pos: '', level: 'college', season: '', school: '', group:
 // The filters live as long as the tab, so a reload keeps them
 try { Object.assign(state, JSON.parse(sessionStorage.getItem('md27.players') ?? '{}')); } catch (e) { /* private window */ }
 const keep = () => { try { sessionStorage.setItem('md27.players', JSON.stringify(state)); } catch (e) { /* private window */ } };
-const TABS = [['names', 'Find a player'], ['stats', 'Search by stats'], ['following', 'Following']];
+const TABS = [['names', 'Find a player'], ['stats', 'Search by stats'], ['compare', 'Side by side'], ['following', 'Following']];
+const HREF = { names: '#players', compare: '#compare' };
+export const tabs = active => seg(TABS.map(([value, label]) => ({ value, label: value === 'following' ? `${label} (${store.get().follow.length})` : label })), active,
+  v => { location.hash = HREF[v] ?? `#players/${v}`; }, 'Ways to look');
 const option = (v, label, cur) => h`<option value="${v}" ${String(v) === String(cur) ? 'selected' : ''}>${label}</option>`;
 
 export const followBtn = (id, name) => {
@@ -38,7 +42,7 @@ export function view(el, D, arg) {
   loadTracker().then(T => {
     if (!live) return;
     if (!T) { el.innerHTML = String(noData()); return; }
-    const tab = TABS.some(t => t[0] === arg) ? arg : 'names';
+    const tab = ['stats', 'following'].includes(arg) ? arg : 'names';
     const newest = T.meta.seasons.reduce((a, s) => (s.through > a ? s.through : a), '');
     const college = T.index.filter(p => p.fbs.length || p.fcs.length).length;
     const ys = lg => T.meta.seasons.filter(s => lg.includes(s.lg)).map(s => s.season);
@@ -47,8 +51,8 @@ export function view(el, D, arg) {
         <p class="lede">${int(college)} college players since ${Math.min(...ys(['fbs', 'fcs']))}, and every NFL player since ${Math.min(...ys(['nfl']))}. Games through ${dateLong(newest)}.</p>
         <p class="note">${src('published', 'Grades and stats: PFF, from your files')}</p></div>
       <div class="tk-tabs"></div><div class="tk-body"></div></div>`);
-    el.querySelector('.tk-tabs').append(seg(TABS.map(([value, label]) => ({ value, label: value === 'following' ? `${label} (${store.get().follow.length})` : label })), tab,
-      v => { location.hash = v === 'names' ? '#players' : `#players/${v}`; }, 'Ways to look'));
+    el.querySelector('.tk-tabs').append(tabs(tab));
+    initCompareBar(T);
     const body = el.querySelector('.tk-body');
     off.push(({ names, stats, following })[tab](body, T, () => live) ?? (() => {}));
   });
@@ -83,7 +87,7 @@ function names(el, T) {
       const w = homeOf(p);
       return h`<div class="tk-row"><a href="#history/${p.id}">${mark(T, w.lg, w.f, 38)}<span class="tk-name"><b>${p.name}</b><small>${head(p)}</small></span>
         <span class="tk-c"><small>Seasons</small>${span(p)}</span><span class="tk-c hide-s"><small>Level</small>${levelText(p)}</span><span class="tk-c hide-s"><small>Snaps</small>${int(p.snaps)}</span>
-        <span class="tk-c"><small>Latest grade</small>${cell('grade', p.grade, 1)}</span></a>${followBtn(p.id, p.name)}</div>`;
+        <span class="tk-c"><small>Latest grade</small>${cell('grade', p.grade, 1)}</span></a><span class="tk-acts">${cmpBtn(p.id, p.name)}${followBtn(p.id, p.name)}</span></div>`;
     })}${hits.length > shown ? h`<button type="button" class="btn small ghost tk-more" data-more>Show more</button>` : ''}`
       : none());
   };
@@ -131,7 +135,7 @@ function stats(el, T, alive) {
       h`<th data-tip="${state.group}.${k}" data-tip-name="${n}" aria-sort="${k === state.sort ? (state.dir < 0 ? 'descending' : 'ascending') : 'none'}"><button type="button" data-sort="${k}">${s}${k === state.sort ? (state.dir < 0 ? ' ▼' : ' ▲') : ''}</button></th>`)}</tr></thead><tbody>
       ${hits.slice(0, shown).map((r, i) => {
         const p = T.byId.get(r.id);
-        return h`<tr><td class="l"><a class="tk-who" href="#history/${r.id}"><i>${i + 1}</i>${mark(T, r.lg, r.team, 28)}<span><b>${p?.name ?? 'Unknown'}</b><small>${posLabel(r.pos)} · ${teamOf(T, r.lg, r.team)?.name ?? ''}</small></span></a></td>
+        return h`<tr><td class="l"><div class="tk-pick"><a class="tk-who" href="#history/${r.id}"><i>${i + 1}</i>${mark(T, r.lg, r.team, 28)}<span><b>${p?.name ?? 'Unknown'}</b><small>${posLabel(r.pos)} · ${teamOf(T, r.lg, r.team)?.name ?? ''}</small></span></a>${cmpBtn(r.id, `${p?.name ?? 'Unknown'}, ${r.season}`, { s: `${r.lg}${r.season}`, small: true })}</div></td>
           <td>${r.season}</td><td>${r.g}</td>${cols().map(([k, , , d]) => h`<td class="${k === state.sort ? 'on' : ''}">${cell(k, r.v[k], d)}</td>`)}</tr>`;
       })}</tbody></table>${hits.length > shown ? h`<button type="button" class="btn small ghost tk-more" data-more>Show more</button>` : ''}`
       : empty({ title: 'No player season matches', text: 'Loosen a stat filter or pick another season.', iconName: 'search' }));
@@ -181,7 +185,7 @@ function following(el, T, alive) {
     el.innerHTML = String(h`<div class="tk-list">${rows.map(({ p, s }) => {
       const w = homeOf(p), g = s?.line.w.at(-1);
       return h`<div class="tk-row"><a href="#history/${p.id}">${mark(T, w.lg, w.f, 38)}<span class="tk-name"><b>${p.name}</b><small>${head(p)}</small></span>
-        <span class="tk-last">${g ? lastGame(T, p, s, g) : 'No games in his last two seasons'}</span></a>${followBtn(p.id, p.name)}</div>`;
+        <span class="tk-last">${g ? lastGame(T, p, s, g) : 'No games in his last two seasons'}</span></a><span class="tk-acts">${cmpBtn(p.id, p.name)}${followBtn(p.id, p.name)}</span></div>`;
     })}</div>`);
   };
   draw();

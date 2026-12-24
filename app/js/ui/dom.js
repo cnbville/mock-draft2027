@@ -90,6 +90,7 @@ export const ICONS = {
   upload: S('<path d="M12 20V9M7 14l5-5 5 5M5 4h14"/>'),
   drag: S('<path d="M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01"/>', ' stroke-width="3"'),
   trade: S('<path d="M7 7h12l-3-3M17 17H5l3 3"/>'),
+  compare: S('<path d="M8 4v16M16 4v16M4 8h4M4 14h4M16 8h4M16 14h4"/>'),
   phone: S('<path d="M6 3h3l2 5-2.5 1.5a11 11 0 0 0 6 6L16 13l5 2v3a3 3 0 0 1-3 3A15 15 0 0 1 3 6a3 3 0 0 1 3-3z"/>'),
 };
 export const icon = name => new Html(ICONS[name] ?? '');

@@ -12,7 +12,7 @@ import { facts, statTiles, outcomeBar, empty, src, ring, meter } from '../ui/par
 import { keyStats, tackles } from '../ui/draft-parts.js';
 import { store, save } from '../store.js';
 import { shared } from './shared.js';
-import { loadTracker } from '../tracker.js';
+import { loadTracker, norm } from '../tracker.js';
 
 // Season columns per position (every column the old profile showed). [key, short label, full name]
 const STAT_COLS = {
@@ -84,8 +84,13 @@ export function view(el, D, arg) {
   loadTracker().then(T => {
     const id = T?.links[p.id], slot = el.querySelector('#plHistory');
     if (!id || !slot) return;
-    slot.innerHTML = String(h`<a class="btn small glass" href="#history/${id}">PFF grades and full history</a>`);
+    slot.innerHTML = String(h`<a class="btn small glass" href="#history/${id}">PFF grades and full history</a> <a class="btn small glass" href="#compare/${id}">Compare with others</a>`);
     slot.hidden = false;
+    // The past prospects he resembles, each in his last college season
+    const bare = s => norm(s).replace(/ (jr|sr|ii|iii|iv|v)$/, '');
+    const old = (p.comps ?? []).map(c => T.index.find(x => x.draft === c.draft_year && x.fbs.length + x.fcs.length && bare(x.name) === bare(c.name))?.id).filter(Boolean);
+    const link = el.querySelector('#plCompare');
+    if (old.length && link) { link.href = `#compare/${[id, ...old].slice(0, 4).map(x => `${x}.lc`).join(',')}`; link.hidden = false; }
   });
 
   // ----- hero: My Board and photo -----
@@ -400,7 +405,7 @@ function comps(p, D) {
         <p class="pl-comp-d">${c.draft_year}, pick ${c.pick}, ${teamArt(ab).nick}</p>
         <p class="pl-comp-k">${c.seasons_started == null ? 'Starts unknown' : `${c.seasons_started} ${c.seasons_started === 1 ? 'season' : 'seasons'} as a starter`}${c.probowls ? h`<b>${c.probowls} Pro ${c.probowls === 1 ? 'Bowl' : 'Bowls'}</b>` : ''}</p>
       </div>`;
-    })}</div>` : h`<div class="pl-card"><p class="note">No close comparisons in the data.</p></div>`}`;
+    })}</div><p class="pl-comps-more"><a class="btn small" id="plCompare" href="#compare" hidden>${icon('compare')}Compare their last college seasons</a></p>` : h`<div class="pl-card"><p class="note">No close comparisons in the data.</p></div>`}`;
 }
 
 // ---------- the scouting notebook ----------

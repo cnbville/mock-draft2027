@@ -24,6 +24,8 @@ const th = el => el.dataset.tip ?? el.textContent;
 export const HOSTS = [
   ['.tk-cond select[data-f="key"]', el => `${el.dataset.group}.${el.value}`],
   ['[data-tip]', el => el.dataset.tip, true],
+  ['.cmp-table .cmp-track', () => 'percentile'],
+  ['.cmp-table tbody td', el => el.parentElement.querySelector('th')?.dataset.tip],
   ['thead th', th, true],
   ['td', el => { const x = heading(el); return x && el.colSpan === 1 ? th(x) : ''; }],
   ['.tiles > div', first('small'), true],
@@ -84,7 +86,7 @@ export function statOf(el) {
     const rule = HOSTS.find(([sel]) => host.matches(sel));
     const key = rule[1](host);
     if (!key || EXPECTED.has(clean(key))) continue;
-    const name = host.dataset.tipName ?? heading(host)?.dataset.tipName ?? host.selectedOptions?.[0]?.textContent;
+    const name = host.dataset.tipName ?? heading(host)?.dataset.tipName ?? host.closest('tbody tr')?.querySelector('th[data-tip-name]')?.dataset.tipName ?? host.selectedOptions?.[0]?.textContent;
     return { host, label: key, entry: find(key, name) };
   }
   return null;
