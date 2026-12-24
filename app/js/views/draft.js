@@ -200,7 +200,7 @@ function studio(el, D, offerTeam = null) {
 
   root.querySelector('[data-pace]').appendChild(seg(PACES, opts.pace, v => { opts.pace = v; store.setting('mockPace', v); }, 'Pace'));
   root.querySelector('[data-chips]').appendChild(chips(groups, ui.pos, v => { ui.pos = v; paintCards(); }, 'Position'));
-  root.querySelector('[data-sort]').appendChild(seg([{ value: 'consensus', label: 'Consensus' }, { value: 'mine', label: 'My Board' }], ui.sort, v => { ui.sort = v; paintCards(); }, 'Sort'));
+  root.querySelector('[data-sort]').appendChild(seg([{ value: 'consensus', label: 'Board rank' }, { value: 'mine', label: 'My Board' }], ui.sort, v => { ui.sort = v; paintCards(); }, 'Sort'));
   root.querySelector('[data-switch]').appendChild(seg([{ value: '', label: 'Players' }, { value: 'feed', label: 'Pick feed' }, { value: 'war', label: 'War room' }], ui.side, v => { ui.side = v; root.dataset.side = v; }, 'Show'));
   const q = root.querySelector('[data-q]');
   q.addEventListener('input', () => { ui.q = q.value.trim(); paintCards(); });
@@ -655,8 +655,8 @@ function paintCards() {
         <span class="tags">${posPill(p.group)}${needTop.has(p.group) ? pill(`${nick(needTeam)} need`, 'good') : ''}${mr ? h`<span data-tip="my board">${pill(`My Board ${mr}`, 'gold')}</span>` : ''}</span></div>
       <div class="card-body">
         <div><h3 class="wide"><a href="#player/${p.id}">${p.name}</a></h3><p class="sub">${p.school} · ${classShort(p.class_year)} · ${ht(p.height)}, ${wt(p.weight)}</p>
-          <p class="note">Consensus No. ${p.board_rank}${mr ? ` · your No. ${mr}` : ''}</p></div>
-        ${kpis(ks.items, { cols: 3 })}<p class="note">${ks.note} ${ks.stats ? src('computed', 'cfbfastR play data') : ''}</p>
+          <p class="note">${p.consensus_rank ? `Consensus No. ${p.consensus_rank}` : 'Not on the public boards'}${mr ? ` · your No. ${mr}` : ''}</p></div>
+        ${kpis(ks.items, { cols: 3 })}<p class="note">${ks.note} ${ks.stats ? p.pff ? src('published', 'PFF') : src('computed', 'cfbfastR play data') : ''}</p>
         <div class="odds"><span>If taken at pick ${pk.overall}</span>${outcomeBar(ratesAt(p.group, pk.overall))}</div>
         ${line}
         <div class="card-actions"><button type="button" class="btn primary" data-draft="${i}" ${raw(clockMine ? '' : 'disabled')}>${clockMine ? `Draft ${p.name.split(' ')[0]}` : 'Waiting'}</button><a class="btn glass" href="#player/${p.id}">Profile</a></div>

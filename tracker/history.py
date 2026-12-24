@@ -13,6 +13,7 @@ Output (all JSON):
   meta.json               columns, teams, counts, build time
   index.json              one row per player (the search index)
   links.json              2027 prospect id -> PFF player id
+  prospects.json          2027 prospect id -> his college seasons, in the shape of app/data/prospects.json
   s/<league>-<season>/    p00.json..p99.json (players by id % 100), lb-<group>.json, sum.json
 """
 import argparse
@@ -528,6 +529,51 @@ def link_prospects(prospects, people, teams):
     return links
 
 
+# The mock draft's stat name -> (stat group, column) here
+DRAFT_STATS = {'pass_comp': ('pass', 'cmp'), 'pass_att': ('pass', 'att'), 'pass_yds': ('pass', 'yds'), 'pass_td': ('pass', 'td'),
+               'pass_int': ('pass', 'int'), 'sacked': ('pass', 'sk'), 'rush_att': ('rush', 'att'), 'rush_yds': ('rush', 'yds'),
+               'rush_td': ('rush', 'td'), 'targets': ('rec', 'tgt'), 'rec': ('rec', 'rec'), 'rec_yds': ('rec', 'yds'), 'rec_td': ('rec', 'td'),
+               'sacks': ('def', 'sk'), 'ints': ('def', 'int'), 'pbu': ('def', 'pbu'), 'ff': ('def', 'ff'), 'fg_made': ('kick', 'fgm'),
+               'fga': ('kick', 'fga')}
+
+
+def draft_class(out, links, people, teams):
+    """The linked prospects' college seasons, so the mock draft can show PFF's numbers. The free play-by-play it is
+    built on misses many touchdowns, pass breakups and forced fumbles."""
+    of = {i: q for q, i in links.items()}
+    seasons = defaultdict(set)
+    for i in of:
+        for lg in ('fbs', 'fcs'):
+            for y in people[i]['where'].get(lg, []):
+                seasons[lg, y].add(i)
+    at = {k: [c[0] for c in GROUPS[g]['cols']].index(col) + 4 for k, (g, col) in DRAFT_STATS.items()}
+    res = defaultdict(list)
+    for (lg, y), ids in sorted(seasons.items(), key=lambda x: (x[0][1], x[0][0])):
+        rows, total = {}, defaultdict(float)
+        for g in sorted({g for g, _ in DRAFT_STATS.values()} | {'off', 'block'}):
+            for r in load_json('%s/s/%s-%d/lb-%s.json' % (out, lg, y, g), []) or []:
+                for k in ('rec_yds', 'rec_td', 'rush_yds', 'sacks'):
+                    if DRAFT_STATS[k][0] == g:
+                        total[r[1], k] += r[at[k]] or 0
+                if r[0] in ids:
+                    s = rows.setdefault(r[0], {'season': y, 'team': teams.get(r[1], {}).get('name', ''), 'f': r[1], 'games': r[3]})
+                    for k, (kg, _) in DRAFT_STATS.items():
+                        if kg == g:
+                            s[k] = r[at[k]] or 0
+        for i, s in rows.items():
+            for k in DRAFT_STATS:
+                s.setdefault(k, 0)
+            f = s.pop('f')
+            part = lambda k: s[k] / total[f, k] if total[f, k] else 0
+            yards = total[f, 'rec_yds'] + total[f, 'rush_yds']
+            s['fg_missed'] = s.pop('fga') - s['fg_made']
+            s['sh_dominator'] = round((part('rec_yds') + part('rec_td')) / 2, 3)
+            s['sh_scrimmage'] = round((s['rec_yds'] + s['rush_yds']) / yards, 3) if yards else 0
+            s['sh_sacks'] = round(part('sacks'), 3)
+            res[of[i]].append(s)
+    return res
+
+
 def combine(out, prospects_path):
     people, teams, seasons, problems = {}, {'ncaa': {}, 'nfl': {}}, [], []
     folders = []
@@ -565,6 +611,7 @@ def combine(out, prospects_path):
     write_json(out + '/index.json', index)
     links = link_prospects(load_json(prospects_path, []) or [], people, teams['ncaa']) if prospects_path else {}
     write_json(out + '/links.json', links)
+    write_json(out + '/prospects.json', draft_class(out, links, people, teams['ncaa']))
     write_json(out + '/meta.json', {
         'version': VERSION, 'built': time.strftime('%Y-%m-%d %H:%M'), 'buckets': BUCKETS, 'players': len(index), 'seasons': seasons,
         'groups': {g: {'label': s['label'], 'cols': [list(c[:4]) for c in s['cols']], 'game': [c[0] for c in s['cols'] if c[0] in s['game']]}
@@ -592,7 +639,7 @@ def main(argv=None):
             old = load_json('%s/s/%s-%d/sum.json' % (out, lg, y)) or {}
             if o.force or old.get('sig') != signature(root, source_files(root, lg, y)):
                 todo.append((lg, y))
-    if not todo and os.path.exists(out + '/meta.json') and (load_json(out + '/meta.json') or {}).get('version') == VERSION:
+    if not todo and os.path.exists(out + '/prospects.json') and os.path.exists(out + '/meta.json') and (load_json(out + '/meta.json') or {}).get('version') == VERSION:
         print('Nothing new since the last update.')
         return 0
     if not todo and not glob.glob(out + '/s/*/sum.json'):

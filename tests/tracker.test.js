@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { record, search, applyFilters, sortRows, totals, seasonsOf, result, weekLabel } from '../app/js/tracker.js';
+import { record, search, applyFilters, sortRows, totals, seasonsOf, result, weekLabel, lowGood, near, oneOff } from '../app/js/tracker.js';
 
 const teams = { ncaa: { 1: { name: 'Ohio State' }, 2: { name: 'Ohio' }, 3: { name: 'San José State' } }, nfl: { 9: { name: 'Seattle Seahawks' } } };
 const index = [
@@ -40,9 +40,25 @@ test('stat filters: missing stats never pass, blank filters are ignored', () => 
   assert.deepEqual(sortRows(rows, 'yprr', 1).map(r => r.id), [1, 3, 2]);
   assert.deepEqual(sortRows(rows, 'yprr', -1).map(r => r.id), [3, 1, 2]);
 });
+test('search: spaced initials and one-letter slips', () => {
+  const cj = record([20, 'C.J. Stroud', 'QB', 1, null, [2022], [], [], 900, 90, 2023, null], teams);
+  assert.deepEqual(search([cj], { q: 'c j stroud' }).map(p => p.id), [20]);
+  assert.deepEqual(near([cj, ...index], 'cj strod').map(p => p.id), [20]);
+  assert.deepEqual(near([cj, ...index], 'cj').map(p => p.id), []);
+  assert.ok(oneOff('smth', 'smith') && oneOff('smiht', 'smith') && oneOff('smitt', 'smith') && !oneOff('smart', 'smith'));
+});
 test('totals add counting stats only', () => {
   const cols = [['grade', '', '', 1], ['yds', '', '', 0], ['long', '', '', 0], ['td', '', '', 0]];
-  assert.deepEqual(totals([[80, 100, 40, null], [70, 50, 60, null]], cols), [null, 150, null, null]);
+  assert.deepEqual(totals([[80, 100, 40, null], [70, 50, 60, null]], cols), [null, 150, 60, null]);
+});
+test('totals work out career rates from the sums', () => {
+  const cols = ['att', 'cmp', 'yds', 'td', 'int', 'ypa', 'cmp_pct', 'rtg', 'grade'].map((k, i) => [k, '', '', i < 5 ? 0 : 1]);
+  const [, , , , , ypa, pct, rtg, grade] = totals([[10, 5, 100, 1, 0, 10, 50, 0, 80], [30, 20, 200, 1, 1, 6.7, 66.7, 0, 70]], cols, 'pass');
+  assert.equal(ypa, 7.5); assert.equal(pct, 62.5); assert.equal(rtg.toFixed(1), '91.7'); assert.equal(grade, null);
+  assert.equal(totals([[0, 0, 0, 0, 0, null, null, null, null]], cols, 'pass')[5], null);
+});
+test('the first click on a column shows the best players first', () => {
+  assert.ok(lowGood('pass', 'int') && !lowGood('def', 'int') && lowGood('def', 'rtg') && !lowGood('pass', 'rtg') && lowGood('block', 'sk') && !lowGood('def', 'sk'));
 });
 test('labels', () => {
   assert.equal(result(21, 14), 'W 21-14'); assert.equal(result(0, 3), 'L 0-3'); assert.equal(result(null, 3), '');

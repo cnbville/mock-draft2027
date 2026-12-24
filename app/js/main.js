@@ -19,7 +19,8 @@ import { initTips } from './ui/tip.js';
 import { date, dateLong } from './ui/fmt.js';
 import { fetchGames } from './standings.js';
 import { refreshStandings, standingsLine } from './live.js';
-import { loadTracker } from './tracker.js';
+import { loadTracker, pffSeasons } from './tracker.js';
+import { useStats } from './stats.js';
 import { initTracker } from './ui/tracker-parts.js';
 
 const FILES = ['prospects', 'teams', 'value_chart', 'hit_rates', 'combine_pct', 'meta', 'model_report', 'ai_model',
@@ -182,7 +183,7 @@ function onScroll() { top.classList.toggle('solid', window.scrollY > 8); }
 // ---------- data pill, footer, More ----------
 function dataStatus() {
   const built = D.meta.built;
-  return { short: `Data from ${date(built)}`, long: `Data built ${dateLong(built)} at ${String(built).slice(11, 16) || '–'}.` };
+  return { short: `Draft data: ${date(built)}`, long: `Data built ${dateLong(built)} at ${String(built).slice(11, 16) || '–'}.` };
 }
 
 function setPill(ready) {
@@ -202,7 +203,7 @@ function renderFoot() {
     <div class="foot-row"><a class="brand wide" href="#home">Mock Draft <span>2027</span></a>
       <nav aria-label="More"><a href="#about">Model and data</a><a href="#sims">Simulations</a><a href="#mine">My Board</a></nav></div>
     <p>${dataStatus().long} ${standingsLine(D.teams)} The draft order is the season so far plus ${(D.teams.sims ?? 2000).toLocaleString('en-US')} simulations of the rest (computed).</p>
-    <p>Sources: cfbfastR-data (college stats and rosters), nflverse (drafts, combine, rosters, snaps, contracts, games, trades) and the public big boards: ${boards}. ${D.art?.source ? `Logos and colours: ${D.art.source}.` : ''} Player photos load from ESPN. Not affiliated with the NFL, any team, or any of these sources.</p>`);
+    <p>Sources: cfbfastR-data (college stats and rosters), nflverse (drafts, combine, rosters, snaps, contracts, games, trades) and the public big boards: ${boards}. ${D.art?.source ? `Logos and colours: ${D.art.source.replace(/\.$/, '')}.` : ''} Player photos load from ESPN. Not affiliated with the NFL, any team, or any of these sources.</p>`);
 }
 
 let updated = null;
@@ -228,6 +229,7 @@ async function boot() {
   // Start the live standings now, while the data loads. A failure is handled below, never thrown here.
   const live = fetchGames(DRAFT_YEAR - 1);
   live.catch(() => {});
+  const pff = pffSeasons(); // null when this computer has no PFF files
   try {
     D = await loadData(FILES, { optional: OPTIONAL });
   } catch (e) {
@@ -238,6 +240,7 @@ async function boot() {
   D.byId = new Map(D.prospects.map(p => [p.id, p]));
   D.index = new Map(D.prospects.map((p, i) => [p.id, i]));
   await refreshStandings(D, { live }); // the order and records follow the latest games; falls back to the saved or built-in ones
+  useStats(D, await pff);
   window.__md27 = D; // handy in the console while building screens
   initArt(D);
   initTracker(D);

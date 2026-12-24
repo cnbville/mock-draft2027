@@ -23,8 +23,10 @@ export const START = {
   kick: { min: ['fga', 10], sort: 'fg_pct' }, punt: { min: ['att', 20], sort: 'net' }, ret: { min: ['kr', 8], sort: 'kr_avg' },
   st: { min: ['kc', 50], sort: 'grade' },
 };
-// Stats where a low number is the good one: the first click on the column sorts them upwards.
-export const LOW_GOOD = new Set(['int', 'twp', 'twp_pct', 'p2s', 'drop', 'drop_pct', 'mt', 'mt_pct', 'ycs', 'fum', 'pen']);
+// Stats where a low number is the good one, by stat group: the first click on the column sorts them upwards.
+const LOW = { off: ['pen'], pass: ['int', 'twp', 'twp_pct', 'sk', 'p2s'], rush: ['fum'], rec: ['drop', 'drop_pct'],
+  block: ['prs', 'sk', 'hit', 'hur', 'pen'], def: ['mt', 'mt_pct', 'rec', 'yds', 'td', 'rtg', 'ycs'], punt: ['tb'], st: ['mt'] };
+export const lowGood = (group, key) => !!LOW[group]?.includes(key);
 
 const get = async path => {
   const r = await fetch(`local/${path}`, { cache: 'no-cache' });
@@ -45,12 +47,38 @@ const cached = path => {
 export const norm = s => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
   .replace(/[.'’`]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
 
+const initials = s => s.replace(/\b([a-z]) (?=[a-z]\b)/g, '$1'); // "c j stroud" -> "cj stroud"
+
+// One typing slip apart: a letter added, missing, changed or swapped with its neighbour
+export function oneOff(a, b) {
+  if (a === b) return true;
+  if (Math.abs(a.length - b.length) > 1) return false;
+  let i = 0, j = 0;
+  while (i < Math.min(a.length, b.length) && a[i] === b[i]) i++;
+  while (j < Math.min(a.length, b.length) - i && a.at(-1 - j) === b.at(-1 - j)) j++;
+  const x = a.slice(i, a.length - j), y = b.slice(i, b.length - j);
+  return x.length + y.length === 1 || (x.length === 1 && y.length === 1) || (x.length === 2 && y.length === 2 && x[0] === y[1] && x[1] === y[0]);
+}
+// Names close to a search that found nothing, the most snaps first
+export function near(index, q, n = 5) {
+  const toks = initials(norm(q)).split(' ').filter(Boolean);
+  if (!toks.some(t => t.length > 3)) return [];
+  const hit = p => { const w = p.n.split(' '); return toks.every(t => w.some(x => (t.length > 3 ? oneOff(t, x) : t === x))); };
+  return index.filter(hit).sort((a, b) => b.snaps - a.snaps).slice(0, n);
+}
+
 // index.json rows -> records
 export const record = (r, teams) => ({
   id: r[0], name: r[1], n: norm(r[1]), pos: r[2], team: r[3], nfl: r[4], fbs: r[5], fcs: r[6], pro: r[7], snaps: r[8], grade: r[9],
   draft: r[10], elig: r[11], school: teams.ncaa[r[3]]?.name ?? '', nflName: teams.nfl[r[4]]?.name ?? '',
   first: Math.min(...[r[5][0], r[6][0], r[7][0]].filter(Boolean)), last: Math.max(...[r[5].at(-1), r[6].at(-1), r[7].at(-1)].filter(Boolean)),
 });
+
+// The mock draft's players with PFF's college stats instead of the free play-by-play, when this computer has them.
+export async function pffSeasons() {
+  if (isApp) return null;
+  try { return await get('prospects.json'); } catch (e) { return null; }
+}
 
 let loading = null;
 export function loadTracker() {
@@ -88,7 +116,7 @@ export async function leaders(T, group, picks) {
 // ---------- pure logic ----------
 // Every word must start a word of the name, or (after at least one name word) of the school, NFL team or position.
 export function search(index, { q = '', pos = '', level = '', season = '', school = '' } = {}) {
-  const toks = norm(q).split(' ').filter(Boolean), sch = norm(school), out = [];
+  const toks = initials(norm(q)).split(' ').filter(Boolean), sch = norm(school), out = [];
   const year = +season || 0, whole = toks.join(' ');
   for (const p of index) {
     if (pos && p.pos !== pos) continue;
@@ -129,12 +157,30 @@ export function sortRows(rows, key, dir = -1) {
   });
 }
 
-// Counting stats added up; grades, rates and longest plays have no honest total, so they stay empty.
-export function totals(lines, cols) {
-  return cols.map(([key, , , dec], i) => {
-    if (dec !== 0 || key === 'long' || key.endsWith('_pct')) return null;
+// Career rates that follow from the added-up counting stats, with the formulas PFF uses (checked: docs/tracker.md)
+const cap = x => Math.max(0, Math.min(2.375, x));
+const rating = (att, cmp, yds, td, int) => 100 / 6 * (cap((cmp / att - 0.3) * 5) + cap((yds / att - 3) / 4) + cap(td / att * 20) + cap(2.375 - int / att * 25));
+const RATES = {
+  pass: { cmp_pct: t => 100 * t.cmp / t.att, ypa: t => t.yds / t.att, rtg: t => rating(t.att, t.cmp, t.yds, t.td, t.int) },
+  rush: { ypa: t => t.yds / t.att, yaco_att: t => t.yaco / t.att },
+  rec: { yprr: t => t.yds / t.routes, ypr: t => t.yds / t.rec, catch_pct: t => 100 * t.rec / t.tgt, drop_pct: t => 100 * t.drop / (t.drop + t.rec) },
+  def: { mt_pct: t => 100 * t.mt / (t.solo + t.ast + t.mt), rtg: t => rating(t.tgt, t.rec, t.yds, t.td, t.int) },
+  kick: { fg_pct: t => 100 * t.fgm / t.fga },
+  ret: { kr_avg: t => t.kr_yds / t.kr, pr_avg: t => t.pr_yds / t.pr },
+};
+// Counting stats added up, the rates above worked out from them, and the longest play. Grades and PFF's own ratings
+// have no honest total, so they stay empty.
+export function totals(lines, cols, group = '') {
+  const at = Object.fromEntries(cols.map((c, i) => [c[0], i]));
+  const sum = cols.map(([key, , , dec], i) => {
     const have = lines.map(l => l[i]).filter(v => v != null);
-    return have.length ? have.reduce((a, b) => a + b, 0) : null;
+    if (!have.length || dec !== 0 || key.endsWith('_pct')) return null;
+    return key === 'long' ? Math.max(...have) : have.reduce((a, b) => a + b, 0);
+  });
+  const t = new Proxy({}, { get: (_, k) => sum[at[k]] ?? NaN });
+  return cols.map(([key], i) => {
+    const v = RATES[group]?.[key]?.(t);
+    return v == null ? sum[i] : Number.isFinite(v) ? v : null;
   });
 }
 

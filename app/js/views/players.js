@@ -3,13 +3,16 @@
 import { h, on, icon } from '../ui/dom.js';
 import { seg, empty, src } from '../ui/parts.js';
 import { int, dateLong, date, plural } from '../ui/fmt.js';
-import { loadTracker, search, leaders, applyFilters, sortRows, history, seasonsOf, mainGroup, posLabel, weekLabel, result,
-  LEVELS, POS_LIST, START, LOW_GOOD } from '../tracker.js';
+import { loadTracker, search, near, leaders, applyFilters, sortRows, history, seasonsOf, mainGroup, posLabel, weekLabel, result,
+  LEVELS, POS_LIST, START, lowGood } from '../tracker.js';
 import { mark, homeOf, head, span, levelText, cell, teamOf } from '../ui/tracker-parts.js';
 import { store } from '../store.js';
 
 const PAGE = 60;
 const state = { q: '', pos: '', level: 'college', season: '', school: '', group: 'rec', lgs: 'fbs', years: '', spos: '', conds: null, sort: null, dir: -1 };
+// The filters live as long as the tab, so a reload keeps them
+try { Object.assign(state, JSON.parse(sessionStorage.getItem('md27.players') ?? '{}')); } catch (e) { /* private window */ }
+const keep = () => { try { sessionStorage.setItem('md27.players', JSON.stringify(state)); } catch (e) { /* private window */ } };
 const TABS = [['names', 'Find a player'], ['stats', 'Search by stats'], ['following', 'Following']];
 const option = (v, label, cur) => h`<option value="${v}" ${String(v) === String(cur) ? 'selected' : ''}>${label}</option>`;
 
@@ -63,7 +66,17 @@ function names(el, T) {
       <label><span class="label">Team</span><input class="input" type="search" data-k="school" value="${state.school}" placeholder="Any team" autocomplete="off" spellcheck="false"></label>
     </div><p class="note tk-count" role="status"></p><div class="tk-list"></div>`);
   let shown = PAGE, timer = null;
+  // Nothing found: say where the player or team is, if the filters are what hides him
+  const none = () => {
+    const all = search(T.index, { q: state.q }).length, team = state.q && !state.school ? search(T.index, { ...state, q: '', school: state.q }).length : 0;
+    const act = all ? h`<button type="button" class="btn small" data-wide>Show ${plural(all, 'match', 'matches')} at any level and position</button>`
+      : team ? h`<button type="button" class="btn small" data-team>Show players from "${state.q}"</button>`
+      : h`${near(T.index, state.q).map(p => h`<a class="btn small ghost" href="#history/${p.id}">${p.name}, ${p.school || p.nflName}</a>`)}`;
+    return empty({ title: 'No player matches', text: all ? 'Your filters hide him.' : team ? 'That looks like a team.' : String(act) ? 'Did you mean one of these?' : 'Try fewer letters, or clear the filters.', iconName: 'search', action: String(act) });
+  };
+  const refill = patch => { Object.assign(state, patch); shown = PAGE; el.querySelectorAll('[data-k]').forEach(x => { x.value = state[x.dataset.k]; }); draw(); };
   const draw = () => {
+    keep();
     const hits = search(T.index, state);
     el.querySelector('.tk-count').textContent = `${plural(hits.length, 'player')}. ${state.q ? 'Best name match first, then most snaps.' : 'Most snaps first.'}`;
     el.querySelector('.tk-list').innerHTML = String(hits.length ? h`${hits.slice(0, shown).map(p => {
@@ -72,10 +85,12 @@ function names(el, T) {
         <span class="tk-c"><small>Seasons</small>${span(p)}</span><span class="tk-c hide-s"><small>Level</small>${levelText(p)}</span><span class="tk-c hide-s"><small>Snaps</small>${int(p.snaps)}</span>
         <span class="tk-c"><small>Latest grade</small>${cell('grade', p.grade, 1)}</span></a>${followBtn(p.id, p.name)}</div>`;
     })}${hits.length > shown ? h`<button type="button" class="btn small ghost tk-more" data-more>Show more</button>` : ''}`
-      : empty({ title: 'No player matches', text: 'Try fewer letters, or clear the filters.', iconName: 'search' }));
+      : none());
   };
   const change = (e, x) => { state[x.dataset.k] = x.value; shown = PAGE; clearTimeout(timer); timer = setTimeout(draw, 90); };
-  const offs = [on(el, 'input', '[data-k]', change), on(el, 'click', '[data-more]', () => { shown += PAGE; draw(); }), wireFollow(el, T)];
+  const offs = [on(el, 'input', '[data-k]', change), on(el, 'click', '[data-more]', () => { shown += PAGE; draw(); }),
+    on(el, 'click', '[data-wide]', () => refill({ pos: '', level: '', season: '', school: '' })),
+    on(el, 'click', '[data-team]', () => refill({ q: '', school: state.q })), wireFollow(el, T)];
   draw();
   if (matchMedia('(hover:hover)').matches) el.querySelector('[data-k="q"]').focus({ preventScroll: true });
   return () => { clearTimeout(timer); offs.forEach(f => f()); };
@@ -85,7 +100,7 @@ function names(el, T) {
 function stats(el, T, alive) {
   const LG = { fbs: ['fbs'], fcs: ['fcs'], college: ['fbs', 'fcs'], nfl: ['nfl'] };
   const yearsFor = () => [...new Set(T.meta.seasons.filter(s => LG[state.lgs].includes(s.lg)).map(s => s.season))].sort((a, b) => b - a);
-  const reset = () => { const s = START[state.group]; state.conds = [{ key: s.min[0], op: 'min', value: s.min[1] }]; state.sort = s.sort; state.dir = LOW_GOOD.has(s.sort) ? 1 : -1; };
+  const reset = () => { const s = START[state.group]; state.conds = [{ key: s.min[0], op: 'min', value: s.min[1] }]; state.sort = s.sort; state.dir = lowGood(state.group, s.sort) ? 1 : -1; };
   if (!state.conds) reset();
   if (state.years === '') state.years = String(yearsFor()[0]);
   el.innerHTML = '<div class="surface tk-filters"></div><div class="surface tk-conds"></div><p class="note tk-count" role="status"></p><div class="tbl tk-table"></div>';
@@ -109,6 +124,7 @@ function stats(el, T, alive) {
       <button type="button" class="btn small ghost" data-add>${icon('plus')}Add a stat filter</button>`);
   };
   const draw = () => {
+    keep();
     const hits = sortRows(applyFilters(rows, state.conds, state.spos), state.sort, state.dir);
     count.textContent = `${plural(hits.length, 'player season')}. Click a column to sort by it.`;
     table.innerHTML = String(hits.length ? h`<table><thead><tr><th class="l">Player</th><th>Season</th><th>G</th>${cols().map(([k, s, n]) =>
@@ -143,7 +159,7 @@ function stats(el, T, alive) {
   on(conds, 'click', '[data-add]', () => { state.conds.push({ key: state.sort, op: 'min', value: '' }); drawConds(); }),
   on(table, 'click', '[data-sort]', (e, b) => {
     const k = b.dataset.sort;
-    state.dir = k === state.sort ? -state.dir : LOW_GOOD.has(k) ? 1 : -1;
+    state.dir = k === state.sort ? -state.dir : lowGood(state.group, k) ? 1 : -1;
     state.sort = k; draw();
   }), on(table, 'click', '[data-more]', () => { shown += PAGE; draw(); }));
   drawFilters(); drawConds(); load();

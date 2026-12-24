@@ -60,13 +60,13 @@ function draw(el, D, T, p, seasons, offs) {
   el.innerHTML = String(h`<header class="sh-hero tk-hero">
       ${prospect ? h`<div class="sh-photo">${face(prospect, 'cut')}</div>` : h`<div class="tk-mark">${mark(T, w.lg, w.f, 190)}</div>`}
       <div class="sh-in page"><p class="label">${posLabel(p.pos)} · ${t?.name ?? ''}</p><h2 class="wide">${p.name}</h2>
-        ${facts([jersey ? `#${String(jersey).replace(/^0+(?=\d)/, '')}` : '', col ? plural(col, 'college season') : '', nfl ? plural(nfl, 'NFL season') : '', p.draft && nfl ? `Entered the NFL in ${p.draft}` : ''].filter(Boolean))}
+        ${facts([jersey ? `#${String(jersey).replace(/^\D*0*(?=\d)/, '')}` : '', col ? plural(col, 'college season') : '', nfl ? plural(nfl, 'NFL season') : '', p.draft && nfl ? `Entered the NFL in ${p.draft}` : ''].filter(Boolean))}
         <div class="actions">${followBtn(p.id, p.name)}${prospect ? h`<a class="btn small glass" href="#player/${prospect.id}">2027 draft page</a>` : ''}<a class="btn small glass" href="#players">All players</a></div></div></header>
     <div class="page tk-hist">
       <section><h3>Where he played</h3><ol class="tk-path">${stops.map(s => h`<li>${mark(T, s.lg, s.f, 40)}<span><b>${teamOf(T, s.lg, s.f)?.name ?? 'Unknown'}</b><small>${s.from === s.to ? s.from : `${s.from}-${s.to}`} · ${LEVELS[s.lg]}</small></span></li>`)}</ol>
         ${stars.length ? h`<p class="note">All-star games: ${stars.join(', ')}. PFF adds the all-star game to that season's totals.</p>` : ''}</section>
       <div class="tk-groups"></div>
-      <section><h3>Season by season</h3><div class="tbl" id="tkSeasons"></div><p class="note">${src('published', 'PFF')} · Totals add up the counting stats (computed). Hover a column for its full name.</p></section>
+      <section><h3>Season by season</h3><div class="tbl" id="tkSeasons"></div><p class="note">${src('published', 'PFF')} · The NFL and College rows add up the counting stats and work out the rates from them (computed). Hover a stat to see what it means.</p></section>
       <section><div class="tk-ghead"><h3>Game by game</h3><select class="select" id="tkYear" aria-label="Season">${withGames.map((s, i) => h`<option value="${i}">${s.season} · ${LEVELS[s.lg]} · ${names(T, s)}</option>`)}</select></div><div class="tbl" id="tkGames"></div></section>
     </div>`);
 
@@ -77,7 +77,7 @@ function draw(el, D, T, p, seasons, offs) {
       ${cols.map(([k, , , d], i) => h`<td>${cell(k, s.line.s[group][i], d)}</td>`)}</tr>`;
     const sum = (label, list) => {
       if (list.length < 2) return '';
-      const v = totals(list.map(s => s.line.s[group]), cols);
+      const v = totals(list.map(s => s.line.s[group]), cols, group);
       return h`<tr class="hi"><td class="l"><b>${label}</b></td><td class="l">${plural(new Set(list.map(s => s.season)).size, 'season')}</td><td></td><td></td><td>${list.reduce((a, s) => a + s.line.g, 0)}</td>${cols.map(([k, , , d], i) => h`<td>${v[i] == null ? '' : cell(k, v[i], d)}</td>`)}</tr>`;
     };
     const counted = rows.filter(s => !s.line.only);

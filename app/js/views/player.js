@@ -297,7 +297,7 @@ function landing(p, D, sim, sims) {
 // ---------- last season and size ----------
 function lastSeason(p) {
   const k = keyStats(p);
-  return h`<div class="pl-head"><h3 id="plLastH">${k.stats ? k.note : 'Size'}</h3>${k.stats ? src('computed', 'College play-by-play') : ''}</div>
+  return h`<div class="pl-head"><h3 id="plLastH">${k.stats ? k.note : 'Size'}</h3>${k.stats ? (p.pff ? src('published', 'PFF') : src('computed', 'College play-by-play')) : ''}</div>
     ${statTiles(k.items, { cols: 3 })}
     ${k.stats ? '' : h`<p class="note">Public play-by-play has no stats at this position.</p>`}`;
 }
@@ -336,12 +336,12 @@ function traitRow(t, mine) {
 function seasons(p) {
   const cols = STAT_COLS[p.group] ?? [];
   const share = k => k.startsWith('sh_');
-  const cell = (s, k) => (share(k) ? pct(s[k]) : num(s[k], k === 'sacks' && s[k] % 1 ? 1 : 0));
-  return h`<div class="pl-head"><h3 id="plSeasonsH">College seasons</h3>${src('computed', 'College play-by-play')}</div>
+  const cell = (s, k) => (share(k) ? (s[k] == null ? '–' : pct(s[k])) : num(s[k], k === 'sacks' && s[k] % 1 ? 1 : 0));
+  return h`<div class="pl-head"><h3 id="plSeasonsH">College seasons</h3>${(p.pff ? src('published', 'PFF') : src('computed', 'College play-by-play'))}</div>
     ${p.seasons?.length ? h`<div class="tbl pl-tbl"><table><thead><tr><th>Season</th><th class="l">Team</th><th data-tip="games">G</th>${cols.map(([k, l]) => h`<th data-tip="${k}">${l}</th>`)}<th>Opp. Elo</th></tr></thead>
       <tbody>${p.seasons.map(s => h`<tr><td>${s.season}</td><td class="l">${s.team}</td><td>${s.games}</td>${cols.map(([k]) => h`<td>${cell(s, k)}</td>`)}<td>${num(s.opp_elo)}</td></tr>`)}</tbody></table></div>`
       : h`<div class="pl-card"><p class="note">No recorded stats. Linemen have none in this data.</p></div>`}
-    <p class="note pl-after">From play-by-play: no tackles, pressures or snaps in the free data. G counts games with a recorded stat. Opp. Elo is the average pre-game strength of the opponents he had stats against (1500 is an average FBS team). 2026 is the season so far.</p>`;
+    <p class="note pl-after">${p.pff ? 'From your PFF files, through the last weekly update. Shares are worked out from the team totals (computed).' : 'From play-by-play: no tackles, pressures or snaps in the free data, and it misses some touchdowns and pass breakups. A dash means not recorded. G counts games with a recorded stat.'} Opp. Elo is the average pre-game strength of the opponents he had stats against (1500 is an average FBS team), from the free data.</p>`;
 }
 
 // ---------- athletic testing: the user's combine entries ----------

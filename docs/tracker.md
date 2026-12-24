@@ -19,3 +19,8 @@ Rest the mouse on any stat, on any screen, and a box says what it is, how it is 
 - `app/js/ui/tip.js` shows them. It finds a stat by its label; set `data-tip="key"` where the label can mean two things.
 - Formulas were compared with PFF's own numbers for the 2026 FBS season (computed, 2026-12-24). These match for every player checked: adjusted completion, passer rating, turnover-worthy rate, pressure to sack, drop, catch and contested rates, yards per route run, breakaway share, pass-blocking efficiency, pass-rush productivity and win rate, run stop rate, missed tackle rate, forced incompletions, net punting.
 - Not an exact match: elusive rating (PFF leaves out some plays) and big-time throw rate (175 of 188 passers). Their boxes describe the idea, not an exact formula. Stops, big-time throws, turnover-worthy plays, hits and hurries follow PFF's published articles.
+
+## Career totals and the mock draft's stats
+- Career rows add up the counting stats and work out the rates that follow from them (`RATES` in `app/js/tracker.js`). Each formula gives PFF's own season number for every player checked (2026-12-24: rushing, kicking and returns over all seasons; passing, receiving and defense on a sample). Yards per coverage snap does not (PFF counts the snaps differently), so it stays blank, like grades.
+- `history.py` also writes `prospects.json`: the 2027 class's college seasons from PFF. The mock draft's player cards and pages show those when they exist (`app/js/stats.js`). The free play-by-play lacks some stats: 2026 has no passing or receiving touchdowns at all. Without PFF files those show as a dash, not 0.
+- The draft model, traits and AI teams still use the free data. PFF numbers are not in the repo.

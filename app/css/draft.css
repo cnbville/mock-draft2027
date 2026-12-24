@@ -58,9 +58,9 @@
 .v-draft .dr-feed .who{min-width:0;display:grid}
 .v-draft .dr-feed .who a,.v-draft .dr-feed .who b{font-size:14px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .v-draft .dr-feed .who a:hover{text-decoration:underline}
-.v-draft .dr-feed small{color:var(--fg2);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.v-draft .dr-feed small{color:var(--fg2);font-size:12px;line-height:1.35}
 .v-draft .dr-feed small.why{white-space:normal;color:var(--fg3);font-size:11.5px;line-height:1.35}
-.v-draft .dr-feed li.future{opacity:.5}
+.v-draft .dr-feed li.future{opacity:.72}
 .v-draft .dr-feed li.future.mine{opacity:.85}
 .v-draft .dr-feed li.future.mine small{color:var(--gold)}
 .v-draft .dr-feed li.mine.made{background:color-mix(in oklab, var(--good) 14%, transparent)}
@@ -147,13 +147,13 @@
 .v-draft .dr-poll .b{height:8px;border-radius:9px;background:rgba(255,255,255,.12);overflow:hidden}
 .v-draft .dr-poll .b i{display:block;height:100%;border-radius:9px;background:#fff}
 
-.v-draft .dr-banner{position:fixed;z-index:60;top:calc(env(safe-area-inset-top,0px) + var(--top-h) + 10px);left:50%;transform:translateX(-50%);width:min(460px, calc(100vw - 32px));display:flex;align-items:center;gap:12px;padding:12px 14px;border:0;text-align:left;border-radius:24px;color:#fff;background:rgba(30,30,34,.82);backdrop-filter:blur(30px) saturate(1.8);-webkit-backdrop-filter:blur(30px) saturate(1.8);box-shadow:0 20px 50px rgba(0,0,0,.5), inset 0 0 0 1px rgba(255,255,255,.14);animation:drop .6s var(--ease-pop) both}
+.v-draft .dr-banner{position:fixed;z-index:60;bottom:calc(var(--tabh) + 18px);left:50%;transform:translateX(-50%);width:min(460px, calc(100vw - 32px));display:flex;align-items:center;gap:12px;padding:12px 14px;border:0;text-align:left;border-radius:24px;color:#fff;background:rgba(30,30,34,.94);backdrop-filter:blur(30px) saturate(1.8);-webkit-backdrop-filter:blur(30px) saturate(1.8);box-shadow:0 20px 50px rgba(0,0,0,.5), inset 0 0 0 1px rgba(255,255,255,.14);animation:drop .6s var(--ease-pop) both}
 .v-draft .dr-banner .logo{--s:40px;padding:4px}
 .v-draft .dr-banner > span{min-width:0}
 .v-draft .dr-banner b{display:block;font-size:14px}
 .v-draft .dr-banner small{display:block;color:var(--fg2);font-size:13px;line-height:1.35}
 .v-draft .dr-banner .when{margin-left:auto;align-self:flex-start;font-size:12px;color:var(--live);font-weight:700;white-space:nowrap}
-@keyframes drop{from{opacity:0;transform:translate(-50%,-30px) scale(.96)}to{opacity:1;transform:translate(-50%,0)}}
+@keyframes drop{from{opacity:0;transform:translate(-50%,30px) scale(.96)}to{opacity:1;transform:translate(-50%,0)}}
 
 /* ---------- trade builder and calls (bottom sheets) ---------- */
 .bsheet.dr-sheet.dr-wide{width:min(780px, 100vw)}

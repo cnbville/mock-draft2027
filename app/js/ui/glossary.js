@@ -9,6 +9,8 @@
 // Play grades, big-time throws, turnover-worthy plays, stops, hurries and hits follow PFF's published articles.
 // tests/glossary.test.js fails when a tracker column has no entry here.
 
+import { fromPff } from '../stats.js';
+
 const PFF = 'Published by PFF';
 const COUNT = 'Published by PFF; career rows are added up by this app';
 const PLAYS = 'Computed from college play-by-play';
@@ -447,6 +449,9 @@ export function clean(label) {
     .replace(/^(record) as of .*/, '$1').replace(/^(data built) .*/, '$1').replace(/^(height|weight) .*/, '$1').trim();
 }
 
+// Where PFF counts differently from the play-by-play
+const PFF_TEXT = { games: 'Games he played in.', sacks: TRACKER['def.sk'] };
+
 export function find(key, name) {
   if (!key) return null;
   if (Object.hasOwn(TRACKER, key)) {
@@ -455,5 +460,7 @@ export function find(key, name) {
     return { title: name || key, text: TRACKER[key], src: rate ? PFF : COUNT };
   }
   const k = Object.hasOwn(TERMS, key) ? key : clean(key);
-  return Object.hasOwn(TERMS, k) ? TERMS[k] : null;
+  const e = Object.hasOwn(TERMS, k) ? TERMS[k] : null;
+  if (e?.src !== PLAYS || !fromPff()) return e;
+  return { ...e, text: PFF_TEXT[k] ?? e.text, src: k.startsWith('sh_') ? 'Computed from your PFF files' : 'Published by PFF' };
 }

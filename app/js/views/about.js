@@ -6,6 +6,7 @@
 // bars plus every percentage); the public boards used with their dates and weights; the AI draft settings (TUNING);
 // every data source with its date; and a note about the app.
 
+import { fromPff } from '../stats.js';
 import { h, on, reduceMotion } from '../ui/dom.js';
 import { src, statTiles, outcomeBar, outcomeLegend } from '../ui/parts.js';
 import { pct, num, int, date, dateLong, posName, OUTCOMES } from '../ui/fmt.js';
@@ -113,6 +114,7 @@ export function view(el, D) {
   const boards = meta.boards ?? [];
   const sources = [
     ['Prospects and college stats', 'cfbfastR-data college stats and rosters; 2026 college rosters', `Built ${meta.built}`, 'published'],
+    ...(fromPff() ? [['College stats shown on player pages', 'Your PFF files, on this computer only. The draft model still uses cfbfastR-data', 'Your last weekly update', 'published']] : []),
     ...boards.map(b => [`Big board: ${b.label}`, `Copied by hand from the public page (weight ${b.weight})`, b.date, 'published']),
     ['Teams, standings, snaps, contracts and trades', T.source, `As of ${T.as_of}`, 'computed'],
     ['Pick value chart', D.value_chart.source, '', 'computed'],
