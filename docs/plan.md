@@ -42,7 +42,7 @@ All free and open. What tonight's network allowed is noted.
 
 ### 3.1 The prospect pool
 - **Eligible** (published NFL rule): three years out of high school. Picked by Claude: a player is eligible if his 2026 roster class is junior or senior, or he appears on a 2024 roster (so a redshirt sophomore counts).
-- Underclassmen are marked "may return to school" until the declare deadline in mid-January (published rule; exact 2027 date to check).
+- Underclassmen are marked "may return to school" until the deadline: 19 January 2027, or 28 January for players in the national championship game (published: NFL Operations calendar, read 2026-12-24; the July list on NFL.com still had 13 and 29 January, marked tentative). Teams get the list of approved underclassmen the day after.
 - The pool shown is every board player plus the best of the rest by the model (value times chance to declare), 700 players, filled in real draft proportions per position so the model's weak lineman grades can't flood it.
 - **Chance to declare**, picked by Claude (estimated): seniors and fifth-year players 100%; underclassmen by consensus rank: top 32 92%, 33-64 80%, 65-100 60%, 101-150 40%, 151-250 20%, others 10%. Each simulated draft draws who declares.
 
@@ -150,7 +150,10 @@ Raichel agreed to this order on 2026-12-24:
 1. Side by side for up to four players. Done.
 2. Fewer quarterbacks in the mock draft. Done: about 15 a draft, was 18.
 3. Conference filter and export in the tracker. Done.
-4. Fresh public boards in January, once players have declared. Then also take out who stayed in school.
+4. Fresh public boards in January, once players have declared. Then also take out who stayed in school. Planned for 22 January 2027, with a second look on 31 January for players in the championship game. Steps:
+   - Copy each new board to `data/boards/` (one CSV per board and date), list it in `BOARDS` in `pipeline/build_app.py`, then run `fetch.py --fresh` and `run_all.py`.
+   - Make one list of who declared and who stays (name, school, source, date). It replaces the estimated chance to declare in `pipeline/build_app.py` and in `enters` in `tracker/draft_model.py`.
+   - Copy `app/data/` and `tracker/class-2027.json.gz` to the tracker folder on the Mac. `history.py` then scores the class again.
 
 ## Build status (2026-10-15)
 
