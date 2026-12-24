@@ -10,9 +10,10 @@
 // Your offers get the same judgement, plus counteroffers, plain reasons, memory and the clock (app/js/ai/offers.js).
 
 import { GROUPS, compile, features, playerFacts, teamFacts, dot, bucketOf, slotOf, SLOT_ROUND } from './ai/model.js';
-import { makeCharts, futureValue } from './ai/market.js';
+import { makeCharts, futureValue, assetValue, label } from './ai/market.js';
 import { tryMarket } from './ai/trades.js';
 import { evaluateOffer as evalOffer, executeTrade, makeCalls, callStillGood, CLOCK } from './ai/offers.js';
+import { parts } from './ai/why.js';
 
 // Numbers that are not fitted to data are here, labelled estimated. Fitted ones come from ai_model.json.
 export const TUNING = {
@@ -130,8 +131,9 @@ export const DEFAULT_MODEL = {
 };
 
 // noise: false gives the AI's single most likely draft (no random views, no day noise, no trades).
+// record: true keeps what each team weighed at its pick (state.record, see weigh()), for the export. It doesn't change the draft.
 export function newDraft({ prospects, teams, chart, model = DEFAULT_MODEL, market = null, seed = 1, allDeclare = false,
-  trades = true, userTeams = [], combineDone = false, year = null, noise = true }) {
+  trades = true, userTeams = [], combineDone = false, year = null, noise = true, record = false }) {
   const r = rng(seed);
   const value = makeValue(chart);
   const teamIds = Object.keys(teams.teams);
@@ -164,7 +166,8 @@ export function newDraft({ prospects, teams, chart, model = DEFAULT_MODEL, marke
     again: Object.fromEntries(GROUPS.map(g => [g, C.w[C.idx[`again|${g}`]]])),
     teamTaken: Object.fromEntries(teamIds.map(t => [t, {}])), recent: [], tradeLog: [], tradesThisRound: 0, round: 1,
     future: Object.fromEntries(teamIds.map(t => [t, (teams.teams[t].future_picks ?? []).map(f => ({ ...f, owner: t }))])),
-    year: year ?? teams.draft_year ?? 2027, trades: trades && noise, firm: {}, clock: { pick: -1, used: 0 }, calls: [], callLog: [],
+    year: year ?? teams.draft_year ?? 2027, trades: trades && noise, firm: {}, clock: { pick: -1, used: 0 }, calls: [], callLog: [], offerLog: [],
+    record: record ? [] : null, luck: null,
     ordered: prospects.map((_, i) => i).sort((a, b) => P[b].talent - P[a].talent || prospects[b].board_value - prospects[a].board_value),
   };
   // Who a pick looks at first. A player whose place is only this app's guess (model.js) stands where the league sees him in this draft,
@@ -233,16 +236,40 @@ function aiChoose(state, team) {
   // A team that just traded up takes the player it moved up for.
   if (pick.target != null && !state.taken.has(pick.target) && state.declared[pick.target]) return pick.target;
   let best = null, bs = -Infinity;
+  if (state.record) state.luck = new Map();
   for (const { i, gr } of candidates(state)) {
-    const s = utility(state, team, i, pick.round, gr) + (state.dayNoise ? state.scE * (state.dayScale?.[pick.round - 1] ?? 1) * state.r.gumbel() : 0);
+    const luck = state.dayNoise ? state.scE * (state.dayScale?.[pick.round - 1] ?? 1) * state.r.gumbel() : 0;
+    const s = utility(state, team, i, pick.round, gr) + luck;
+    state.luck?.set(i, luck);
     if (s > bs) { bs = s; best = i; }
   }
   return best;
 }
 
+// What the team on the clock weighs, just before it takes player i: { list: its first `top` choices, i and the best player left on the shared
+// board, considered: how many it looked at }. Each has his place on its list and the chance it takes him, both before the day's draw, and the
+// parts of his score (ai/why.js). At your own pick it is what the AI would weigh for your team.
+function weigh(state, i, top = 8) {
+  const { owner: team, round } = state.picks[state.next];
+  const all = candidates(state).map(({ i, gr }) => ({ i, gr, score: utility(state, team, i, round, gr) }));
+  if (!all.some(x => x.i === i)) {         // a person can take someone the AI doesn't look at
+    const ahead = state.look.slice(0, state.look.indexOf(i)).filter(n => state.P[n].group === state.P[i].group && state.declared[n] && !state.taken.has(n));
+    all.push({ i, gr: ahead.length + 1, score: utility(state, team, i, round, ahead.length + 1) });
+  }
+  all.sort((a, b) => b.score - a.score);
+  const spread = Math.max(0.05, state.scE * (state.dayScale?.[round - 1] ?? 1));
+  const odds = all.map(x => Math.exp((x.score - all[0].score) / spread)), sum = odds.reduce((a, b) => a + b, 0);
+  const next = state.ordered.find(n => state.declared[n] && !state.taken.has(n));
+  const list = all.map((x, n) => ({ ...x, place: n + 1, chance: odds[n] / sum })).filter((x, n) => n < top || x.i === i || x.i === next)
+    .map(x => ({ ...x, parts: parts(state, team, x.i, round, x.gr, state.luck?.get(x.i) ?? 0) }));
+  return { considered: all.length, drawn: !!state.luck, list };
+}
+
 export function makePick(state, i, how = 'ai') {
   const pick = state.picks[state.next];
   const p = state.P[i];
+  if (state.record) state.record[state.next] = weigh(state, i);
+  state.luck = null;
   pick.player = i;
   pick.how = how;
   state.taken.set(i, state.next);
@@ -280,7 +307,10 @@ export function advance(state, { stopAtUser = true, until = Infinity } = {}) {
 // Your offer: give and get are lists of assets, each a current pick index (number) or a future pick
 // { season, round, original, owner }. Returns { ok, decision, reason, counter } and makes the trade if accepted.
 export function proposeTrade(state, user, give, get) {
+  const said = { at: state.next, user, gives: give.map(x => label(state, x)), gets: get.map(x => label(state, x)),
+    points: [give, get].map(list => list.reduce((s, x) => s + assetValue(state, '_market', x), 0)) };
   const res = evalOffer(state, user, give, get);
+  state.offerLog.push({ ...said, team: res.partner, answer: res.decision, reason: res.reason });
   if (res.decision === 'accept') {
     executeTrade(state, user, res.partner, give, get, 'your trade', { user: true });
     return { ...res, ok: true };

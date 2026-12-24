@@ -1,17 +1,23 @@
-// Platform layer: the same app runs in a browser (npm start) and inside the Mac app (Tauri v2).
-// Everything that differs between the two lives here, so screens never check which one they are in.
+// Platform layer: the same app runs in a browser (npm start), inside the Mac app (Tauri v2) and inside Player Tracker, the Mac app
+// that shows the owner's PFF data (mac/main.swift). Everything that differs between them lives here.
 //
+//   tracker          inside Player Tracker: {call(cmd, args), board, folder}. Null everywhere else.
 //   isApp            true inside Tauri (window.__TAURI__ exists; tauri.conf sets withGlobalTauri: true)
 //   isMac            true on macOS (either mode)
 //   DATA_SCHEMA      the data shape this code understands; app/data/meta.json carries the same "schema"
 //   REMOTE           where the Mac app looks for newer data
 //   loadData(files, {optional})  -> {name: parsedJson}. Never mixes a cached set with the bundled set.
 //   checkForUpdate(currentBuilt) -> new "built" string after a full download, or null. App only. Never throws.
-//   img(url)         remote image URL -> what goes in <img src>. App: served from the on-disk cache by Rust.
+//   img(url)         remote image URL -> what goes in <img src>. Mac apps: served from a copy on disk.
 //   saveFile(name, data, mime)   -> saved path / file name, or null if cancelled or it failed.
 //   photos           the user's imported photos (IndexedDB 'md27', store 'photos'), both modes.
 
 const TAURI = typeof window !== 'undefined' ? window.__TAURI__ : undefined;
+
+// call: 'state' | 'get' (new PFF data) | 'folder' (choose the PFF folder) | 'board' {text} | 'save' {name, base64}. board: My Board as last
+// saved on disk, or ''. folder: the PFF folder.
+const native = typeof window !== 'undefined' && window.__TRACKER__ ? window.webkit.messageHandlers.tracker : null;
+export const tracker = native && { ...window.__TRACKER__, call: (cmd, args) => native.postMessage({ cmd, ...args }) };
 
 export const isApp = !!TAURI;
 export const isMac = typeof navigator !== 'undefined' &&
@@ -106,6 +112,7 @@ export async function checkForUpdate(currentBuilt) {
 const IMG_HOSTS = /^https:\/\//i;
 export function img(url) {
   if (!url) return '';
+  if (tracker && IMG_HOSTS.test(url)) return `img/${encodeURIComponent(url)}`; // the app keeps a copy on disk
   if (!isApp || !IMG_HOSTS.test(url)) return url;
   const base = /Windows/i.test(navigator.userAgent) ? 'http://img.localhost/' : 'img://localhost/';
   return base + encodeURIComponent(url);
@@ -120,6 +127,9 @@ function toBase64(buf) {
 
 export async function saveFile(name, data, mime = 'application/octet-stream') {
   const blob = data instanceof Blob ? data : new Blob([data], { type: mime });
+  if (tracker) {
+    try { return await tracker.call('save', { name, base64: toBase64(await blob.arrayBuffer()) }); } catch (e) { return null; }
+  }
   if (isApp) {
     try {
       const base64 = toBase64(await blob.arrayBuffer());

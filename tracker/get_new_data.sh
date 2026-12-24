@@ -4,9 +4,13 @@
 # Here a fresh answer replaces the old file, but only once it passes the same checks; an empty or failed one never does,
 # nor does one that lost more than a tenth of its rows. The files it replaces stay in before-last-update until the next run.
 # Uses pff_lib.sh and your PFF key exactly as those scripts do. About 430 requests, so allow 10 minutes or more.
-# ONLY=receiving_depth/2026 in front of the command fetches just the tables whose file path holds that text.
-HERE="$(cd "$(dirname "$0")" && pwd)"; ROOT="${PFF_ROOT:-$(dirname "$HERE")}"
-. "$ROOT/pff_lib.sh" || { echo "pff_lib.sh is missing from $ROOT"; exit 1; }
+# The Player Tracker app runs this from its File menu and counts the lines that start with updated, failed and no rows yet.
+# By hand: bash get_new_data.sh. ONLY=receiving_depth/2026 in front of it fetches just the tables whose file path holds that text.
+HERE="$(cd "$(dirname "$0")" && pwd)"
+ROOT="${PFF_ROOT:-$HOME/Downloads/pff}"
+KEEP="${TRACKER_HOME:-$HOME/Library/Application Support/Player Tracker}"
+[ -e "$ROOT/pff_lib.sh" ] || { echo "pff_lib.sh is missing from $ROOT"; exit 1; }
+. "$ROOT/pff_lib.sh"
 if [ -z "$SEASON" ]; then SEASON=$(date +%Y); [ "$(date +%-m)" -lt 8 ] && SEASON=$((SEASON-1)); fi
 NFL_REGPO="1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,28,29,30,32"
 TABLES="offense/summary offense/blocking offense/pass_blocking offense/run_blocking
@@ -17,8 +21,9 @@ defense/summary defense/pass_rush defense/run defense/coverage defense/coverage_
 special/summary field_goal/summary kickoff/summary punting/summary return/summary"
 pff_key
 NEW="$(mktemp -d)"; trap 'rm -rf "$NEW"' EXIT
-OLD="$HERE/before-last-update"
-LOG="$HERE/update-log.txt"; echo "--- run $(date), season $SEASON" >> "$LOG"
+mkdir -p "$KEEP"
+OLD="$KEEP/before-last-update"
+LOG="$KEEP/update-log.txt"; echo "--- run $(date), season $SEASON" >> "$LOG"
 export ROOT NEW OLD LOG
 caffeinate -i -w $$ 2> /dev/null &   # the Mac stays awake until this is done
 
@@ -60,7 +65,7 @@ for l in ncaa nfl; do
   refresh "$API/v1/teams?league=$l&season=$SEASON" "extras/$l/$SEASON/teams.json.gz"
   refresh "$API/v1/teams/overview?league=$l&season=$SEASON" "extras/$l/$SEASON/teams_overview.json.gz"
 done | tee "$NEW/out.txt"
-weeks() { [ -e "$ROOT/extras/$1/$SEASON/teams.json.gz" ] && python3 "$HERE/recent_weeks.py" "$ROOT/extras/$1/$SEASON/teams.json.gz"; }
+weeks() { [ -e "$ROOT/extras/$1/$SEASON/teams.json.gz" ] && "${PYTHON:-python3}" "$HERE/recent_weeks.py" "$ROOT/extras/$1/$SEASON/teams.json.gz"; }
 NCAA_W="$(weeks ncaa)"; NFL_W="$(weeks nfl)"
 echo "College weeks: ${NCAA_W:-none}. NFL weeks: ${NFL_W:-none}."
 
@@ -78,8 +83,10 @@ jobs_list() {
     done
   done
 }
-jobs_list | grep -F -- "${ONLY:-/}" | xargs -P 5 -L 1 bash -c 'refresh "$1" "$2"' _ | tee -a "$NEW/out.txt"
+jobs_list | grep -F -- "${ONLY:-/}" > "$NEW/jobs.txt"
+echo "To fetch: $(($(wc -l < "$NEW/out.txt") + $(wc -l < "$NEW/jobs.txt"))) files."
+xargs -P 5 -L 1 bash -c 'refresh "$1" "$2"' _ < "$NEW/jobs.txt" | tee -a "$NEW/out.txt"
 n() { grep -c "^$1" "$NEW/out.txt"; }
 echo; echo "Done: $(n updated) files updated, $(n 'no rows yet') had no games, $(n failed) failed."
 [ "$(n failed)" -gt 0 ] && echo "The old files are still there for the ones that failed. See $LOG, or run this again later."
-echo "Now open the tracker: it reads the new files by itself."
+echo "The tracker reads the new files by itself when it opens."

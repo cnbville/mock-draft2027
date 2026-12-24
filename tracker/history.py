@@ -1,6 +1,6 @@
 """Turns the PFF folder into the player tracker's data (search index, player histories, leaderboards).
 
-  python3 tracker/history.py ~/Downloads/pff            writes ~/Downloads/pff/tracker/data
+  python3 tracker/history.py ~/Downloads/pff            writes to the Player Tracker app's folder (see home() below)
   options: --out DIR, --prospects app/data/prospects.json, --jobs N, --max-seconds N, --force
 
 Reads both kinds of file the downloads hold (.csv and .json.gz); when a table has both, the newer one counts.
@@ -42,6 +42,12 @@ BLOCKERS = {'T', 'G', 'C', 'TE', 'FB', 'HB'}
 
 # Each group: label, season tables, weekly table, and columns (key, short label, full name, decimals, table, field).
 # 'game' lists the columns kept for single games; those come from the group's first table.
+def home():
+    """Where the tracker keeps what it makes. Never the PFF folder: that one holds PFF's files and nothing else."""
+    mac = '~/Library/Application Support/Player Tracker'
+    return os.path.expanduser(os.environ.get('TRACKER_HOME') or (mac if sys.platform == 'darwin' else '~/.local/share/player-tracker'))
+
+
 def cols(table, *rows):
     return [(k, s, n, d, table, f or k) for k, s, n, d, f in rows]
 
@@ -605,7 +611,7 @@ def draft_class(out, links, people, teams):
     return res
 
 
-def write_class(out, prospects, app_data, people, teams):
+def write_class(root, out, prospects, app_data, people, teams):
     """class.json. Returns the links of the players in it, and what each college player has said he does after the season."""
     everyone = load_json(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'class-2027.json.gz'), []) or []
     known = {p['id'] for p in prospects}
@@ -613,7 +619,7 @@ def write_class(out, prospects, app_data, people, teams):
     # A public board can use a short first name: look him up again by the name on his roster.
     links.update(link_prospects([p for p in everyone if p['id'] in known and p['id'] not in links], people, teams))
     said = {links[p['id']]: [p['decision'][k] for k in ('status', 'date', 'source')] for p in everyone if p.get('decision') and p['id'] in links}
-    pool = draft_model.build(os.path.dirname(os.path.dirname(out)), out, app_data, links)
+    pool = draft_model.build(root, out, app_data, links)
     modelled = pool is not None
     pool = pool or prospects
     links = {p['id']: links[p['id']] for p in pool if p['id'] in links}
@@ -635,7 +641,7 @@ def write_class(out, prospects, app_data, people, teams):
     return links, said
 
 
-def combine(out, prospects_path):
+def combine(root, out, prospects_path):
     people, teams, seasons, problems = {}, {'ncaa': {}, 'nfl': {}}, [], []
     folders = []
     for lg in LEAGUES:
@@ -676,22 +682,28 @@ def combine(out, prospects_path):
              for p in people.values() if p['name']]
     index.sort(key=lambda r: -r[8])
     write_json(out + '/index.json', index)
-    links, said = write_class(out, load_json(prospects_path, []) or [], os.path.dirname(prospects_path), people, teams['ncaa']) if prospects_path else ({}, {})
+    links, said = write_class(root, out, load_json(prospects_path, []) or [], os.path.dirname(prospects_path), people, teams['ncaa']) if prospects_path else ({}, {})
     write_json(out + '/links.json', links)
     write_json(out + '/meta.json', {
         'version': VERSION, 'built': time.strftime('%Y-%m-%d %H:%M'), 'buckets': BUCKETS, 'players': len(index), 'seasons': seasons,
         'groups': {g: {'label': s['label'], 'cols': [list(c[:4]) for c in s['cols']], 'game': [c[0] for c in s['cols'] if c[0] in s['game']]}
                    for g, s in GROUPS.items()},
-        'teams': teams, 'decisions': said, 'problems': problems})
+        'teams': teams, 'decisions': said, 'problems': problems, 'recipe': recipe(out, prospects_path)})
     return len(index), len(links), problems
 
 
-def fresh_class(out):
-    """Is class.json newer than the model and the code that make it?"""
-    here = os.path.dirname(os.path.abspath(__file__))
-    made_from = [out + '/draft-model.json'] + [os.path.join(here, f) for f in ('history.py', 'draft_model.py', 'draft_features.py', 'class-2027.json.gz')]
-    c = out + '/class.json'
-    return os.path.exists(c) and all(os.path.getmtime(p) <= os.path.getmtime(c) for p in made_from if os.path.exists(p))
+def recipe(out, prospects_path):
+    """A stamp of what class.json is made from besides the PFF files: the model, the code, the players and the public boards. Not by the
+    files' dates: a new version of the app can hold files older than the class on this computer."""
+    here, app_data = os.path.dirname(os.path.abspath(__file__)), os.path.dirname(prospects_path or '')
+    d = hashlib.sha1()
+    for p in ([out + '/draft-model.json'] + [os.path.join(here, f) for f in ('history.py', 'draft_model.py', 'draft_features.py', 'class-2027.json.gz')]
+              + [prospects_path or ''] + [os.path.join(app_data, f) for f in ('meta.json', 'value_chart.json', 'combine_pct.json')]):
+        if os.path.isfile(p):
+            with open(p, 'rb') as f:
+                d.update(hashlib.sha1(f.read()).digest())
+        d.update(b'|')
+    return d.hexdigest()
 
 
 def main(argv=None):
@@ -704,7 +716,7 @@ def main(argv=None):
     a.add_argument('--force', action='store_true')
     o = a.parse_args(argv)
     root = os.path.abspath(os.path.expanduser(o.root))
-    out = os.path.abspath(os.path.expanduser(o.out)) if o.out else os.path.join(root, 'tracker', 'data')
+    out = os.path.abspath(os.path.expanduser(o.out or home() + '/data'))
     start, todo = time.time(), []
     for lg, (folder, _) in LEAGUES.items():
         years = {int(m.group(1)) for p in glob.glob('%s/%s/*/*' % (root, folder)) + glob.glob('%s/weekly/%s/*/*' % (root, folder))
@@ -713,7 +725,8 @@ def main(argv=None):
             old = load_json('%s/s/%s-%d/sum.json' % (out, lg, y)) or {}
             if o.force or old.get('sig') != signature(root, source_files(root, lg, y)):
                 todo.append((lg, y))
-    if not todo and fresh_class(out) and os.path.exists(out + '/meta.json') and (load_json(out + '/meta.json') or {}).get('version') == VERSION:
+    made = load_json(out + '/meta.json') or {}
+    if not todo and made.get('version') == VERSION and made.get('recipe') == recipe(out, o.prospects):
         print('Nothing new since the last update.')
         return 0
     if not todo and not glob.glob(out + '/s/*/sum.json'):
@@ -736,7 +749,7 @@ def main(argv=None):
     if left:
         print('%d still to read. Run it again.' % len(left))
         return 2
-    n, linked, problems = combine(out, o.prospects)
+    n, linked, problems = combine(root, out, o.prospects)
     print('%d players, %d linked to the 2027 draft class. %ds.' % (n, linked, time.time() - start))
     for p in problems:
         print('  Skipped a damaged file: ' + p)

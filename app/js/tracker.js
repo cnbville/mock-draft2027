@@ -86,7 +86,7 @@ export async function pffClass() {
 let loading = null;
 export function loadTracker() {
   loading ??= (async () => {
-    if (isApp) return null; // the Mac app can't read the folder yet
+    if (isApp) return null; // the free Mac app (src-tauri/) has no PFF data
     try {
       const meta = await get('meta.json');
       const [rows, links] = await Promise.all([get('index.json'), get('links.json')]);
@@ -96,6 +96,17 @@ export function loadTracker() {
     } catch (e) { return null; }
   })();
   return loading;
+}
+
+// What the Mac app is doing with the PFF files (its state in mac/main.swift), in plain words. '' when there is nothing to say.
+export function updateWords(s) {
+  const of = s.total ? `: ${s.done} of ${s.total}` : '';
+  if (s.phase === 'fetch') return `Getting new PFF data${of}`;
+  if (s.phase === 'read') return s.total ? `Reading your PFF files${of}` : 'Rating the draft class again';
+  if (s.phase === 'look') return 'Looking for new PFF files';
+  if (s.error) return s.error;
+  if (!s.fetched) return '';
+  return `${s.updated} files updated.${s.failed ? ` ${s.failed} could not be fetched, and their old files stay. Try again later.` : ''}`;
 }
 
 export const seasonsOf = p => [...p.fbs.map(season => ({ lg: 'fbs', season })), ...p.fcs.map(season => ({ lg: 'fcs', season })),

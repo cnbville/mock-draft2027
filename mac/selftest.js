@@ -1,0 +1,104 @@
+// Runs inside the test build (mac/selftest.swift): opens every screen with the PFF data on this Mac, runs simulations in the background worker,
+// tries what the page keeps on disk, and returns what it saw. Only counts and names of screens come back, no player data.
+const wait = ms => new Promise(done => setTimeout(done, ms));
+const until = async (test, ms = 20000) => {
+  const start = performance.now();
+  while (performance.now() - start < ms) {
+    try { if (await test()) return Math.round(performance.now() - start); } catch (e) { /* not there yet */ }
+    await wait(40);
+  }
+  return `not within ${ms / 1000} s`;
+};
+const app = (cmd, more) => window.webkit.messageHandlers.tracker.postMessage({ cmd, ...more });
+const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
+const out = { screens: {}, agent: navigator.userAgent, size: [innerWidth, innerHeight, devicePixelRatio] };
+
+out.loaded = await until(() => window.__md27);
+const D = window.__md27;
+const { loadTracker } = await import('/js/tracker.js');
+const { store } = await import('/js/store.js');
+const { photos } = await import('/js/platform.js');
+const T = await loadTracker();
+out.data = { opensOn: location.hash, pill: $('#datapill span').textContent, class: D.class_built, prospects: D.prospects.length, players: T?.index.length, seasons: T?.meta.seasons.length,
+  standings: D.teams.standings?.source, folder: window.__TRACKER__.folder };
+
+const pro = D.prospects[0].id, four = T.index.slice(0, 4).map(p => p.id);
+for (const [name, hash] of Object.entries({
+  players: 'players', history: `history/${four[0]}`, compare: `compare/${four}`, home: 'home', board: 'board', prospect: `player/${pro}`, mock: 'mock', mine: 'mine', teams: 'teams',
+  team: 'team/DAL', standings: 'standings', about: 'about' })) {
+  const errors = window.__errors.length;
+  location.hash = hash;
+  const box = () => $(name === 'prospect' ? '.v-player' : '#view > section');
+  const drawn = await until(() => box().innerText.length > 150 && !/Loading/.test(box().innerText) && (name === 'prospect' || document.body.dataset.route === hash.split('/')[0]));
+  await wait(1500);         // photos and logos come from the web
+  const pictures = $$('img').filter(i => i.complete && i.currentSrc && i.getBoundingClientRect().top < innerHeight);
+  out.screens[name] = { drawn, title: box().querySelector('h1, h2')?.innerText, letters: box().innerText.length, oops: !!$('.oops'), wide: document.documentElement.scrollWidth - innerWidth,
+    pictures: pictures.length, broken: pictures.filter(i => !i.naturalWidth).map(i => i.currentSrc).slice(0, 3), errors: window.__errors.slice(errors), shot: await app('shot', { name }) };
+}
+
+// The players page: search, and the statistics table
+location.hash = 'players';
+await until(() => $('[data-k="q"]') && $('.tk-count').innerText);
+const count = () => $('.tk-count').innerText;
+const all = count(), field = $('[data-k="q"]');
+const type = text => { field.value = text; field.dispatchEvent(new Event('input', { bubbles: true })); };
+type('smith ohio state');
+await until(() => count() !== all);
+out.search = { all, smith: count() };
+type('');
+$$('.tk-tabs button').find(b => /stat|leader/i.test(b.innerText))?.click();
+out.table = { drawn: await until(() => $('.tk-table tbody tr')), rows: $$('.tk-table tbody tr').length, count: count(), tabs: $$('.tk-tabs button').map(b => b.innerText) };
+await app('shot', { name: 'table' });
+
+// Fifteen players from everywhere in the list: every season and every game of each
+out.histories = { opened: 0, trouble: [] };
+for (let i = 0; i < 15; i++) {
+  const p = T.index[Math.floor(T.index.length * ((i * 0.618) % 1) ** 2)], errors = window.__errors.length;
+  location.hash = `history/${p.id}`;
+  const drawn = await until(() => $('#view h2.wide')?.innerText.toLowerCase().includes(p.name.toLowerCase().slice(-6)));
+  if (typeof drawn === 'number' && !$('.oops') && window.__errors.length === errors) out.histories.opened++;
+  else out.histories.trouble.push([p.id, drawn, window.__errors.slice(errors)]);
+}
+
+// A whole mock draft for one team, and the Excel file it exports
+location.hash = 'mock';
+await until(() => $('[data-act="start"]'));
+$('[data-act="clear"]').click();
+$('[data-team="DAL"]').click();
+$$('.dr-setup .seg button').find(b => b.innerText.trim() === 'Instant')?.click();
+$('[data-act="start"]').click();
+await until(() => $('[data-act="end"]') && $('[data-act="export"]'));
+await app('shot', { name: 'draft' });
+const from = performance.now();
+$('[data-act="end"]').click();
+await until(() => { $('[data-yes]')?.click(); return $('.dr-recap'); }, 120000);
+out.draft = { took: Math.round(performance.now() - from) };
+const toasts = () => $$('.toast').map(t => t.innerText).join(' | ');
+$('.dr-recap [data-act="export"]').click();
+out.draft.saved = await until(() => /Saved 257 picks/.test(toasts()), 30000);
+out.draft.said = toasts();
+await app('shot', { name: 'recap' });
+
+// Simulations run in a worker
+location.hash = 'sims';
+await until(() => $('#smGo'));
+$$('.sm-ctl button').find(b => b.innerText.trim() === '100')?.click();
+$('#smGo').click();
+out.simulations = { took: await until(() => $('.sm-out .prow'), 180000), tiles: $('.sm-out').innerText.slice(0, 160), players: $$('.sm-out .prow').length };
+await app('shot', { name: 'sims' });
+
+// What the page keeps: your board (with a copy on disk) and your photos. The test photo goes away again, and your board comes back.
+const had = store.exportJSON();
+store.add(pro);
+await photos.set('selftest', new Blob(['x']));
+await wait(1500);
+out.kept = { board: JSON.parse(store.exportJSON()).board.length, storage: Object.keys(localStorage), photo: !!(await photos.get('selftest')) };
+await photos.remove('selftest');
+store.importJSON(had);
+await wait(800);
+
+// Edit > Find puts you in the search box
+document.dispatchEvent(new CustomEvent('md:search'));
+out.find = document.activeElement?.id;
+out.errors = window.__errors;
+return out;

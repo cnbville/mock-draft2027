@@ -14,7 +14,7 @@ import { ht, wt, pct, posName, className, classShort, POS_ORDER } from '../ui/fm
 import { newDraft, advance, makePick, available, choices, explainPick, classRanks, buildPicks, declineCall, CLOCK } from '../draft.js';
 import { odds, survival } from '../ai/market.js';
 import { store } from '../store.js';
-import { needsOf, needWord, keyStats, nextOwnPick, tradeRow, quickRead, miniRow, nick, hitBand } from '../ui/draft-parts.js';
+import { needsOf, needWord, keyStats, nextOwnPick, tradeRow, quickRead, miniRow, nick, hitBand, exportDraft, EXPORT_TITLE } from '../ui/draft-parts.js';
 import { openTradeSheet, openCallSheet, answerCall, callText } from '../ui/draft-trade.js';
 import { recapView } from '../ui/draft-recap.js';
 
@@ -145,7 +145,7 @@ function start(el, D, teams, o) {
   store.setting('mockPace', o.pace);
   opts = { ...o };
   S = newDraft({ prospects: D.prospects, teams: D.teams, chart: D.value_chart, model: D.ai_model, market: D.trade_market,
-    userTeams: teams, allDeclare: o.allDeclare, trades: o.trades, seed: o.seed });
+    userTeams: teams, allDeclare: o.allDeclare, trades: o.trades, seed: o.seed, record: true });
   S.userTeamsAtStart = teams;
   S.seed = o.seed;
   S.paused = false;
@@ -238,6 +238,7 @@ function onClick(e, el, D) {
     case 'auto': { const c = choices(S, S.picks[S.next].owner, 1)[0]; if (c) userPick(c.i, 'user-auto'); break; }
     case 'trade': openTrade(); break;
     case 'calls': openCalls(0); break;
+    case 'export': exportDraft(D, S, opts); break;
     case 'new': confirm('Start a new draft?', 'This draft ends. Your board and settings stay.', 'New draft', () => { S = null; setup(el, D); }); break;
     case 'newas': { const t = b.dataset.team; S = null; setup(el, D, [t]); break; }
     default:
@@ -541,7 +542,7 @@ function paintCtrl() {
   if (!M || S.next >= S.picks.length) return;
   const mine = userTurn();
   const left = S.userTeams.size && nextOwnPick(S, S.userTeams, S.next) != null;
-  const btn = (act, text, cls = 'glass') => h`<button type="button" class="btn small ${cls}" data-act="${act}">${text}</button>`;
+  const btn = (act, text, cls = 'glass', title = '') => h`<button type="button" class="btn small ${cls}" data-act="${act}" ${raw(title ? `title="${title}"` : '')}>${text}</button>`;
   const out = [];
   if (S.calls.length) out.push(btn('calls', S.calls.length > 1 ? 'Answer the calls' : 'Answer the call', 'primary'));
   else if (mine) out.push(btn('auto', 'Let the AI pick for me', 'primary'));
@@ -552,6 +553,7 @@ function paintCtrl() {
   }
   out.push(btn('end', 'Sim to the end'));
   if (S.userTeams.size) out.push(btn('trade', 'Make a trade'));
+  if (S.next) out.push(btn('export', 'Export', 'ghost', EXPORT_TITLE));
   out.push(btn('new', 'New draft', 'ghost'));
   const html = String(h`${out}`);
   if (html !== M.lastBtns) { M.btns.innerHTML = html; M.lastBtns = html; }
@@ -729,6 +731,7 @@ function recap(el, D) {
   recapView(el, D, S, {
     onAgain: () => start(el, D, S.userTeamsAtStart ?? [], { ...opts, seed: randomSeed() }),
     onNew: () => { S = null; setup(el, D); },
+    onExport: () => exportDraft(D, S, opts ?? {}),
   });
 }
 

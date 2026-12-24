@@ -1,5 +1,5 @@
-"""Opens the app with the player tracker's data: updates the data if the PFF files changed, then serves both on
-this computer only (127.0.0.1) and opens the browser. Standard library only.
+"""Opens the app with the player tracker's data in a browser, for work on the code. The Mac app (mac/) does the same in its own
+window. Updates the data if the PFF files changed, then serves both on this computer only (127.0.0.1). Standard library only.
 
   python3 tracker/serve.py ~/Downloads/pff [--app DIR] [--port 8027] [--no-open]
 """
@@ -62,7 +62,7 @@ def main():
     history.main([root, '--prospects', os.path.join(o.app, 'data', 'prospects.json')])
     url = 'http://localhost:%d/#players' % o.port
     try:
-        s = server(os.path.abspath(o.app), os.path.join(root, 'tracker', 'data'), o.port)
+        s = server(os.path.abspath(o.app), history.home() + '/data', o.port)
     except OSError:
         print('The tracker is already open, or something else uses port %d. Opening %s' % (o.port, url))
         if not o.no_open:

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { record, search, applyFilters, sortRows, totals, seasonsOf, result, weekLabel, lowGood, near, oneOff, teamsIn, whereTest, conferences } from '../app/js/tracker.js';
+import { record, search, applyFilters, sortRows, totals, seasonsOf, result, weekLabel, lowGood, near, oneOff, teamsIn, whereTest, conferences, updateWords } from '../app/js/tracker.js';
 
 const teams = { ncaa: { 1: { name: 'Ohio State', confs: [[2014, 'Big Ten', 2]] }, 2: { name: 'Ohio', confs: [[2014, 'MAC', 1]] }, 3: { name: 'San José State', confs: [[2014, 'MWC', 1]] },
   4: { name: 'Texas', confs: [[2014, 'Big 12', 2], [2024, 'SEC', 2]] }, 5: { name: 'Texas Tech', confs: [[2014, 'Big 12', 2]] }, 6: { name: 'North Dakota State', confs: [[2014, 'Missouri Valley', 0], [2026, 'MWC', 1]] } },
@@ -97,4 +97,11 @@ test('the first click on a column shows the best players first', () => {
 test('labels', () => {
   assert.equal(result(21, 14), 'W 21-14'); assert.equal(result(0, 3), 'L 0-3'); assert.equal(result(null, 3), '');
   assert.equal(weekLabel('nfl', 32), 'Super Bowl'); assert.equal(weekLabel('fbs', 5), 'Week 5');
+});
+test('getting new PFF data: what the Mac app is doing, in plain words', () => {
+  assert.deepEqual([
+    { phase: 'idle' }, { phase: 'look' }, { phase: 'fetch', done: 0, total: 0 }, { phase: 'fetch', done: 12, total: 434 }, { phase: 'read', done: 2, total: 3 },
+    { phase: 'read', done: 0, total: 0 }, { phase: 'idle', fetched: true, updated: 345, failed: 0 }, { phase: 'idle', error: 'No key.' },
+  ].map(updateWords), ['', 'Looking for new PFF files', 'Getting new PFF data', 'Getting new PFF data: 12 of 434', 'Reading your PFF files: 2 of 3',
+    'Rating the draft class again', '345 files updated.', 'No key.']);
 });

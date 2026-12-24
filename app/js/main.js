@@ -24,6 +24,7 @@ import { useStats, fromPffModel } from './stats.js';
 import { store } from './store.js';
 import { initTracker } from './ui/tracker-parts.js';
 import { refreshCompareBar } from './ui/compare-bar.js';
+import { startPff } from './ui/pff-update.js';
 
 const FILES = ['prospects', 'teams', 'value_chart', 'hit_rates', 'combine_pct', 'meta', 'model_report', 'ai_model',
   'trade_market', 'art'];
@@ -191,13 +192,14 @@ function dataStatus() {
   return { short: `Draft data: ${date(built)}`, long: `Data built ${dateLong(built)} at ${String(built).slice(11, 16) || '–'}.` };
 }
 
-function setPill(ready) {
+function setPill(ready, busy) {
   const pill = $('#datapill');
   const st = dataStatus();
   pill.hidden = false;
   pill.classList.toggle('ready', !!ready);
-  pill.querySelector('span').textContent = ready ? 'New data ready, reload' : st.short;
-  pill.title = ready ? `Newer data (${ready}) was downloaded. Reload to use it.` : `${st.long} Open Model and data.`;
+  pill.classList.toggle('busy', !!busy);
+  pill.querySelector('span').textContent = ready ? 'New data ready, reload' : busy || st.short;
+  pill.title = ready ? 'Newer data is on this computer. Reload to use it.' : `${st.long} Open Model and data.`;
   pill.setAttribute('aria-label', ready ? 'New data ready. Reload to use it.' : `${st.short}. Open Model and data.`);
   pill.onclick = ready ? e => { e.preventDefault(); location.reload(); } : null;
 }
@@ -271,6 +273,14 @@ async function boot() {
   // warm up the other screens while the user looks at this one
   const idle = window.requestIdleCallback ?? (fn => setTimeout(fn, 600));
   idle(() => ['home', 'board', 'player', 'draft', 'mine', 'teams', 'sims', 'about'].forEach(m => loadMod(m).catch(() => {})));
+  startPff({
+    busy: text => { if (!updated) setPill(false, text); },
+    ready() {
+      updated = new Date().toISOString().slice(0, 10);
+      setPill(updated);
+      if (!$('pff-update')) toast('New PFF data is ready.', { ms: 9000, action: { label: 'Show it', run: () => location.reload() } });
+    },
+  });
   if (isApp) {
     checkForUpdate(D.meta.built).then(b => {
       if (!b) return;

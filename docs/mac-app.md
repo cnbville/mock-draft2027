@@ -1,5 +1,7 @@
 # The Mac app
 
+This is the free version, without PFF data. The app that reads the owner's PFF files is Player Tracker: `docs/player-tracker-app.md`.
+
 Mock Draft 2027 also runs as a Mac app. It is the same web app in `app/`, inside a small native window built with [Tauri 2](https://v2.tauri.app). The download should be about 10 to 15 MB (estimated: a Linux test build of the same app is 7 MB for one chip, and the Mac file holds both chips; check the first CI build). It works on macOS 11 (Big Sur) or newer, on Apple silicon and Intel Macs.
 
 ## How it works

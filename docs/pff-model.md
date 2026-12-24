@@ -2,7 +2,7 @@
 
 Chosen by Raichel on 2026-12-24 ("Rebuild the model on PFF"). It replaces the free-data model wherever the PFF files are (`~/Downloads/pff`). Without them the app runs on the free model (`docs/model-report.md`), as before.
 
-**It never goes in this repo.** `draft-model.json` and `class.json` hold numbers from licensed PFF data and live in `<pff folder>/tracker/data`. The code, the test results below and `tracker/class-2027.json.gz` (free rosters) are fine to publish.
+**It never goes in this repo.** `draft-model.json` and `class.json` hold numbers from licensed PFF data and live in the Player Tracker app's own folder, `~/Library/Application Support/Player Tracker/data`. The code, the test results below and `tracker/class-2027.json.gz` (free rosters) are fine to publish.
 
 ## What it does
 - `tracker/draft_features.py` turns a player's last two PFF seasons into 228 numbers: snaps, grades, rates, pressures, tackles, size, his team's grades and how many players his school sends to the draft.
@@ -70,14 +70,14 @@ Backtest with the test version, 60 simulations each (computed; real number in br
 - **Quarterbacks**: 5.0 of the 14.0 go in round 1, against 3.3 in real drafts. That comes from the class: the October boards put eight in the top 40. On the 2020 and 2023-2026 drafts the AI takes 13.2 where teams took 12.4. The boards of January and April decide it.
 
 ## Once a year, after the draft
-Needs `raw/` (`python3 pipeline/fetch.py`), Node, and numpy, scipy, pandas and scikit-learn. `PFF` is the PFF folder. Move `SEASON` and the years on first.
+Needs `raw/` (`python3 pipeline/fetch.py`), Node, and numpy, scipy, pandas and scikit-learn. `PFF` is the PFF folder, `DATA` the app's data folder (above). Move `SEASON` and the years on first.
 
 ```
 python3 pipeline/run_all.py                                  # players, the class list, the trade records
 python3 tracker/train_model.py $PFF --backtest 2020,2021,2023,2024,2025,2026 --out /tmp/x.json
 python3 pipeline/draft_inputs.py 2020 2021 2023 2024 2025 2026   # after trade_history.py: it reads the GMs' trade habits
 node tools/fit_pick_model.mjs --train 2020,2021,2023 --test 2024,2025,2026 --max-pick 2021:64 --l2 6 --l2-for 'again|QB:0.3' --final --out /tmp/ai.json
-python3 tracker/train_model.py $PFF --ai /tmp/ai.json --out $PFF/tracker/data/draft-model.json
+python3 tracker/train_model.py $PFF --ai /tmp/ai.json --out "$DATA/draft-model.json"
 python3 tracker/train_model.py $PFF --out /tmp/x.json --october <folder>   # only prints; needs the backtest files from above
 ```
 

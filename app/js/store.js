@@ -1,4 +1,7 @@
-// Your board, notes, grades, combine entries and standings edits. Saved in this browser, and exportable to a file.
+// Your board, notes, grades, combine entries and standings edits. Saved in this browser, and exportable to a file. The Player Tracker
+// app also keeps a copy on disk, used when the page's own storage is empty.
+import { tracker } from './platform.js';
+
 const KEY = 'mockdraft2027.v1';
 
 const empty = () => ({ board: [], tiers: {}, notes: {}, grades: {}, combine: {}, reports: {}, flags: {}, standings: {}, settings: {}, follow: [], away: [], names: {} });
@@ -21,14 +24,18 @@ function sync() {
 
 function load() {
   try {
-    const raw = localStorage.getItem(KEY);
+    const raw = localStorage.getItem(KEY) || tracker?.board;
     if (raw) return { ...empty(), ...JSON.parse(raw) };
   } catch (e) { /* private window or blocked storage: start empty */ }
   return empty();
 }
 
+let copying = 0;
 export function save() {
   try { localStorage.setItem(KEY, JSON.stringify(data)); } catch (e) { /* storage blocked */ }
+  if (!tracker) return;
+  clearTimeout(copying);
+  copying = setTimeout(() => tracker.call('board', { text: JSON.stringify(data) }).catch(console.error), 500);
 }
 
 export const store = {

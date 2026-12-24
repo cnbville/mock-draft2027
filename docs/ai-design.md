@@ -37,6 +37,16 @@ Tested by cutting the boards of 2020 and 2023 to 2026 to 150 names (PFF model, 1
 - Players off the short boards by the chance the draft model gives them, drafted by teams / in test drafts: 8% chance: 8% / 7%. 15%: 12% / 12%. 25%: 19% / 21%. 45%: 32% / 37%. 65%: 50% / 47%. 86%: 59% / 59%. In the 2027 class: 14%, 19%, 29%, 42%, 58% and 60% in test drafts.
 - Boards of 250 names or more switch this off. Past drafts with 300 names run as before (same picks, checked).
 
+## The export
+Asked for by Raichel on 2026-12-24, because the AI feels off: a file to look through together. The **Export** button in the draft room and on the recap saves the draft as an Excel file, finished or not.
+- **Picks**: every pick with the chance the team gave him, the reasons, and an empty column for your notes. **What they weighed**: the players each team had highest. **Trades**, **Your calls and offers**, **Teams** (records, needs, classes), **Class** (everyone who could go) and **About** (what every column means).
+- The score is cut into twelve parts, from the boards and the need to the day's luck (`PARTS` in `app/js/ai/why.js`). They add up to the number the AI decides with (tested).
+- The draft room keeps this while it picks (`record` in `app/js/draft.js`). It changes no pick, and the simulations leave it off.
+- With PFF files the export holds model ranks made from them, so it stays private. The About sheet says so.
+- Code: `app/js/draft-export.js`, tested in `tests/draft-export.test.js`.
+
+Picked by Claude, confirm later: the twelve parts; the top eight players per pick.
+
 ## How trades work
 - `app/js/ai/market.js` and `trades.js`.
 - Every team values picks on a chart fitted to 353 real draft-day trades 2011-2023 (computed; 10-90% of real prices 0.91-1.14 of the chart). Each team's GM slants that chart. 2028 picks count at 0.47 of a pick at their likely slot.

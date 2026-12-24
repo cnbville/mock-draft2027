@@ -4,6 +4,7 @@ import datetime
 import gzip
 import json
 import os
+import subprocess
 import sys
 import tempfile
 import threading
@@ -34,7 +35,8 @@ class Tracker(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         r = self.root = self.tmp.name
-        self.out = r + '/tracker/data'
+        self.out = r + '/home/data'
+        os.environ['TRACKER_HOME'] = r + '/home'
         # Season file labels the player with his all-star team, as PFF does; a CSV holds everything as text.
         os.makedirs(r + '/ncaa-fbs/receiving_summary')
         rows = [rec(7, 'Al Pha Jr.', 'EAST', 900, 20, 300), rec(8, 'Star Only', 'EAST', 900, 2, 10)]
@@ -55,6 +57,7 @@ class Tracker(unittest.TestCase):
             json.dump([{**facts, 'id': 55, 'group': 'WR'}, {**facts, 'id': 56, 'group': 'QB'}], f)
 
     def tearDown(self):
+        os.environ.pop('TRACKER_HOME', None)
         self.tmp.cleanup()
 
     def run_it(self):
@@ -114,6 +117,19 @@ class Tracker(unittest.TestCase):
         self.assertEqual(os.stat(self.out + '/s/nfl-2026/sum.json').st_mtime_ns, nfl)
         self.assertNotEqual(os.stat(self.out + '/s/fbs-2025/sum.json').st_mtime_ns, fbs)
 
+    def test_new_boards_or_a_new_app_make_the_class_again(self):
+        """Also when the app's files are older than the class on this Mac, as they are in a newly downloaded app."""
+        built = lambda: os.stat(self.out + '/class.json').st_mtime_ns
+        self.run_it()
+        first = built()
+        self.assertEqual(self.run_it(), 0)
+        self.assertEqual(built(), first)                                        # nothing new: nothing made
+        with open(self.root + '/meta.json', 'w') as f:
+            f.write('{"boards": "January"}')                                    # p.json's folder is the app's data folder here
+        os.utime(self.root + '/meta.json', (1, 1))
+        self.assertEqual(self.run_it(), 0)
+        self.assertNotEqual(built(), first)
+
     def test_newer_file_wins_and_damage_is_reported(self):
         gz(self.root + '/ncaa-fbs/receiving_summary/2025.json.gz', {'receiving_summary': [rec(7, 'Al Pha Jr.', 'OSU', 1, 30, 999)]})
         os.utime(self.root + '/ncaa-fbs/receiving_summary/2025.csv', (1, 1))
@@ -127,6 +143,31 @@ class Tracker(unittest.TestCase):
         g = [{'week': 13, 'start': '2026-11-25'}, {'week': 18, 'start': '2026-12-12'}, {'week': 18, 'start': '2027-01-03'}, {'week': 20, 'start': '2027-01-12'},
              {'week': -2, 'start': '2026-12-20'}]
         self.assertEqual(recent_weeks.recent(g, datetime.date(2026, 12, 24)), [18])
+
+    def test_weekly_update(self):
+        """get_new_data.sh with a made-up PFF: the Mac app counts its lines, and only PFF's files land in the PFF folder."""
+        with open(self.root + '/pff_lib.sh', 'w') as f:
+            f.write('''API=none; export API
+pff_key() { echo "Key works."; }
+saved_check() { gzip -t "$1" 2> /dev/null && echo ok || echo bad; }
+fetch() {
+  local rows='{"player_id":1}'
+  case "$2" in *nfl/return*) return;; *teams.json.gz) rows='{"week":3,"start":"%sT00:00:00Z"}';; esac
+  mkdir -p "$(dirname "$2")"; echo "{\\"games\\":[$rows]}" | gzip > "$2"
+}
+export -f saved_check fetch
+''' % datetime.date.today())
+        was = set(os.listdir(self.root))
+        script = os.path.join(os.path.dirname(serve.__file__), 'get_new_data.sh')
+        run = lambda: subprocess.run(['bash', script], env={**os.environ, 'PFF_ROOT': self.root, 'SEASON': '2031', 'ONLY': 'return', 'PYTHON': sys.executable},
+                                     stdin=subprocess.DEVNULL, capture_output=True, text=True).stdout.splitlines()
+        run()
+        lines = run()
+        total = int(next(x for x in lines if x.startswith('To fetch: ')).split()[2])
+        kinds = [next(k for k in ('updated ', 'failed ', 'no rows yet ') if x.startswith(k)) for x in lines if x.startswith(('updated ', 'failed ', 'no rows yet '))]
+        self.assertEqual((total, len(kinds), kinds.count('failed ')), (10, 10, 2))      # 4 lists, and season and week 3 at three levels
+        self.assertEqual(set(os.listdir(self.root)) - was, {'home', 'ncaa-fcs'})
+        self.assertTrue(os.path.exists(self.root + '/home/before-last-update/weekly/ncaa-fbs/return_summary/2031/week-3.json.gz'))
 
     def test_server_stays_inside_its_folders(self):
         self.run_it()

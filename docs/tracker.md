@@ -1,18 +1,18 @@
 # The player tracker
 
-Asked for by Raichel on 2026-12-24: a college player tracker with complete history, fed by weekly PFF downloads. The mock draft stays.
+Asked for by Raichel on 2026-12-24: a college player tracker with complete history, fed by weekly PFF downloads. The mock draft stays. It runs as a normal Mac app: `docs/player-tracker-app.md`.
 
 - **Data**: the PFF folder (`~/Downloads/pff`). College (FBS and FCS) from 2014, NFL from 2006. PFF uses one player id across college and the NFL, so a career is one page.
-- **It never goes in this repo.** The repo is public and the data is licensed. `tracker/history.py` writes to `<pff folder>/tracker/data`; the local server hands that out under `/local/`. Tests use made-up players.
-- **Weekly**: `Get new PFF data.command` fetches this season again, then `Open Player Tracker.command` reads what changed and opens the app. The older `get_pff*.sh` scripts never replace a saved file, so they miss new games in a season table or a bowl week that was saved early. The files it replaces are kept in `tracker/before-last-update/` until the next run, and an answer with fewer than 90% of the players of the old file is refused. The PFF key comes from the Mac's Keychain (`AFM-PFF`), so it only runs on the Mac itself. PFF cuts off its biggest college tables at times (seen 2026-12-24 on receiving by depth, 37 MB); the command then asks for the same table as a spreadsheet export, which is smaller. In Terminal, `ONLY=receiving_depth "./Get new PFF data.command"` fetches only the tables whose path holds that text.
+- **It never goes in this repo.** The repo is public and the data is licensed. `tracker/history.py` writes to the app's own folder, `~/Library/Application Support/Player Tracker/data` (`TRACKER_HOME` changes the folder before `data`). The page finds it under `/local/`, from the app or from `npm start`. Tests use made-up players.
+- **Weekly**: **Get new PFF data** in the app (`tracker/get_new_data.sh`) fetches this season again and reads what changed. The older `get_pff*.sh` scripts never replace a saved file, so they miss new games in a season table or a bowl week that was saved early. The files it replaces are kept in `before-last-update/`, next to `data`, until the next run, and an answer with fewer than 90% of the players of the old file is refused. The PFF key comes from the Mac's Keychain (`AFM-PFF`), so it only runs on the Mac itself. PFF cuts off its biggest college tables at times (seen 2026-12-24 on receiving by depth, 37 MB); the script then asks for the same table as a spreadsheet export, which is smaller. In Terminal, `ONLY=receiving_depth bash tracker/get_new_data.sh` fetches only the tables whose path holds that text.
 - **Dates**: PFF's kickoff times are UTC. `us_day()` in `history.py` turns them into the day in the US, so a Saturday night game is on Saturday.
 - **Screens**: `#players` (names), `#players/stats` (stats), `#players/following`, `#history/PFF_ID`, `#compare/PFF_ID,PFF_ID` (side by side). Code: `app/js/tracker.js`, `app/js/views/players.js`, `app/js/views/history.js`.
 - **Schools**: PFF relabels a player's whole season with his all-star team. His school is taken from the weekly files. The all-star game stays in PFF's season totals, and the page says so.
-- **Installing**: copy `app/` and the files in `tracker/` into `<pff folder>/tracker/`, and `draft-model.json` into `<pff folder>/tracker/data/`.
+- **Installing**: build a new `.dmg` (`mac/build.sh --dmg`) and drag the app over the old one. The data stays. The app makes the 2027 class again when the model, the boards or the code that scores it changed.
 
 Picked by Claude, confirm later: Players opens first when the data is there; the starting minimums in Stat search (`START` in `tracker.js`); which PFF columns are kept (`GROUPS` in `history.py`).
 
-Not done: the Mac app (Tauri) can't read the folder yet. PFF tables not used yet: screens and play action, slot detail, run direction, who covered whom, team tables.
+Not done: PFF tables not used yet: screens and play action, slot detail, run direction, who covered whom, team tables.
 
 ## Team and conference filters
 In the player search and in Search by stats (agreed by Raichel, 2026-12-24). Both look at one season at a time, because players transfer and schools move.

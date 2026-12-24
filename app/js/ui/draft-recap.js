@@ -8,11 +8,11 @@ import { pill, src, seg } from './parts.js';
 import { ordinal, date } from './fmt.js';
 import { img as platformImg, saveFile, photos } from '../platform.js';
 import { classGrades, classRanks, udfaRush } from '../draft.js';
-import { tradeRow, miniRow, nick } from './draft-parts.js';
+import { tradeRow, miniRow, nick, EXPORT_TITLE } from './draft-parts.js';
 
 const ROUND_NAMES = ['Round 1', 'Round 2', 'Round 3', 'Round 4', 'Round 5', 'Round 6', 'Round 7'];
 
-export function recapView(el, D, S, { onAgain, onNew }) {
+export function recapView(el, D, S, { onAgain, onNew, onExport }) {
   const grades = classGrades(S);
   const udfa = S.udfa ?? (S.udfa = udfaRush(S));
   const rank = classRanks(S);
@@ -43,6 +43,7 @@ export function recapView(el, D, S, { onAgain, onNew }) {
     </div>`;
   };
 
+  const exportBtn = h`<button type="button" class="btn glass" data-act="export" title="${EXPORT_TITLE}">Export this draft</button>`;
   const yours = t => {
     const g = grades[t];
     const best = g.picks.map(p => ({ p, d: p.overall - rank.get(p.player) })).sort((a, b) => b.d - a.d)[0];
@@ -51,8 +52,8 @@ export function recapView(el, D, S, { onAgain, onNew }) {
       <h2 class="wide" data-tip="class grade">${g.grade}<small> ${ordinal(place.get(t))} of 32</small></h2>
       <p class="muted">${g.picks.length} pick${g.picks.length === 1 ? '' : 's'}.${best && best.d > 0 ? ` Best value: ${D.prospects[best.p.player].name} at pick ${best.p.overall}, ${best.d} spots after his class rank.` : ''}</p>
       <p class="note">The grade weighs the value of the players taken (by class rank) against the value of the picks spent, ranked against the other 31 classes. ${src('computed', 'Value chart from career AV per pick, 2000-2019')} A quick read, not a forecast.</p>
-      <div class="dr-row"><button type="button" class="btn primary" data-act="save">Save image</button><button type="button" class="btn glass" data-act="again">Run it back</button><button type="button" class="btn glass" data-act="new">New draft</button></div>
-      <p class="note">Run it back starts a new draft with the same teams and options and a new seed.</p>
+      <div class="dr-row"><button type="button" class="btn primary" data-act="save">Save image</button>${exportBtn}<button type="button" class="btn glass" data-act="again">Run it back</button><button type="button" class="btn glass" data-act="new">New draft</button></div>
+      <p class="note">Run it back starts a new draft with the same teams and options and a new seed. The export is an Excel file: every pick and trade with what each team weighed, and a column for your notes.</p>
     </div>`;
   };
 
@@ -67,7 +68,7 @@ export function recapView(el, D, S, { onAgain, onNew }) {
   el.innerHTML = String(h`<div class="room" aria-hidden="true"><i></i><i></i><i></i></div>
     <div class="page below-top dr-recap">
       <header class="dr-rhead"><div><p class="label">Draft recap · seed ${S.seed ?? ''}</p><h1 class="screen-title wide">${mine.length ? 'Your 2027 class' : 'The 2027 draft'}</h1></div>
-        ${mine.length ? '' : h`<div class="dr-row"><button type="button" class="btn primary" data-act="again">Run it back</button><button type="button" class="btn glass" data-act="new">New draft</button></div>`}</header>
+        ${mine.length ? '' : h`<div class="dr-row"><button type="button" class="btn primary" data-act="again">Run it back</button>${exportBtn}<button type="button" class="btn glass" data-act="new">New draft</button></div>`}</header>
       ${mine.length ? h`<section class="dr-hero">
         <div class="dr-storywrap">${mine.length > 1 ? h`<div data-teamseg></div>` : ''}<div data-story>${story(focus)}</div></div>
         <div data-yours>${yours(focus)}</div>
@@ -116,6 +117,7 @@ export function recapView(el, D, S, { onAgain, onNew }) {
     if (!b) return;
     if (b.dataset.act === 'again') onAgain();
     else if (b.dataset.act === 'new') onNew();
+    else if (b.dataset.act === 'export') onExport();
     else if (b.dataset.act === 'save') {
       b.disabled = true;
       try {

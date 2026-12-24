@@ -174,3 +174,16 @@
   .cmpbar-go{margin-left:auto}
   .has-cmpbar #view{padding-bottom:140px}
 }
+
+/* Getting new PFF data (ui/pff-update.js), only in the Player Tracker Mac app */
+pff-update{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;min-height:32px;font-size:14px;color:var(--fg2);font-variant-numeric:tabular-nums}
+pff-update:not(:defined){display:none}
+pff-update .bad{color:#ffb4ae}
+.pffbar{flex:none;width:min(260px,40vw);height:6px;border-radius:9px;background:rgba(255,255,255,.12);overflow:hidden}
+.pffbar i{display:block;height:100%;border-radius:9px;background:var(--good);transition:width .4s var(--ease)}
+.pffbar.wait i{animation:pffwait 1.4s ease-in-out infinite alternate}
+@keyframes pffwait{from{transform:translateX(0)}to{transform:translateX(234%)}}
+.datapill.busy{font-variant-numeric:tabular-nums}
+.datapill.busy i{animation:pffdot 1.1s ease-in-out infinite alternate}
+@keyframes pffdot{to{opacity:.25}}
+@media (prefers-reduced-motion:reduce){.pffbar.wait i,.datapill.busy i{animation:none}}

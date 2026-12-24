@@ -107,7 +107,9 @@ export function tryMarket(state) {
     executeTrade(state, d.b, s, [d.j, ...pkg.extras], [k, ...pkg.back],
       d.bm.isQB ? 'moved up for a quarterback' : d.sa.loss < 0.5 * d.sa.gap ? 'moved down from a deep tier' : '');
     state.picks[k].target = d.bm.target;
-    return state.tradeLog.at(-1);
+    // What both sides were after, for the export: the most the buyer would pay, the least the seller took (each on its own chart), and the
+    // chance the buyer's player would have been gone by its own pick.
+    return Object.assign(state.tradeLog.at(-1), { target: d.bm.target, most: d.bm.max, least: d.sa.ask, risk: d.bm.risk });
   }
   return null;
 }

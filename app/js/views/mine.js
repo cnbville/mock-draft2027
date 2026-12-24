@@ -84,7 +84,7 @@ export function view(el, D) {
     const name = `my-board-${new Date().toISOString().slice(0, 10)}.json`;
     let res = null;
     try { res = await saveFile(name, text, 'application/json'); } catch (e) { res = null; }
-    toast(typeof res === 'string' ? `Saved to ${res}.` : 'Your board was saved as a file.', { action: { label: 'Show as text', run: () => showText(text) } });
+    toast(res ? `Saved as ${res}.` : 'No file was saved.', { action: { label: 'Show as text', run: () => showText(text) } });
   };
 
   const showText = text => {

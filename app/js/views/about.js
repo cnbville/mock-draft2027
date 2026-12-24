@@ -6,6 +6,8 @@
 // bars plus every percentage); the public boards used with their dates and weights; the AI draft settings (TUNING);
 // every data source with its date; and a note about the app.
 
+import { tracker } from '../platform.js';
+import { loadTracker } from '../tracker.js';
 import { fromPff, fromPffModel } from '../stats.js';
 import { h, on, reduceMotion } from '../ui/dom.js';
 import { src, statTiles, outcomeBar, outcomeLegend } from '../ui/parts.js';
@@ -140,8 +142,15 @@ export function view(el, D) {
       { value: boards.length, label: 'Public big boards' },
     ], { cols: 4 })}
 
-    <nav class="ab-toc" aria-label="On this page">${[['ab-ai', 'How the AI drafts'], ['ab-model', 'Draft model'], ['ab-value', 'Pick values'], ['ab-hits', 'Hit rates'], ['ab-boards', 'Boards'], ['ab-settings', 'AI settings'], ['ab-sources', 'Sources'], ['ab-app', 'About the app']]
+    <nav class="ab-toc" aria-label="On this page">${[...(tracker ? [['ab-pff', 'Your PFF data']] : []), ['ab-ai', 'How the AI drafts'], ['ab-model', 'Draft model'], ['ab-value', 'Pick values'], ['ab-hits', 'Hit rates'], ['ab-boards', 'Boards'], ['ab-settings', 'AI settings'], ['ab-sources', 'Sources'], ['ab-app', 'About the app']]
       .map(([id, l]) => h`<a href="#about" data-to="${id}">${l}</a>`)}</nav>
+
+    ${tracker ? h`<section class="ab-sec" id="ab-pff">
+      <h2>Your PFF data</h2>
+      <div class="surface panel ab-prose ab-pff"><p data-through>Read from ${tracker.folder}.</p>
+        <p class="note">The app looks for new files in that folder every time it opens. Get new PFF data fetches this season from PFF again, once a week in season.</p>
+        <div class="ab-pffacts"><pff-update></pff-update><button type="button" class="btn small ghost" data-folder>Choose another folder</button></div></div>
+    </section>` : ''}
 
     <section class="ab-sec" id="ab-ai">
       <h2>How the AI drafts and trades</h2>
@@ -162,7 +171,7 @@ export function view(el, D) {
       </div>
       <div class="surface panel ab-prose ab-short"><h3>Where it falls short</h3><ul>
         <li>It rarely puts the exact player with the exact team. Real teams act on visits and medicals the AI can't see.</li>
-        ${m.pff ? h`<li>It takes many quarterbacks from this class: about 15 in our test drafts, where real drafts took 7 to 15 a year since 2015, 11 on average. The public boards put eight in the top 40, and the model expects five of them to enter. ${src('computed', 'From 60 test drafts')}</li>`
+        ${m.pff ? h`<li>It takes many quarterbacks from this class: about 14 in our test drafts, where real drafts took 7 to 15 a year since 2015, 11 on average. The public boards put six in the top 40 who have not said they stay in school. ${src('computed', 'From 40 test drafts')}</li>`
           : h`<li>Big reaches and falls still happen a bit more often than in real drafts.</li>`}
         <li>The 2022 draft has no usable public board, and 2021's covers only the top 130.</li>
       </ul></div>
@@ -231,7 +240,8 @@ export function view(el, D) {
     <section class="ab-sec" id="ab-app">
       <h2>About this app</h2>
       <div class="surface panel ab-prose"><ul>
-        <li>The Mac app downloads the newest data from GitHub each time it opens. Offline, it keeps working with the last copy.</li>
+        <li>${tracker ? 'Your PFF files are read on this Mac and never leave it. The mock draft\'s boards and team data come with the app.'
+          : 'The Mac app downloads the newest data from GitHub each time it opens. Offline, it keeps working with the last copy.'}</li>
         <li>Player photos and college logos load from ESPN and are saved in the app after the first load. NFL logos come with the app. You can add your own photo of any player on his page.</li>
         <li>Your board, notes and grades stay on this computer.</li>
         <li>Not affiliated with the NFL, ESPN, any team or any of the big boards.</li>
@@ -239,6 +249,13 @@ export function view(el, D) {
     </section>
   </div>`);
 
+  if (tracker) {
+    on(el, 'click', '[data-folder]', () => tracker.call('folder'));
+    loadTracker().then(T => {
+      const line = el.querySelector('[data-through]');
+      if (T && line) line.textContent = `Games through ${dateLong(T.meta.seasons.reduce((a, s) => (s.through > a ? s.through : a), ''))}. Read from ${tracker.folder}.`;
+    });
+  }
   const off = on(el, 'click', '.ab-toc a', (e, a) => {
     e.preventDefault();
     const t = el.querySelector(`#${a.dataset.to}`);

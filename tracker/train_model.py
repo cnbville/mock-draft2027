@@ -27,6 +27,7 @@ HERE = Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE), str(HERE.parent / 'pipeline')]
 import draft_features as F  # noqa: E402
 import draft_model as DM  # noqa: E402
+import history  # noqa: E402
 from common import norm_college, norm_name  # noqa: E402
 
 FIRST, LAST, TEST = 2015, DM.SEASON, 2024
@@ -35,7 +36,7 @@ AGE = ('seasons', 'left')      # left out of "is he drafted": only good undercla
 
 class Data:
     def __init__(self, root, raw, data=None):
-        data = data or root + '/tracker/data'
+        data = data or history.home() + '/data'
         self.S = F.Seasons(root, data).read(range(FIRST - 1, LAST + 1))
         self.index = {r[0]: r for r in F.load(data + '/index.json')}
         self.teams = {int(k): v['name'] for k, v in F.load(data + '/meta.json')['teams']['ncaa'].items()}

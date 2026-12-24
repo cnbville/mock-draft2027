@@ -164,6 +164,7 @@ export function initSearch(D) {
       open();
     }
   });
+  document.addEventListener('md:search', open);      // the Mac app's Edit menu
   input.placeholder = 'Search players and teams';
   btn?.setAttribute('aria-label', 'Search players and teams');
   if (btn && !btn.innerHTML.trim()) btn.innerHTML = String(icon('search'));

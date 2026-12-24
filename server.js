@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const local = path.resolve((process.env.TRACKER_DATA || '~/Downloads/pff/tracker/data').replace(/^~/, os.homedir())); // the player tracker's data, outside the repo
+const local = path.resolve((process.env.TRACKER_DATA || '~/Library/Application Support/Player Tracker/data').replace(/^~/, os.homedir())); // the player tracker's data, outside the repo
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), 'app');
 const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml',
   '.webp': 'image/webp', '.png': 'image/png', '.jpg': 'image/jpeg', '.woff2': 'font/woff2', '.ttf': 'font/ttf', '.ico': 'image/x-icon',

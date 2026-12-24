@@ -122,3 +122,7 @@
   .v-about .ab-hrow{grid-template-columns:62px 58px minmax(0,1fr)}
   .v-about .ab-hhead{letter-spacing:.02em}
 }
+
+/* Your PFF data: only in the Player Tracker Mac app */
+.v-about .ab-pff{display:grid;gap:10px}
+.v-about .ab-pffacts{display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px}

@@ -63,8 +63,8 @@ def team_grades(root, year):
 class Seasons:
     """Every college season in the converted tables, read once per year."""
 
-    def __init__(self, root, data=None):
-        self.root, self.data = root, data or os.path.join(root, 'tracker', 'data')
+    def __init__(self, root, data):
+        self.root, self.data = root, data
         self.cols = {g: [c[0] for c in s['cols']] for g, s in load(self.data + '/meta.json')['groups'].items()}
         self.players = defaultdict(dict)   # id -> {season: line}
 

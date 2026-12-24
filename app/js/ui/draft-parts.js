@@ -6,11 +6,18 @@ import { h, raw } from './dom.js';
 import { logo, teamArt } from './art.js';
 import { face } from './face.js';
 import { pill, src } from './parts.js';
-import { ht, num, pct, posName, posPlural, classShort } from './fmt.js';
+import { ht, num, pct, plural, posName, posPlural, classShort } from './fmt.js';
 import { classRanks } from '../draft.js';
 import { assetValue, label } from '../ai/market.js';
+import { draftFile } from '../draft-export.js';
+import { fileName } from '../export.js';
+import { save } from './export.js';
 
 export const nick = abbr => teamArt(abbr).nick;
+// The draft as an Excel file, finished or not. opts: what it started with
+export const EXPORT_TITLE = 'Every pick and trade with what each team weighed, as an Excel file with a column for your notes.';
+export const exportDraft = (D, S, opts) => save(fileName('mock draft', `seed ${S.seed}`), draftFile(D, S, opts), plural(S.next, 'pick'));
+
 export const cap = s => String(s).charAt(0).toUpperCase() + String(s).slice(1);
 
 // A team's needs from teams.json (computed from contracts, snaps and depth), biggest first: [[group, 0..1], ...]

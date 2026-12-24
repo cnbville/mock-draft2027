@@ -144,7 +144,7 @@ Things real draft rooms have that tonight's build leaves for later:
 - Pick ownership comes from trade data that ends in April 2026, plus a small hand table.
 
 ## PFF (2026-12-24)
-The player tracker (`docs/tracker.md`) and the draft model rebuilt on the owner's PFF files (`docs/pff-model.md`). Both run from the owner's Mac; the data never enters this repo.
+The player tracker (`docs/tracker.md`) and the draft model rebuilt on the owner's PFF files (`docs/pff-model.md`). Both run on the owner's Mac, in the Player Tracker app (`docs/player-tracker-app.md`); the data never enters this repo.
 
 Raichel agreed to this order on 2026-12-24:
 1. Side by side for up to four players. Done.
@@ -153,7 +153,9 @@ Raichel agreed to this order on 2026-12-24:
 4. Fresh public boards in January, once players have declared. Then also take out who stayed in school. The second half was done early, on 2026-12-24: 82 declared and 139 stay so far, 19 of them ranked on the public boards. The rest is planned for 22 January 2027, with a second look on 31 January for players in the championship game. Steps:
    - Copy each new board to `data/boards/` (one CSV per board and date), list it in `BOARDS` in `pipeline/build_app.py`, then run `fetch.py --fresh` and `run_all.py`.
    - Bring `data/decisions-2027.csv` up to date (name, school, in or out, date, source). After the deadline, who is on neither list stays in school unless his seasons are up.
-   - Copy `app/data/` and `tracker/class-2027.json.gz` to the tracker folder on the Mac. `history.py` then scores the class again.
+   - Build a new `.dmg` (`docs/player-tracker-app.md`) and give it to Raichel. The app scores the class again by itself the first time it opens.
+
+Next: Raichel says the draft AI feels off (2026-12-24). The mock draft now exports to Excel with what every team weighed (`docs/ai-design.md`, "The export"). Look at that file together, then decide what to change.
 
 ## Build status (2026-10-15)
 
