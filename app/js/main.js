@@ -15,6 +15,7 @@ import { initArt } from './ui/art.js';
 import { initFaces } from './ui/face.js';
 import { install } from './ui/parts.js';
 import { initSearch } from './ui/search.js';
+import { initTips } from './ui/tip.js';
 import { date, dateLong } from './ui/fmt.js';
 import { fetchGames } from './standings.js';
 import { refreshStandings, standingsLine } from './live.js';
@@ -242,6 +243,7 @@ async function boot() {
   initTracker(D);
   await initFaces();
   install();
+  initTips();
   initSearch(D);
   setPill(false);
   renderFoot();

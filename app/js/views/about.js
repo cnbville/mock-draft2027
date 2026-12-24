@@ -196,10 +196,10 @@ export function view(el, D) {
     <section class="ab-sec" id="ab-hits">
       <h2>Hit rates by pick <small>${src('computed', '2000-2021 drafts')}</small></h2>
       <p class="lede">What players taken in each range of picks became.</p>
-      <dl class="ab-defs">${OUTCOMES.map(([k, l]) => h`<div><dt><i class="o-${k}"></i>${l}</dt><dd>${hr.definitions?.[k] ?? ''}</dd></div>`)}</dl>
+      <dl class="ab-defs">${OUTCOMES.map(([k, l]) => h`<div data-outcome="${l}"><dt><i class="o-${k}"></i>${l}</dt><dd>${hr.definitions?.[k] ?? ''}</dd></div>`)}</dl>
       <div class="surface ab-hits">
-        <div class="ab-hrow ab-hhead" aria-hidden="true"><span>Picks</span><span>Players</span><span>Outcome</span>${hr.outcomes.map(o => h`<span class="pc">${(OUTCOMES.find(x => x[0] === o) ?? [o, o])[1]}</span>`)}</div>
-        ${hr.bands.map(b => h`<div class="ab-hrow"><span><b>${b.lo}–${b.hi}</b></span><span>${int(b.n)}</span>${outcomeBar(b.rates)}${hr.outcomes.map(o => h`<span class="pc">${pct(b.rates[o])}</span>`)}</div>`)}
+        <div class="ab-hrow ab-hhead" aria-hidden="true"><span data-tip="about.picks">Picks</span><span data-tip="about.players">Players</span><span data-tip="outcomes">Outcome</span>${hr.outcomes.map(o => h`<span class="pc" data-tip="${(OUTCOMES.find(x => x[0] === o) ?? [o, o])[1]}">${(OUTCOMES.find(x => x[0] === o) ?? [o, o])[1]}</span>`)}</div>
+        ${hr.bands.map(b => h`<div class="ab-hrow"><span data-tip="about.picks"><b>${b.lo}–${b.hi}</b></span><span data-tip="about.players">${int(b.n)}</span>${outcomeBar(b.rates)}${hr.outcomes.map(o => h`<span class="pc" data-tip="${(OUTCOMES.find(x => x[0] === o) ?? [o, o])[1]}">${pct(b.rates[o])}</span>`)}</div>`)}
       </div>
       ${outcomeLegend()}
       <p class="note">${src('computed', hr.source)}</p>
@@ -207,7 +207,7 @@ export function view(el, D) {
 
     <section class="ab-sec" id="ab-boards">
       <h2>Public boards used</h2>
-      <div class="ab-boards">${boards.map(b => h`<div class="surface ab-board"><b>${b.label}</b><span>${/^\d{4}-\d{2}-\d{2}$/.test(b.date) ? `As of ${dateLong(b.date)}` : b.date}</span><span>Weight ${b.weight} in the consensus</span>${src('published')}</div>`)}</div>
+      <div class="ab-boards">${boards.map(b => h`<div class="surface ab-board"><b>${b.label}</b><span>${/^\d{4}-\d{2}-\d{2}$/.test(b.date) ? `As of ${dateLong(b.date)}` : b.date}</span><span data-tip="about.weight">Weight ${b.weight} in the consensus</span>${src('published')}</div>`)}</div>
       <p class="note">Copied from the public pages. Not found on a 2026 college roster, so left out: ${meta.unmatched_board_players?.length ? meta.unmatched_board_players.join(', ') : 'none'}.</p>
     </section>
 

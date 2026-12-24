@@ -264,7 +264,7 @@ function projection(p, D) {
       <div class="pl-head"><h3 id="plOddsH">What players taken around pick ${proj} became</h3></div>
       <div class="pl-card">
         ${outcomeBar(band.rates, { size: 'tall' })}
-        <dl class="pl-defs">${OUTCOMES.map(([k, l]) => h`<div><dt><i class="o-${k}"></i>${l}<b>${pct(band.rates[k] ?? 0)}</b></dt><dd>${OUTCOME_HELP[k]}</dd></div>`)}</dl>
+        <dl class="pl-defs">${OUTCOMES.map(([k, l]) => h`<div data-outcome="${l}"><dt><i class="o-${k}"></i>${l}<b>${pct(band.rates[k] ?? 0)}</b></dt><dd>${OUTCOME_HELP[k]}</dd></div>`)}</dl>
         <p class="note">${posPlural(p.group)} drafted 2000-2021 at picks ${band.lo}-${band.hi}${band.n ? ` (${band.n} players)` : ''}. Pick used: ${proj}, ${used}. A range of outcomes, not a forecast for him.</p>
         ${src('computed', 'Seasons started and Pro Bowls from nflverse')}
       </div>
@@ -288,7 +288,7 @@ function landing(p, D, sim, sims) {
         <span class="pl-mid" style="left:${x(sim.p50)}"><b>${sim.p50}</b></span></div>
       <div class="pl-rounds">${ends.map((e, i) => h`<span style="left:${(((i ? ends[i - 1] : 0) + e) / 2 / total) * 100}%">R${i + 1}</span>`)}</div>
     </div>
-    ${statTiles([{ value: `${sim.p10}-${sim.p90}`, label: 'Middle 80% of his picks' }, { value: pct(sim.r1), label: 'Round 1' }, { value: pct(sim.drafted), label: 'Drafted', note: 'Includes the chance he stays in school' }], { cols: 3 })}
+    ${statTiles([{ value: `${sim.p10}-${sim.p90}`, label: 'Middle 80% of his picks' }, { value: pct(sim.r1), label: 'Round 1' }, { value: pct(sim.drafted), label: 'Drafted', tip: 'sim.drafted', note: 'Includes the chance he stays in school' }], { cols: 3 })}
     ${sim.teams?.length ? h`<div class="pl-teams"><span class="label">Most likely teams</span>${sim.teams.map(([t, c]) => h`<a class="pl-team" href="#team/${t}">${logo(t, 30)}<span>${teamArt(t).nick}</span><b>${pct(c)}</b></a>`)}</div>` : ''}
     <p class="note">Last run: ${opts}.</p>
   </div>`;
@@ -338,7 +338,7 @@ function seasons(p) {
   const share = k => k.startsWith('sh_');
   const cell = (s, k) => (share(k) ? pct(s[k]) : num(s[k], k === 'sacks' && s[k] % 1 ? 1 : 0));
   return h`<div class="pl-head"><h3 id="plSeasonsH">College seasons</h3>${src('computed', 'College play-by-play')}</div>
-    ${p.seasons?.length ? h`<div class="tbl pl-tbl"><table><thead><tr><th>Season</th><th class="l">Team</th><th title="Games with a recorded stat">G</th>${cols.map(([, l, full]) => h`<th title="${full}">${l}</th>`)}<th title="Average pre-game Elo of the opponents he had stats against">Opp. Elo</th></tr></thead>
+    ${p.seasons?.length ? h`<div class="tbl pl-tbl"><table><thead><tr><th>Season</th><th class="l">Team</th><th data-tip="games">G</th>${cols.map(([k, l]) => h`<th data-tip="${k}">${l}</th>`)}<th>Opp. Elo</th></tr></thead>
       <tbody>${p.seasons.map(s => h`<tr><td>${s.season}</td><td class="l">${s.team}</td><td>${s.games}</td>${cols.map(([k]) => h`<td>${cell(s, k)}</td>`)}<td>${num(s.opp_elo)}</td></tr>`)}</tbody></table></div>`
       : h`<div class="pl-card"><p class="note">No recorded stats. Linemen have none in this data.</p></div>`}
     <p class="note pl-after">From play-by-play: no tackles, pressures or snaps in the free data. G counts games with a recorded stat. Opp. Elo is the average pre-game strength of the opponents he had stats against (1500 is an average FBS team). 2026 is the season so far.</p>`;
@@ -349,7 +349,7 @@ function combine(p, D) {
   const mine = store.get().combine[p.id] ?? {};
   return h`<div class="pl-head"><h3 id="plCombineH">Athletic testing</h3><span class="note">Your entries. The combine is in late February and March.</span></div>
     <div class="pl-card pl-ath">
-      <div class="pl-score" id="plScore"></div>
+      <div class="pl-score" id="plScore" data-tip="athletic score"></div>
       <div class="pl-tests">${TESTS.map(([k, l, u]) => h`<label class="pl-test"><span>${l}</span>
         <span class="pl-in"><input class="input" data-test="${k}" inputmode="decimal" autocomplete="off" value="${mine[k] ?? ''}" placeholder="–" aria-label="${l} in ${u}"><i>${u}</i></span>
         <small data-pct="${k}"></small></label>`)}</div>

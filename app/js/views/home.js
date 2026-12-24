@@ -52,6 +52,8 @@ function shelfX({ title, note = '', link, items, id = '', cls = '' }) {
   </section>`;
 }
 
+const rankTag = (tip, n) => h`<span data-tip="${tip}">${pill(`No. ${n}`)}</span>`;
+
 export function view(el, D) {
   const P = D.prospects;
   const byCons = P.filter(p => p.consensus_rank).sort((a, b) => a.consensus_rank - b.consensus_rank);
@@ -64,7 +66,7 @@ export function view(el, D) {
   const topTen = byCons.slice(0, 10);
 
   const qbs = byBoard.filter(p => p.group === 'QB').slice(0, SHELF_MAX)
-    .map(p => poster(p, { tag: p.consensus_rank ? pill(`No. ${p.consensus_rank}`) : null }));
+    .map(p => poster(p, { tag: p.consensus_rank ? rankTag('consensus', p.consensus_rank) : null }));
 
   const splits = byCons.filter(p => boards.every(b => p.board_ranks?.[b.label] != null))
     .map(p => { const v = boards.map(b => p.board_ranks[b.label]); return [p, Math.max(...v) - Math.min(...v)]; })
@@ -79,11 +81,11 @@ export function view(el, D) {
 
   const bestAt = POS_ORDER.filter(g => !['K', 'P', 'LS'].includes(g))
     .map(g => byBoard.find(p => p.group === g)).filter(Boolean)
-    .map(p => poster(p, { sub: posName(p.group), tag: pill(`No. ${p.board_rank}`) }));
+    .map(p => poster(p, { sub: posName(p.group), tag: rankTag('board rank', p.board_rank) }));
 
   const shown = new Set(topTen.map(p => p.id));
   const under = byCons.filter(p => p.p_declare < 1 && !shown.has(p.id)).slice(0, SHELF_MAX)
-    .map(p => poster(p, { sub: `${className(p.class_year)} · ${pct(p.p_declare)} to declare`, tag: pill(`No. ${p.consensus_rank}`) }));
+    .map(p => poster(p, { sub: `${className(p.class_year)} · ${pct(p.p_declare)} to declare`, tag: rankTag('consensus', p.consensus_rank) }));
 
   // The model's sleepers: players the draft model ranks far above the boards, or rates highly while no board lists them.
   const sleepers = byBoard.filter(p => p.model_rank && (p.consensus_rank ? p.consensus_rank - p.model_rank >= 50 : p.model_rank <= 60))

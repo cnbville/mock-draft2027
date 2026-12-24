@@ -137,7 +137,7 @@ export function view(el, D) {
     const numLabel = s.rank ? s.label : 'Board';
     const sub = [p.group, p.school, classShort(p.class_year), p.height ? `${ht(p.height)}, ${wt(p.weight)}` : ''].filter(Boolean).join(' · ');
     return h`<div class="prow bd-r" style="${raw(playerStyle(p))}">
-      <span class="num ${n != null && n >= 100 ? 'small-num' : ''}" title="${numLabel} rank">${n ?? dash}</span>${face(p, 'round')}
+      <span data-tip="board.num" class="num ${n != null && n >= 100 ? 'small-num' : ''}" title="${numLabel} rank">${n ?? dash}</span>${face(p, 'round')}
       <span class="who"><a class="stretch" href="#player/${p.id}" aria-label="${p.name}, ${posName(p.group)}, ${p.school}. ${numLabel} rank ${n ?? 'none'}.">${p.name}</a><small>${sub}</small></span>
       <span class="cols">${COLS.filter(c => !c.sims || shared.sims).map(c => h`<span class="col t-${c.tier}${c.w ? ' w' : ''}${c.n ? ' n' : ''}${c.k === S.sort ? ' on' : ''}${c.k === phoneKey ? ' ph' : ''}"${c.title ? raw(` title="${c.title}"`) : ''}>${c.label}<b>${c.v(p)}</b></span>`)}${starBtn(p.id, p.name)}</span>
     </div>`;

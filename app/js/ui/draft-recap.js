@@ -48,7 +48,7 @@ export function recapView(el, D, S, { onAgain, onNew }) {
     const best = g.picks.map(p => ({ p, d: p.overall - rank.get(p.player) })).sort((a, b) => b.d - a.d)[0];
     return h`<div class="dr-yours">
       <p class="label">Your class</p>
-      <h2 class="wide">${g.grade}<small> ${ordinal(place.get(t))} of 32</small></h2>
+      <h2 class="wide" data-tip="class grade">${g.grade}<small> ${ordinal(place.get(t))} of 32</small></h2>
       <p class="muted">${g.picks.length} pick${g.picks.length === 1 ? '' : 's'}.${best && best.d > 0 ? ` Best value: ${D.prospects[best.p.player].name} at pick ${best.p.overall}, ${best.d} spots after his class rank.` : ''}</p>
       <p class="note">The grade weighs the value of the players taken (by class rank) against the value of the picks spent, ranked against the other 31 classes. ${src('computed', 'Value chart from career AV per pick, 2000-2019')} A quick read, not a forecast.</p>
       <div class="dr-row"><button type="button" class="btn primary" data-act="save">Save image</button><button type="button" class="btn glass" data-act="again">Run it back</button><button type="button" class="btn glass" data-act="new">New draft</button></div>
@@ -61,7 +61,7 @@ export function recapView(el, D, S, { onAgain, onNew }) {
     const isMine = mine.includes(p.owner);
     return h`<li class="${isMine ? 'mine' : ''}"><span class="n">${p.overall}</span>${logo(p.owner, 30)}
       ${pr ? h`<a class="who" href="#player/${pr.id}"><b>${pr.name}</b><small>${pr.group} · ${pr.school} · ${nick(p.owner)}${p.owner !== p.original ? ` (from ${p.original})` : ''}</small></a>` : h`<span class="who"><b>${nick(p.owner)}</b><small>No pick</small></span>`}
-      ${pr ? h`<span class="cr" title="Class rank">#${rank.get(p.player)}</span>` : ''}</li>`;
+      ${pr ? h`<span class="cr" data-tip="class rank">#${rank.get(p.player)}</span>` : ''}</li>`;
   });
 
   el.innerHTML = String(h`<div class="room" aria-hidden="true"><i></i><i></i><i></i></div>
@@ -74,12 +74,12 @@ export function recapView(el, D, S, { onAgain, onNew }) {
       </section>` : ''}
       <section class="dr-sec"><div class="dr-sechead"><h2>Class grades</h2><span class="note">All 32 teams, best first. ${src('computed')}</span></div>
         <div class="dr-grades">${order.map((t, i) => h`<a class="dr-grade glass ${mine.includes(t) ? 'mine' : ''}" href="#team/${t}">
-          <span class="rk">${i + 1}</span>${logo(t, 40)}<span class="who"><b>${nick(t)}</b><small>${grades[t].picks.length} picks · ${grades[t].picks.slice(0, 3).map(p => D.prospects[p.player].name).join(', ') || 'No picks'}</small></span><b class="gl wide">${grades[t].grade}</b></a>`)}</div></section>
+          <span class="rk">${i + 1}</span>${logo(t, 40)}<span class="who"><b>${nick(t)}</b><small>${grades[t].picks.length} picks · ${grades[t].picks.slice(0, 3).map(p => D.prospects[p.player].name).join(', ') || 'No picks'}</small></span><b class="gl wide" data-tip="class grade">${grades[t].grade}</b></a>`)}</div></section>
       <section class="dr-sec dr-two">
         <div class="glass panel"><h2>Biggest steals <small>Went later than his class rank</small></h2>
-          ${steals.map(x => miniRow(x.pr, { n: x.p.overall, sub: `${nick(x.p.owner)} · class rank #${x.cr}`, tag: pill(`+${x.d}`, 'good') }))}</div>
+          ${steals.map(x => miniRow(x.pr, { n: x.p.overall, sub: `${nick(x.p.owner)} · class rank #${x.cr}`, tag: h`<span data-tip="draft.value">${pill(`+${x.d}`, 'good')}</span>` }))}</div>
         <div class="glass panel"><h2>Biggest reaches <small>Went earlier than his class rank</small></h2>
-          ${reaches.map(x => miniRow(x.pr, { n: x.p.overall, sub: `${nick(x.p.owner)} · class rank #${x.cr}`, tag: pill(`${x.d}`, 'bad') }))}</div>
+          ${reaches.map(x => miniRow(x.pr, { n: x.p.overall, sub: `${nick(x.p.owner)} · class rank #${x.cr}`, tag: h`<span data-tip="draft.value">${pill(`${x.d}`, 'bad')}</span>` }))}</div>
         <p class="note dr-full">Class rank: his place on the shared board among the players who entered this draft. ${src('computed')}</p>
       </section>
       <section class="dr-sec"><div class="dr-sechead"><h2>Every pick</h2><div data-roundseg></div></div>

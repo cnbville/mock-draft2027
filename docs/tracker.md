@@ -12,3 +12,10 @@ Asked for by Raichel on 2026-12-24: a college player tracker with complete histo
 Picked by Claude, confirm later: Players opens first when the data is there; the starting minimums in Stat search (`START` in `tracker.js`); which PFF columns are kept (`GROUPS` in `history.py`).
 
 Not done: the Mac app (Tauri) can't read the folder yet. PFF tables not used yet: screens and play action, slot detail, run direction, who covered whom, team tables.
+
+## Explanations on hover
+Rest the mouse on any stat, on any screen, and a box says what it is, how it is worked out and whether high or low is good. Tab reaches headings and tiles. On a phone, tap a stat, or touch and hold it where the row is a link.
+- The texts are in `app/js/ui/glossary.js`. A new tracker column needs an entry there, or `tests/glossary.test.js` fails.
+- `app/js/ui/tip.js` shows them. It finds a stat by its label; set `data-tip="key"` where the label can mean two things.
+- Formulas were compared with PFF's own numbers for the 2026 FBS season (computed, 2026-12-24). These match for every player checked: adjusted completion, passer rating, turnover-worthy rate, pressure to sack, drop, catch and contested rates, yards per route run, breakaway share, pass-blocking efficiency, pass-rush productivity and win rate, run stop rate, missed tackle rate, forced incompletions, net punting.
+- Not an exact match: elusive rating (PFF leaves out some plays) and big-time throw rate (175 of 188 passers). Their boxes describe the idea, not an exact formula. Stops, big-time throws, turnover-worthy plays, hits and hurries follow PFF's published articles.

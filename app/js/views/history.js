@@ -81,7 +81,7 @@ function draw(el, D, T, p, seasons, offs) {
       return h`<tr class="hi"><td class="l"><b>${label}</b></td><td class="l">${plural(new Set(list.map(s => s.season)).size, 'season')}</td><td></td><td></td><td>${list.reduce((a, s) => a + s.line.g, 0)}</td>${cols.map(([k, , , d], i) => h`<td>${v[i] == null ? '' : cell(k, v[i], d)}</td>`)}</tr>`;
     };
     const counted = rows.filter(s => !s.line.only);
-    el.querySelector('#tkSeasons').innerHTML = String(rows.length ? h`<table><thead><tr><th class="l">Season</th><th class="l">Team</th><th class="l">Level</th><th class="l">Pos</th><th>G</th>${cols.map(c => h`<th title="${c[2]}">${c[1]}</th>`)}</tr></thead>
+    el.querySelector('#tkSeasons').innerHTML = String(rows.length ? h`<table><thead><tr><th class="l">Season</th><th class="l">Team</th><th class="l">Level</th><th class="l">Pos</th><th>G</th>${cols.map(c => h`<th data-tip="${group}.${c[0]}" data-tip-name="${c[2]}">${c[1]}</th>`)}</tr></thead>
       <tbody>${rows.map(line)}${sum('NFL', counted.filter(s => s.lg === 'nfl'))}${sum('College', counted.filter(s => s.lg !== 'nfl'))}</tbody></table>`
       : h`<p class="muted">No season totals for this.</p>`);
   };
@@ -89,7 +89,7 @@ function draw(el, D, T, p, seasons, offs) {
     const spec = T.meta.groups[group], cols = spec.game.map(k => spec.cols.find(c => c[0] === k)), box = el.querySelector('#tkGames');
     const rows = (game?.line.w ?? []).filter(x => x[7][group]);
     if (!cols.length) { box.innerHTML = String(h`<p class="muted">${spec.label} is kept by season only.</p>`); return; }
-    box.innerHTML = String(rows.length ? h`<table><thead><tr><th class="l">Date</th><th class="l">Week</th><th class="l">Opponent</th><th class="l">Result</th>${cols.map(c => h`<th title="${c[2]}">${c[1]}</th>`)}</tr></thead>
+    box.innerHTML = String(rows.length ? h`<table><thead><tr><th class="l">Date</th><th class="l">Week</th><th class="l">Opponent</th><th class="l">Result</th>${cols.map(c => h`<th data-tip="${group}.${c[0]}" data-tip-name="${c[2]}">${c[1]}</th>`)}</tr></thead>
       <tbody>${rows.map(([wk, , opp, home, day, us, them, st]) => h`<tr><td class="l">${day ? date(day) : ''}</td><td class="l">${weekLabel(game.lg, wk)}</td>
         <td class="l"><span class="tk-opp">${opp ? mark(T, game.lg, opp, 24) : ''}${opp ? `${home ? 'vs' : 'at'} ${teamOf(T, game.lg, opp)?.name ?? 'Unknown'}` : 'Unknown'}</span></td><td class="l">${result(us, them)}</td>
         ${cols.map(([k, , , d], i) => h`<td>${cell(k, st[group][i], d)}</td>`)}</tr>`)}</tbody></table>`

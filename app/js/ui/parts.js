@@ -12,7 +12,7 @@
 //     cols: [{label, value, wide}]  (wide columns hide on phones)
 //   starBtn(id, name)                  add/remove from My Board toggle (works anywhere, no wiring needed)
 //   facts(items)                       hero fact chips: strings or [label, value]
-//   statTiles(items, {cols})           number tiles: [{value, label, note, src}]; auto-fit, or a fixed column count
+//   statTiles(items, {cols})           number tiles: [{value, label, note, src, tip}]; auto-fit, or a fixed column count
 //   kpis(items, {cols})                small number row: [{value, label}]
 //   traitBars(traits, {grades})        p.traits as bars; film-only traits dashed; the user's grade as a gold mark
 //   meter(label, value, text)          one thin bar (value 0..1)
@@ -29,7 +29,7 @@
 import { h, esc, Html, raw, icon, toast, $$ } from './dom.js';
 import { face } from './face.js';
 import { logo, teamArt, playerStyle } from './art.js';
-import { posName, OUTCOMES, OUTCOME_HELP, num } from './fmt.js';
+import { posName, OUTCOMES, num } from './fmt.js';
 import { store } from '../store.js';
 import { reduceMotion } from './dom.js';
 export { table } from '../util.js';
@@ -85,12 +85,15 @@ export function facts(items) {
 
 export const src = (kind, text) => h`<span class="src ${kind}">${text ?? kind[0].toUpperCase() + kind.slice(1)}</span>`;
 
+// tip: a key of ui/glossary.js, for a label that is not enough on its own ('TD'). Other labels are looked up as they are.
+const tipAttr = t => (t.tip ? raw(` data-tip="${esc(t.tip)}"`) : '');
+
 export function statTiles(items, { cols } = {}) {
-  return h`<div class="tiles${cols ? ' fixed' : ''}"${cols ? raw(` style="--cols:${+cols}"`) : ''}>${items.map(t => h`<div><b>${t.value ?? '–'}</b><small>${t.label}</small>${t.note ? h`<small class="note">${t.note}</small>` : ''}${t.src ? src(t.src) : ''}</div>`)}</div>`;
+  return h`<div class="tiles${cols ? ' fixed' : ''}"${cols ? raw(` style="--cols:${+cols}"`) : ''}>${items.map(t => h`<div${tipAttr(t)}><b>${t.value ?? '–'}</b><small>${t.label}</small>${t.note ? h`<small class="note">${t.note}</small>` : ''}${t.src ? src(t.src) : ''}</div>`)}</div>`;
 }
 
 export function kpis(items, { cols } = {}) {
-  return h`<div class="kpis"${cols ? raw(` style="--cols:${+cols}"`) : ''}>${items.map(k => h`<div><b>${k.value ?? '–'}</b><small>${k.label}</small></div>`)}</div>`;
+  return h`<div class="kpis"${cols ? raw(` style="--cols:${+cols}"`) : ''}>${items.map(k => h`<div${tipAttr(k)}><b>${k.value ?? '–'}</b><small>${k.label}</small></div>`)}</div>`;
 }
 
 // traits: p.traits ([{trait, source, est (1-10 or null), pct}]); grades: {trait: 1-10} from the user's store
@@ -113,12 +116,12 @@ export function meter(label, value, text) {
 }
 
 export function outcomeLegend(rates) {
-  return h`<ul class="olegend">${OUTCOMES.map(([k, l]) => h`<li title="${OUTCOME_HELP[k]}"><i class="o-${k}"></i>${l}${rates ? h` <b>${Math.round((rates[k] ?? 0) * 100)}%</b>` : ''}</li>`)}</ul>`;
+  return h`<ul class="olegend">${OUTCOMES.map(([k, l]) => h`<li data-outcome="${l}"><i class="o-${k}"></i>${l}${rates ? h` <b>${Math.round((rates[k] ?? 0) * 100)}%</b>` : ''}</li>`)}</ul>`;
 }
 
 export function outcomeBar(rates, { legend = false, size = '' } = {}) {
   const label = OUTCOMES.map(([k, l]) => `${l} ${Math.round((rates?.[k] ?? 0) * 100)}%`).join(', ');
-  const bar = h`<div class="obar ${size}" role="img" aria-label="${label}">${OUTCOMES.map(([k, l]) => (rates?.[k] ?? 0) > 0 ? h`<i class="o-${k}" style="width:${(rates[k] * 100).toFixed(2)}%" title="${l} ${Math.round(rates[k] * 100)}%"></i>` : '')}</div>`;
+  const bar = h`<div class="obar ${size}" role="img" aria-label="${label}">${OUTCOMES.map(([k, l]) => (rates?.[k] ?? 0) > 0 ? h`<i class="o-${k}" data-outcome="${l}" style="width:${(rates[k] * 100).toFixed(2)}%" title="${l} ${Math.round(rates[k] * 100)}%"></i>` : '')}</div>`;
   return legend ? h`<div class="outcome">${bar}${outcomeLegend(rates)}</div>` : bar;
 }
 

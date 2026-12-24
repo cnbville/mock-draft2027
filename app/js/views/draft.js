@@ -377,7 +377,7 @@ function reveal(k) {
       <p class="reveal-sub">The ${t.name} select</p>
       <h2 class="reveal-name">${p.name}</h2>
       <p class="reveal-meta">${posName(p.group)} · ${p.school} · ${className(p.class_year)}${pk.how === 'user-auto' ? ' · the AI picked for you' : ''}</p>
-      <div class="verdict"><b>${q.grade}</b><div><p class="label">Quick read</p><p>${q.lines.join(' ')}</p>
+      <div class="verdict"><b data-tip="draft.grade">${q.grade}</b><div><p class="label">Quick read</p><p>${q.lines.join(' ')}</p>
         <p class="note">${src('computed', 'From class rank, team needs and hit rates (nflverse 2000-2021)')} A quick read, not a forecast.</p></div></div>
       <div class="actions dr-row"><button type="button" class="btn primary" data-go>Continue the draft</button><a class="btn glass" href="#player/${p.id}">See profile</a></div>
     </div>`),
@@ -568,8 +568,8 @@ function feedItem(k) {
     const cr = M.rank.get(pk.player);
     const d = pk.overall - cr;
     const tag = mine ? pill(pk.how === 'user-auto' ? 'AI for you' : pk.how === 'ai' ? 'AI' : 'You', 'good')
-      : Math.abs(d) >= 10 ? h`<span class="pill ${d > 0 ? 'good' : 'bad'}" title="Class rank ${cr}">${d > 0 ? '+' : ''}${d}</span>`
-        : h`<span class="pill quiet" title="Class rank">#${cr}</span>`;
+      : Math.abs(d) >= 10 ? h`<span class="pill ${d > 0 ? 'good' : 'bad'}" data-tip="draft.value" title="Class rank ${cr}">${d > 0 ? '+' : ''}${d}</span>`
+        : h`<span class="pill quiet" data-tip="class rank">#${cr}</span>`;
     return [`made${mine ? ' mine' : ''}`, String(h`<span class="n">${pk.overall}</span>${logo(pk.owner, 32)}<span class="who"><a href="#player/${p.id}">${p.name}</a>
       <small>${p.group} · ${p.school}${from}${pk.comp ? ' · comp.' : ''}</small>${why.length ? h`<small class="why">Why: ${why.join(', ')}</small>` : ''}</span>${tag}`)];
   }
@@ -644,15 +644,15 @@ function paintCards() {
     } else if (o) {
       if (stayAt != null) {
         const v = survival(S, i, from, stayAt);
-        line = h`<div class="odds"><span>${pct(v)} chance he is still there at pick ${S.picks[stayAt].overall}</span><span class="b"><i style="width:${(v * 100).toFixed(1)}%"></i></span></div>`;
+        line = h`<div class="odds" data-tip="draft.stay"><span>${pct(v)} chance he is still there at pick ${S.picks[stayAt].overall}</span><span class="b"><i style="width:${(v * 100).toFixed(1)}%"></i></span></div>`;
       } else if (!userTurn()) {
         const v = 1 - survival(S, i, S.next, S.next + 1);
-        line = h`<div class="odds"><span>${v < 0.01 ? 'Under 1%' : pct(v)} chance the ${nick(pk.owner)} take him here</span><span class="b"><i style="width:${(v * 100).toFixed(1)}%"></i></span></div>`;
+        line = h`<div class="odds" data-tip="draft.stay"><span>${v < 0.01 ? 'Under 1%' : pct(v)} chance the ${nick(pk.owner)} take him here</span><span class="b"><i style="width:${(v * 100).toFixed(1)}%"></i></span></div>`;
       }
     }
     return h`<article class="dr-card" style="${raw(playerStyle(p))}" aria-label="${p.name}, ${posName(p.group)}, ${p.school}">
-      <div class="card-top"><span class="rk" aria-hidden="true">${p.board_rank}</span>${face(p, 'cut')}
-        <span class="tags">${posPill(p.group)}${needTop.has(p.group) ? pill(`${nick(needTeam)} need`, 'good') : ''}${mr ? pill(`My Board ${mr}`, 'gold') : ''}</span></div>
+      <div class="card-top"><span class="rk" data-tip="board rank" aria-hidden="true">${p.board_rank}</span>${face(p, 'cut')}
+        <span class="tags">${posPill(p.group)}${needTop.has(p.group) ? pill(`${nick(needTeam)} need`, 'good') : ''}${mr ? h`<span data-tip="my board">${pill(`My Board ${mr}`, 'gold')}</span>` : ''}</span></div>
       <div class="card-body">
         <div><h3 class="wide"><a href="#player/${p.id}">${p.name}</a></h3><p class="sub">${p.school} · ${classShort(p.class_year)} · ${ht(p.height)}, ${wt(p.weight)}</p>
           <p class="note">Consensus No. ${p.board_rank}${mr ? ` · your No. ${mr}` : ''}</p></div>

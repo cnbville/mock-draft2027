@@ -35,19 +35,19 @@ export function keyStats(p) {
   if (!s) return size;
   const sk = v => num(v, v % 1 ? 1 : 0);
   const rate = (a, b) => (b ? `${num((a / b) * 100)}%` : '–');
-  const rec = [['Catches', num(s.rec)], ['Yards', num(s.rec_yds)], ['TD', num(s.rec_td)]];
-  const front = [['Sacks', sk(s.sacks)], ['Forced fum.', num(s.ff)], ['Team sacks', s.sh_sacks != null ? pct(s.sh_sacks) : '–']];
-  const back = [['INT', num(s.ints)], ['Breakups', num(s.pbu)], ['Games', num(s.games)]];
+  const rec = [['Catches', num(s.rec), 'rec'], ['Yards', num(s.rec_yds), 'rec_yds'], ['TD', num(s.rec_td), 'rec_td']];
+  const front = [['Sacks', sk(s.sacks), 'sacks'], ['Forced fum.', num(s.ff), 'ff'], ['Team sacks', s.sh_sacks != null ? pct(s.sh_sacks) : '–', 'sh_sacks']];
+  const back = [['INT', num(s.ints), 'ints'], ['Breakups', num(s.pbu), 'pbu'], ['Games', num(s.games), 'games']];
   const m = {
-    QB: [['Pass yds', num(s.pass_yds)], ['TD', num(s.pass_td)], ['Comp.', rate(s.pass_comp, s.pass_att)]],
-    RB: [['Rush yds', num(s.rush_yds)], ['TD', num(s.rush_td)], ['Per carry', s.rush_att ? num(s.rush_yds / s.rush_att, 1) : '–']],
+    QB: [['Pass yds', num(s.pass_yds), 'pass_yds'], ['TD', num(s.pass_td), 'pass_td'], ['Comp.', rate(s.pass_comp, s.pass_att), 'comp_pct']],
+    RB: [['Rush yds', num(s.rush_yds), 'rush_yds'], ['TD', num(s.rush_td), 'rush_td'], ['Per carry', s.rush_att ? num(s.rush_yds / s.rush_att, 1) : '–', 'ypc']],
     WR: rec, TE: rec, EDGE: front, DT: front,
-    LB: [['Sacks', sk(s.sacks)], ['INT', num(s.ints)], ['Breakups', num(s.pbu)]],
+    LB: [['Sacks', sk(s.sacks), 'sacks'], ['INT', num(s.ints), 'ints'], ['Breakups', num(s.pbu), 'pbu']],
     CB: back, S: back,
-    K: [['FG made', num(s.fg_made)], ['FG missed', num(s.fg_missed)], ['Games', num(s.games)]],
+    K: [['FG made', num(s.fg_made), 'fg_made'], ['FG missed', num(s.fg_missed), 'fg_missed'], ['Games', num(s.games), 'games']],
   }[p.group];
   if (!m) return size;
-  return { items: m.map(([l, v]) => ({ label: l, value: v })), note: `${s.season} season, ${s.games} games`, stats: true };
+  return { items: m.map(([label, value, tip]) => ({ label, value, tip })), note: `${s.season} season, ${s.games} games`, stats: true };
 }
 
 // The next open pick of any of `teams` at or after index `from`.

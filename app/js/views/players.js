@@ -70,7 +70,7 @@ function names(el, T) {
       const w = homeOf(p);
       return h`<div class="tk-row"><a href="#history/${p.id}">${mark(T, w.lg, w.f, 38)}<span class="tk-name"><b>${p.name}</b><small>${head(p)}</small></span>
         <span class="tk-c"><small>Seasons</small>${span(p)}</span><span class="tk-c hide-s"><small>Level</small>${levelText(p)}</span><span class="tk-c hide-s"><small>Snaps</small>${int(p.snaps)}</span>
-        <span class="tk-c" title="PFF offense or defense grade in his latest season"><small>Latest grade</small>${cell('grade', p.grade, 1)}</span></a>${followBtn(p.id, p.name)}</div>`;
+        <span class="tk-c"><small>Latest grade</small>${cell('grade', p.grade, 1)}</span></a>${followBtn(p.id, p.name)}</div>`;
     })}${hits.length > shown ? h`<button type="button" class="btn small ghost tk-more" data-more>Show more</button>` : ''}`
       : empty({ title: 'No player matches', text: 'Try fewer letters, or clear the filters.', iconName: 'search' }));
   };
@@ -102,7 +102,7 @@ function stats(el, T, alive) {
       <label><span class="label">Position</span><select class="select" data-k="spos">${option('', 'All', state.spos)}${POS_LIST.map(p => option(p, posLabel(p), state.spos))}</select></label>`);
   };
   const drawConds = () => {
-    conds.innerHTML = String(h`${state.conds.map((c, i) => h`<div class="tk-cond"><select class="select" data-c="${i}" data-f="key" aria-label="Stat">${cols().map(k => option(k[0], k[2], c.key))}</select>
+    conds.innerHTML = String(h`${state.conds.map((c, i) => h`<div class="tk-cond"><select class="select" data-c="${i}" data-f="key" data-group="${state.group}" aria-label="Stat">${cols().map(k => option(k[0], k[2], c.key))}</select>
         <select class="select" data-c="${i}" data-f="op" aria-label="Compare">${option('min', 'at least', c.op)}${option('max', 'at most', c.op)}</select>
         <input class="input" type="number" step="any" data-c="${i}" data-f="value" value="${c.value}" aria-label="Value">
         <button type="button" class="btn small ghost" data-drop="${i}" aria-label="Remove this filter">${icon('close')}</button></div>`)}
@@ -112,7 +112,7 @@ function stats(el, T, alive) {
     const hits = sortRows(applyFilters(rows, state.conds, state.spos), state.sort, state.dir);
     count.textContent = `${plural(hits.length, 'player season')}. Click a column to sort by it.`;
     table.innerHTML = String(hits.length ? h`<table><thead><tr><th class="l">Player</th><th>Season</th><th>G</th>${cols().map(([k, s, n]) =>
-      h`<th title="${n}" aria-sort="${k === state.sort ? (state.dir < 0 ? 'descending' : 'ascending') : 'none'}"><button type="button" data-sort="${k}">${s}${k === state.sort ? (state.dir < 0 ? ' ▼' : ' ▲') : ''}</button></th>`)}</tr></thead><tbody>
+      h`<th data-tip="${state.group}.${k}" data-tip-name="${n}" aria-sort="${k === state.sort ? (state.dir < 0 ? 'descending' : 'ascending') : 'none'}"><button type="button" data-sort="${k}">${s}${k === state.sort ? (state.dir < 0 ? ' ▼' : ' ▲') : ''}</button></th>`)}</tr></thead><tbody>
       ${hits.slice(0, shown).map((r, i) => {
         const p = T.byId.get(r.id);
         return h`<tr><td class="l"><a class="tk-who" href="#history/${r.id}"><i>${i + 1}</i>${mark(T, r.lg, r.team, 28)}<span><b>${p?.name ?? 'Unknown'}</b><small>${posLabel(r.pos)} · ${teamOf(T, r.lg, r.team)?.name ?? ''}</small></span></a></td>
@@ -177,5 +177,5 @@ function lastGame(T, p, s, g) {
   const grp = st[mainGroup(p.pos)] ? mainGroup(p.pos) : Object.keys(st).find(k => k !== 'off') ?? Object.keys(st)[0];
   const spec = T.meta.groups[grp], cols = spec.game.map(k => spec.cols.find(c => c[0] === k));
   return h`<small>${s.season} season, ${day ? date(day) : weekLabel(s.lg, w)} · ${home ? 'vs' : 'at'} ${teamOf(T, s.lg, opp)?.name ?? 'unknown'} · ${result(us, them)}</small>
-    <span class="tk-mini">${cols.map((c, i) => [c, st[grp][i]]).filter(([, v]) => v != null).slice(0, 7).map(([c, v]) => h`<span title="${c[2]}"><small>${c[1]}</small>${cell(c[0], v, c[3])}</span>`)}</span>`;
+    <span class="tk-mini">${cols.map((c, i) => [c, st[grp][i]]).filter(([, v]) => v != null).slice(0, 7).map(([c, v]) => h`<span data-tip="${grp}.${c[0]}" data-tip-name="${c[2]}"><small>${c[1]}</small>${cell(c[0], v, c[3])}</span>`)}</span>`;
 }

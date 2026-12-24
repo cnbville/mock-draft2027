@@ -66,7 +66,7 @@ function row(r) {
       <small><b>${r.p10}–${r.p90}</b> · middle ${r.p50} · avg ${num(r.mean, 1)}</small></span>
     <span class="cols">
       <span class="col">Round 1<b>${pct(r.r1)}</b></span>
-      <span class="col wide">Drafted<b>${pct(r.drafted)}</b></span>
+      <span class="col wide" data-tip="sim.drafted">Drafted<b>${pct(r.drafted)}</b></span>
       <span class="sm-teams wide">${r.teams.map(([t, c]) => h`<a class="sm-team above" href="#team/${t}" title="${teamArt(t).name}: ${pct(c)}">${logo(t, 26)}<b>${pct(c)}</b></a>`)}</span>
       ${starBtn(p.id, p.name)}</span>
   </div>`;
