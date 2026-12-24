@@ -426,6 +426,7 @@ const T = {
   result: E('Result', 'His team\'s result: W for a win, L for a loss and T for a tie, with his team\'s points first.', 'Published'),
   // ---- side by side ----
   percentile: E('Percentile', 'Where this season stands among players at the same position, level and season who played enough. 90th means better than 90 of 100. Where a low number is the good one, such as the drop rate, it is turned round, so high is always good.', 'Computed from your PFF files'),
+  'conference filter': E('Conference', 'The conference his school was in that season, so Texas counts for the Big 12 until 2023 and for the SEC since 2024. Power conferences are the ACC, Big 12, Big Ten and SEC, Notre Dame and, until 2023, the Pac-12.', 'Published by PFF'),
   'compare.pick': E('What is compared', 'The season or career picked for this player above. Best values are marked in each row. A rate that rests on few plays can\'t be the best.', ''),
   // ---- the labels on figures ----
   published: E('Published', 'This number comes straight from a named source.', ''),

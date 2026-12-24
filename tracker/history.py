@@ -481,7 +481,7 @@ def build_season(root, out, lg, season):
         total = snaps['offense_summary'] + snaps['defense_summary']
         grade = (stats.get('off') if snaps['offense_summary'] >= snaps['defense_summary'] else stats.get('def')) or [None]
         summary.append([i, first('player'), pos, real[-1] if real else None, total, grade[0], 1 if only_star else 0,
-                        whole(first('draft_season')), whole(first('eligible_season'))])
+                        whole(first('draft_season')), whole(first('eligible_season')), real])
         if not only_star:
             for g, v in stats.items():
                 boards[g].append([i, real[-1] if real else None, pos, line['g']] + v)
@@ -502,14 +502,20 @@ def last_day(games, played, sched):
     return max(days or [''])
 
 
+TIERS = {'FBS', 'FCS', 'Power Four', 'Power Five', 'Group of Six', 'Group of Five'}
+
+
 def team_info(t, league):
+    """What the app shows of a team. PFF names its groups: the level, the conference, then any division. The NFL's division is kept
+    ('AFC East'); in college it is the conference. tier: 2 power conference (as PFF counts them that season), 1 other FBS, 0 the rest."""
     groups = [g.get('name') for g in t.get('groups') or [] if g.get('name')]
-    skip = {'FBS', 'FCS', 'Power Four', 'Power Five', 'Group of Six', 'Group of Five'}
-    conf = next((g for g in reversed(groups) if g not in skip), '')
+    confs = [g for g in groups if g not in TIERS and not g.startswith('NCAA ')]
+    tier = 2 if any(g.startswith('Power') for g in groups) else 1 if 'FBS' in groups else 0
     city, nick = t.get('city') or '', t.get('nickname') or ''
     name = ('%s %s' % (city, nick)).strip() if league == 'nfl' or is_allstar(t) else city or nick
     return {'name': name, 'nick': nick, 'abbr': t.get('display_abbreviation') or t.get('abbreviation') or '',
-            'c1': t.get('primary_color'), 'c2': t.get('secondary_color'), 'conf': conf, 'star': 1 if is_allstar(t) else 0}
+            'c1': t.get('primary_color'), 'c2': t.get('secondary_color'), 'conf': (confs or [''])[-1 if league == 'nfl' else 0], 'tier': tier,
+            'star': 1 if is_allstar(t) else 0}
 
 
 def norm(s):
@@ -637,13 +643,14 @@ def combine(out, prospects_path):
     for season, lg, path in sorted(folders):          # oldest first: the newest name, team and position win
         d = load_json(path)
         league = LEAGUES[lg][1]
-        for f, t in d['teams'].items():
-            teams[league][int(f)] = t
+        for f, t in d['teams'].items():           # confs: [first season, conference, tier] each time it changed
+            past, now = teams[league].get(int(f), {}).get('confs', []), [t.pop('conf'), t.pop('tier')]
+            teams[league][int(f)] = {**t, 'confs': past if past and past[-1][1:] == now else past + [[season] + now]}
         problems += d['problems']
         seasons.append({'lg': lg, 'season': season, 'players': len(d['players']), 'through': d['through'], 'weeks': d['weeks']})
-        for i, name, pos, team, snaps, grade, star, draft, elig in d['players']:
+        for i, name, pos, team, snaps, grade, star, draft, elig, played_for in d['players']:
             p = people.setdefault(i, {'id': i, 'name': name, 'pos': pos, 'where': {}, 'snaps': 0, 'schools': set(), 'college': False,
-                                      'team': None, 'nfl': None, 'last': 0, 'draft': None, 'elig': None, 'grade': None})
+                                      'team': None, 'nfl': None, 'last': 0, 'draft': None, 'elig': None, 'grade': None, 'stops': ([], [])})
             p['where'].setdefault(lg, []).append(season)
             p['snaps'] += snaps
             p['name'], p['last'] = name or p['name'], season
@@ -651,6 +658,9 @@ def combine(out, prospects_path):
             p['draft'], p['elig'] = draft or p['draft'], elig or p['elig']
             if grade is not None and not star:
                 p['grade'] = grade
+            stops = p['stops'][lg == 'nfl']
+            if not star and (not stops or [stops[-1][1]] != played_for):
+                stops += [[season, f] for f in played_for]
             if lg == 'nfl':
                 p['nfl'] = team
             else:
@@ -660,7 +670,9 @@ def combine(out, prospects_path):
                 if not star:
                     p['schools'].add(team)
     index = [[p['id'], p['name'], p['pos'], p['team'], p['nfl'], p['where'].get('fbs', []), p['where'].get('fcs', []),
-              p['where'].get('nfl', []), p['snaps'], p['grade'], p['draft'], p['elig']] for p in people.values() if p['name']]
+              p['where'].get('nfl', []), p['snaps'], p['grade'], p['draft'], p['elig']]
+             + ([[s if len(s) > 1 else 0 for s in p['stops']]] if max(map(len, p['stops'])) > 1 else [])     # only for who changed teams
+             for p in people.values() if p['name']]
     index.sort(key=lambda r: -r[8])
     write_json(out + '/index.json', index)
     links = write_class(out, load_json(prospects_path, []) or [], os.path.dirname(prospects_path), people, teams['ncaa']) if prospects_path else {}

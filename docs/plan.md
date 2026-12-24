@@ -146,6 +146,12 @@ Things real draft rooms have that tonight's build leaves for later:
 ## PFF (2026-12-24)
 The player tracker (`docs/tracker.md`) and the draft model rebuilt on the owner's PFF files (`docs/pff-model.md`). Both run from the owner's Mac; the data never enters this repo.
 
+Raichel agreed to this order on 2026-12-24:
+1. Side by side for up to four players. Done.
+2. Fewer quarterbacks in the mock draft. Done: about 15 a draft, was 18.
+3. Conference filter and export in the tracker. Done.
+4. Fresh public boards in January, once players have declared. Then also take out who stayed in school.
+
 ## Build status (2026-10-15)
 
 Built tonight and merged to `main`:

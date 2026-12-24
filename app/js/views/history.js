@@ -7,6 +7,8 @@ import { roomColors } from '../ui/art.js';
 import { loadTracker, history, mainGroup, posLabel, totals, weekLabel, result, LEVELS } from '../tracker.js';
 import { mark, cell, teamOf, homeOf } from '../ui/tracker-parts.js';
 import { cmpBtn, initCompareBar } from '../ui/compare-bar.js';
+import { historyFile, fileName } from '../export.js';
+import { exportBtn, save } from '../ui/export.js';
 import { followBtn, wireFollow, noData } from './players.js';
 
 const names = (T, s) => s.line.t.map(f => teamOf(T, s.lg, f)?.name ?? 'Unknown').join(', ');
@@ -62,7 +64,7 @@ function draw(el, D, T, p, seasons, offs) {
       ${prospect ? h`<div class="sh-photo">${face(prospect, 'cut')}</div>` : h`<div class="tk-mark">${mark(T, w.lg, w.f, 190)}</div>`}
       <div class="sh-in page"><p class="label">${posLabel(p.pos)} · ${t?.name ?? ''}</p><h2 class="wide">${p.name}</h2>
         ${facts([jersey ? `#${String(jersey).replace(/^\D*0*(?=\d)/, '')}` : '', col ? plural(col, 'college season') : '', nfl ? plural(nfl, 'NFL season') : '', p.draft && nfl ? `Entered the NFL in ${p.draft}` : ''].filter(Boolean))}
-        <div class="actions">${followBtn(p.id, p.name)}${cmpBtn(p.id, p.name)}${prospect ? h`<a class="btn small glass" href="#player/${prospect.id}">2027 draft page</a>` : ''}<a class="btn small glass" href="#players">All players</a></div></div></header>
+        <div class="actions">${followBtn(p.id, p.name)}${cmpBtn(p.id, p.name)}${prospect ? h`<a class="btn small glass" href="#player/${prospect.id}">2027 draft page</a>` : ''}${exportBtn('glass')}<a class="btn small glass" href="#players">All players</a></div></div></header>
     <div class="page tk-hist">
       <section><h3>Where he played</h3><ol class="tk-path">${stops.map(s => h`<li>${mark(T, s.lg, s.f, 40)}<span><b>${teamOf(T, s.lg, s.f)?.name ?? 'Unknown'}</b><small>${s.from === s.to ? s.from : `${s.from}-${s.to}`} · ${LEVELS[s.lg]}</small></span></li>`)}</ol>
         ${stars.length ? h`<p class="note">All-star games: ${stars.join(', ')}. PFF adds the all-star game to that season's totals.</p>` : ''}</section>
@@ -100,7 +102,7 @@ function draw(el, D, T, p, seasons, offs) {
   const year = el.querySelector('#tkYear');
   year.hidden = !withGames.length;
   year.addEventListener('change', () => { game = withGames[+year.value]; drawGames(); });
-  offs.push(wireFollow(el, T));
+  offs.push(wireFollow(el, T), on(el, 'click', '[data-export]', () => save(fileName(p.name, 'history'), historyFile(T, p, seasons, groups), `${p.name}'s history`)));
   initCompareBar(T);
   drawSeasons(); drawGames();
 }

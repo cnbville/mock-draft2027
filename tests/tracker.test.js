@@ -1,15 +1,17 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { record, search, applyFilters, sortRows, totals, seasonsOf, result, weekLabel, lowGood, near, oneOff } from '../app/js/tracker.js';
+import { record, search, applyFilters, sortRows, totals, seasonsOf, result, weekLabel, lowGood, near, oneOff, teamsIn, whereTest, conferences } from '../app/js/tracker.js';
 
-const teams = { ncaa: { 1: { name: 'Ohio State' }, 2: { name: 'Ohio' }, 3: { name: 'San José State' } }, nfl: { 9: { name: 'Seattle Seahawks' } } };
+const teams = { ncaa: { 1: { name: 'Ohio State', confs: [[2014, 'Big Ten', 2]] }, 2: { name: 'Ohio', confs: [[2014, 'MAC', 1]] }, 3: { name: 'San José State', confs: [[2014, 'MWC', 1]] },
+  4: { name: 'Texas', confs: [[2014, 'Big 12', 2], [2024, 'SEC', 2]] }, 5: { name: 'Texas Tech', confs: [[2014, 'Big 12', 2]] }, 6: { name: 'North Dakota State', confs: [[2014, 'Missouri Valley', 0], [2026, 'MWC', 1]] } },
+nfl: { 9: { name: 'Seattle Seahawks', confs: [[2006, 'NFC West', 0]] }, 8: { name: 'Denver Broncos', confs: [[2006, 'AFC West', 0]] } } };
 const index = [
   [10, "Ja'Marr Smith Jr.", 'WR', 1, 9, [2020, 2021], [], [2022, 2023], 900, 80, 2022, 2022],
   [11, 'Will Smith', 'ED', 2, null, [2024], [2022, 2023], [], 500, 61, null, 2025],
   [12, 'José Willis', 'QB', 3, null, [], [2026], [], 100, null, null, null],
   [13, 'Tom Old', 'QB', null, 9, [], [], [2006], 5000, 90, 2000, null],
 ].map(r => record(r, teams));
-const ids = o => search(index, o).map(p => p.id);
+const ids = o => search(index, o, teams).map(p => p.id);
 
 test('search: names ignore accents, case and apostrophes, and any word order', () => {
   assert.deepEqual(ids({ q: 'jamarr' }), [10]);
@@ -28,6 +30,38 @@ test('search: level and season are checked together', () => {
   assert.deepEqual(ids({ level: 'college', season: '2022' }), [11]);
   assert.deepEqual(ids({ level: 'nfl' }), [13, 10]);
   assert.deepEqual(ids({ pos: 'QB', school: 'san jose' }), [12]);
+});
+// Texas Tech in 2022, Texas since 2023 (its first SEC season is 2024), then Seattle and, in the middle of 2026, Denver
+const mover = record([30, 'Moe Ver', 'CB', 4, 8, [2022, 2023, 2024], [], [2025, 2026], 700, 70, 2025, 2025, [[[2022, 5], [2023, 4]], [[2025, 9], [2026, 9], [2026, 8]]]], teams);
+test('teams by season: transfers and trades', () => {
+  assert.deepEqual([2022, 2023, 2024].map(y => teamsIn(mover, 'fbs', y)), [[5], [4], [4]]);
+  assert.deepEqual([2025, 2026].map(y => teamsIn(mover, 'nfl', y)), [[9], [9, 8]]);
+  assert.deepEqual(teamsIn(index[0], 'fbs', 2020), [1]);
+  assert.deepEqual(mover.schools, ['Texas Tech', 'Texas']);
+  const hit = o => search([mover], o, teams).length === 1;
+  assert.ok(hit({ school: 'texas tech' }) && hit({ school: 'texas tech', season: '2022' }) && !hit({ school: 'texas tech', season: '2023' }));
+  assert.ok(hit({ school: 'seattle' }) && !hit({ school: 'seattle', level: 'college' }) && hit({ school: 'broncos', season: '2026' }) && !hit({ school: 'broncos', season: '2025' }));
+  assert.ok(hit({ q: 'ver texas tech' }), 'an earlier school can narrow a name');
+});
+test('conference filter: the conference of his school in that season', () => {
+  const hit = o => search([mover], o, teams).length === 1;
+  assert.ok(hit({ conf: 'SEC' }) && hit({ conf: 'SEC', season: '2024' }) && !hit({ conf: 'SEC', season: '2023' }) && hit({ conf: 'Big 12', season: '2023' }));
+  assert.ok(hit({ conf: 'Big 12', school: 'texas' }) && !hit({ conf: 'SEC', school: 'texas tech' }), 'team and conference must fit the same season');
+  assert.ok(hit({ conf: 'NFC' }) && hit({ conf: 'AFC West' }) && !hit({ conf: 'AFC', season: '2025' }) && !hit({ conf: 'AFC North' }));
+  assert.ok(hit({ conf: 'power' }) && !hit({ conf: 'other' }) && !hit({ conf: 'power', level: 'nfl' }));
+  assert.deepEqual(ids({ conf: 'other' }), [11, 12]);
+  assert.equal(whereTest(teams, {}), null);
+  const at = whereTest(teams, { school: 'Texas' });
+  assert.ok(at('fbs', 4, 2020) && !at('fbs', 5, 2020), 'a full name is that team alone');
+  assert.ok(whereTest(teams, { school: 'texas t' })('fbs', 5, 2020));
+});
+test('conferences to choose from follow the level and the season', () => {
+  const T = { meta: { teams, seasons: [['fbs', 2023], ['fbs', 2026], ['fcs', 2023], ['fcs', 2026], ['nfl', 2026]].map(([lg, season]) => ({ lg, season })) } };
+  assert.deepEqual(conferences(T, ['fbs'], '2023').fbs, ['power', 'other', 'Big 12', 'Big Ten', 'MAC', 'MWC']);
+  assert.ok(conferences(T, ['fbs'], '2026').fbs.includes('SEC'));
+  assert.deepEqual(conferences(T, ['fcs'], ''), { fcs: ['Missouri Valley'] });
+  assert.deepEqual(conferences(T, ['fcs'], '2026'), {});
+  assert.deepEqual(conferences(T, ['nfl'], '').nfl, ['AFC', 'NFC', 'AFC West', 'NFC West']);
 });
 test('record: first and last season span every level', () => {
   assert.deepEqual([index[0].first, index[0].last, index[3].first], [2020, 2023, 2006]);

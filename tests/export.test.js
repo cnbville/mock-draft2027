@@ -1,0 +1,72 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { inflateRawSync } from 'node:zlib';
+import { workbook, crc32, letters } from '../app/js/xlsx.js';
+import { playersFile, statsFile, historyFile, compareFile, fileName } from '../app/js/export.js';
+import { record } from '../app/js/tracker.js';
+
+// Opens an .xlsx again: {file path: text}. Every size, offset and checksum in the zip has to be right for this to work.
+function open(bytes) {
+  const v = new DataView(bytes.buffer), out = {}, text = new TextDecoder(), end = bytes.length - 22;
+  assert.equal(v.getUint32(end, true), 0x06054b50);
+  for (let i = 0, p = v.getUint32(end + 16, true); i < v.getUint16(end + 10, true); i++) {
+    const [method, crc, size, raw, len, at] = [v.getUint16(p + 10, true), v.getUint32(p + 16, true), v.getUint32(p + 20, true), v.getUint32(p + 24, true), v.getUint16(p + 28, true), v.getUint32(p + 42, true)];
+    const name = text.decode(bytes.subarray(p + 46, p + 46 + len)), from = at + 30 + v.getUint16(at + 26, true), data = bytes.subarray(from, from + size), body = method ? inflateRawSync(data) : data;
+    assert.equal(body.length, raw); assert.equal(crc32(body), crc);
+    out[name] = text.decode(body);
+    p += 46 + len;
+  }
+  return out;
+}
+const strings = f => [...f['xl/sharedStrings.xml'].matchAll(/<t[^>]*>([^<]*)<\/t>/g)].map(m => m[1].replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&amp;/g, '&'));
+// One sheet as rows of {A: value}
+const cells = (f, n) => [...f[`xl/worksheets/sheet${n}.xml`].matchAll(/<row [^>]*>(.*?)<\/row>/gs)].map(r => Object.fromEntries([...r[1].matchAll(/<c r="([A-Z]+)\d+" s="(\d)"( t="s")?><v>([^<]*)<\/v><\/c>/g)].map(m => [m[1], m[3] ? strings(f)[+m[4]] : +m[4]])));
+
+test('xlsx: text, numbers, dates and empty cells arrive as they are', async () => {
+  const f = open(await workbook([{ name: 'A/B: [one]', cols: [{ label: 'Player' }, { label: 'Day', type: 'date' }, { label: 'Rate', type: 2 }], rows: [['José "Smitty" <Jr.> & Co', '2025-08-31', 2.345], ['Zero', null, { v: 0, type: 1 }]] },
+    { name: 'a/b: [ONE]', cols: [{ label: 'x' }], rows: [] }]));
+  assert.deepEqual(cells(f, 1), [{ A: 'Player', B: 'Day', C: 'Rate' }, { A: 'José "Smitty" <Jr.> & Co', B: 45900, C: 2.345 }, { A: 'Zero', C: 0 }]);
+  assert.match(f['xl/workbook.xml'], /name="A B   one" .*name="a b   ONE \(2\)"/);
+  assert.match(f['xl/worksheets/sheet1.xml'], /<autoFilter ref="A1:C3"\/>/);
+  assert.deepEqual([0, 25, 26, 51, 52, 701, 702].map(letters), ['A', 'Z', 'AA', 'AZ', 'BA', 'ZZ', 'AAA']);
+});
+
+const teams = { ncaa: { 1: { name: 'Ohio State', confs: [[2014, 'Big Ten', 2]] }, 4: { name: 'Texas', confs: [[2014, 'Big 12', 2], [2024, 'SEC', 2]] }, 9: { name: 'East Shrine' } }, nfl: { 7: { name: 'Denver Broncos', confs: [[2006, 'AFC West', 0]] } } };
+const groups = { rec: { label: 'Receiving', game: ['tgt', 'yds'], cols: [['grade', 'Route', 'PFF receiving grade', 1], ['tgt', 'Tgt', 'Targets', 0], ['rec', 'Rec', 'Receptions', 0], ['yds', 'Yds', 'Yards', 0], ['routes', 'Routes', 'Routes run', 0], ['yprr', 'YPRR', 'Yards per route run', 2]] } };
+const p = record([5, 'Al Pha', 'WR', 1, 7, [2023, 2024, 2025], [], [2026], 1500, 71.2, 2026, 2026, [[[2023, 4], [2025, 1]], 0]], teams);
+const T = { meta: { teams, groups, seasons: [{ lg: 'nfl', season: 2026, through: '2026-12-21' }] }, byId: new Map([[5, p]]) };
+const headings = s => s.cols.map(c => c.label);
+
+test('export: a player list keeps earlier schools and explains its columns', () => {
+  const [list, about] = playersFile(T, [p], [['Conference', 'SEC']]);
+  const row = Object.fromEntries(headings(list).map((k, i) => [k, list.rows[0][i]]));
+  assert.deepEqual([row.Player, row['Latest school'], row.Conference, row['Earlier schools'], row['NFL team'], row['College seasons'], row['NFL seasons'], row.Snaps], ['Al Pha', 'Ohio State', 'Big Ten', 'Texas', 'Denver Broncos', 3, 1, 1500]);
+  assert.ok(about.rows.some(r => r[0] === 'Conference' && r[1] === 'SEC') && about.rows.some(r => r[0] === 'Source' && /December 21, 2026/.test(r[1])));
+});
+test('export: stat rows carry the conference of that season, and every stat is explained', () => {
+  const rows = [2023, 2024].map(season => ({ id: 5, team: 4, pos: 'WR', g: 12, season, lg: 'fbs', v: { grade: 80.1, tgt: 90, rec: 60, yds: 900, routes: 400, yprr: 2.25 } }));
+  const [list, about] = statsFile(T, 'rec', rows), at = headings(list).indexOf('Conference');
+  assert.deepEqual(list.rows.map(r => r[at]), ['Big 12', 'SEC']);
+  assert.equal(list.rows[0].length, list.cols.length);
+  for (const c of groups.rec.cols) assert.ok(about.rows.some(r => r[0] === c[2] && r[1].length > 12 && /PFF/.test(r[2])), c[2]);
+});
+test('export: a history has a sheet of seasons with career rows and a sheet of games', () => {
+  const season = (lg, y, team, s, w, extra = {}) => ({ lg, season: y, line: { t: [team], pos: 'WR', g: 10, s: { rec: s }, w, ...extra } });
+  const seasons = [season('nfl', 2026, 7, [70, 50, 30, 400, 300, 1.33]), season('fbs', 2025, 1, [80, 100, 70, 1000, 400, 2.5], [[1, 1, 4, 1, '2025-08-30', 21, 14, { rec: [9, 120] }], [2, 1, null, null, null, null, null, { rec: [3, 11] }]]),
+    season('fbs', 2024, 4, [60, 100, 50, 600, 400, 1.5]), season('fbs', 2023, 9, [60, 2, 1, 9, 10, 0.9], null, { only: 1 })];
+  const [list, games, about] = historyFile(T, p, seasons, ['rec']);
+  assert.deepEqual(list.rows.map(r => r[0]), [2026, 2025, 2024, 2023, 'College (computed)']);
+  assert.deepEqual(list.rows.at(-1).slice(5), [20, null, 200, 120, 1600, 800, 2]);            // the all-star game is not in the career row
+  assert.match(list.rows[3][1], /all-star/);
+  assert.deepEqual(games.rows[0], ['2025-08-30', 2025, 'Week 1', 'FBS', 'Ohio State', 'Home', 'Texas', 'Won', 21, 14, 9, 120]);
+  assert.deepEqual(games.rows[1].slice(5, 8), ['', undefined, '']);
+  assert.equal(about.name, 'About');
+});
+test('export: a comparison is the table on screen', () => {
+  const rows = [{ col: groups.rec.cols[3], game: true, dec: 2, values: [83.3333, null], pct: [91, null] }, { col: groups.rec.cols[5], dec: 2, values: [2.5, 1.33], pct: [97, null] }];
+  const [list, about] = compareFile(T, { group: 'rec', players: [{ name: 'Al Pha', when: '2025 FBS', place: true }, { name: 'Be Ta', when: '', place: false }], rows });
+  assert.deepEqual(headings(list), ['Stat', 'Al Pha, 2025 FBS', 'Al Pha, percentile', 'Be Ta']);
+  assert.deepEqual(list.rows, [['Yards, per game', { v: 83.3333, type: 2 }, 91, { v: null, type: 2 }], ['Yards per route run', { v: 2.5, type: 2 }, 97, { v: 1.33, type: 2 }]]);
+  assert.ok(about.rows.some(r => r[0] === 'Percentile'));
+  assert.equal(fileName('players', '', 'Smith-Njigba', 'Big Ten'), 'players-smith-njigba-big-ten.xlsx');
+});

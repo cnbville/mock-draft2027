@@ -1,0 +1,93 @@
+// What goes into the Excel files of the player tracker: every row of a list, not only the rows on screen, and a sheet that says
+// what each column means and where it comes from. Pure (tests/export.test.js); ui/export.js has the button and saves the file.
+//
+//   playersFile(T, list, facts) / statsFile(T, group, rows, facts) / historyFile(T, p, seasons, groups) / compareFile(T, table)
+//     -> [sheets] for xlsx.js workbook().   facts: [[label, text]] about the list, such as its filters
+import { find } from './ui/glossary.js';
+import { dateLong } from './ui/fmt.js';
+import { LEVELS, posLabel, confOf, confLabel, norm, totals, weekLabel } from './tracker.js';
+
+const team = (T, lg, f) => T.meta.teams[lg === 'nfl' ? 'nfl' : 'ncaa'][f];
+const conf = (T, lg, f, season) => confLabel(confOf(team(T, lg, f), season)?.[1]);
+const now = () => { const d = new Date(); return [d.getFullYear(), d.getMonth() + 1, d.getDate()].map(n => String(n).padStart(2, '0')).join('-'); };
+
+// Columns that are not PFF stats. means: said on the second sheet, for the ones a name doesn't explain
+const COL = {
+  player: { label: 'Player', width: 25 }, season: { label: 'Season', width: 9, type: 0 }, level: { label: 'Level', width: 8 }, pos: { label: 'Position', width: 10 },
+  games: { label: 'Games', width: 8, type: 0, means: 'Games he played in.' }, team: { label: 'Team', width: 24 },
+  conf: { label: 'Conference', width: 18, means: 'The conference of his school in that season, as PFF lists it. For NFL teams it is the division.' },
+  id: { label: 'PFF player id', width: 11, type: 0, means: 'PFF\'s number for this player. It is the same in college and the NFL, so it can match this list with another one.' },
+};
+const statCol = (group, c) => ({ label: c[2], width: 12.5, type: c[3], key: `${group}.${c[0]}` });
+const statCols = (T, group, keys) => T.meta.groups[group].cols.filter(c => !keys || keys.includes(c[0])).map(c => statCol(group, c));
+
+function about(T, facts, cols) {
+  const seen = new Set(), rows = [];
+  for (const c of cols) {
+    const e = c.key ? find(c.key, c.label) : c.means ? { text: c.means, src: c.src ?? '' } : null;
+    if (!e || seen.has(c.key ?? c.label)) continue;
+    seen.add(c.key ?? c.label);
+    rows.push([e.title ?? c.label, e.text, e.src ?? '']);
+  }
+  const through = T.meta.seasons.reduce((a, s) => (s.through > a ? s.through : a), '');
+  return { name: 'About', filter: false, freeze: 0, cols: [{ label: 'About this file', width: 30, type: 'bold' }, { label: '', width: 96, type: 'wrap' }, { label: '', width: 34, type: 'wrap' }],
+    rows: [...facts, ['Source', `Grades and stats: PFF, from your own files, with games through ${dateLong(through)}. PFF licensed them to you, so don't publish them.`], ['Made', dateLong(now())], [],
+      { head: ['Column', 'What it means', 'Where it comes from'] }, ...rows] };
+}
+
+export function playersFile(T, list, facts = []) {
+  const cols = [COL.player, COL.pos, { label: 'Latest school', width: 24 }, { ...COL.conf, means: 'The conference of his latest school in his last season there, as PFF lists it.' }, { label: 'Earlier schools', width: 26 },
+    { label: 'NFL team', width: 23, means: 'His latest NFL team.' }, { label: 'College seasons', width: 10, type: 0, means: 'College seasons with snaps in your PFF files, which start in 2014.' },
+    { label: 'NFL seasons', width: 10, type: 0, means: 'NFL seasons with snaps in your PFF files, which start in 2006.' },
+    { label: 'First season', width: 9, type: 0 }, { label: 'Last season', width: 9, type: 0 }, { label: 'Snaps', width: 9, type: 0, means: 'Plays on offense and defense in all his seasons together, college and NFL.', src: 'Computed from your PFF files' },
+    { label: 'Latest grade', width: 9, type: 1, means: 'PFF\'s overall offense or defense grade in his latest season, 0 to 100.', src: 'Published by PFF' },
+    { label: 'Entered the NFL', width: 9, type: 0, means: 'The year he came into the NFL, drafted or not. Empty when PFF has none.', src: 'Published by PFF' }, COL.id];
+  const rows = list.map(p => {
+    const college = [...p.fbs, ...p.fcs], last = Math.max(...college);
+    return [p.name, posLabel(p.pos), p.school, college.length ? conf(T, 'fbs', p.team, last) : '', p.schools.filter(s => s !== p.school).join(', '), p.nflName, new Set(college).size, p.pro.length, p.first, p.last, p.snaps, p.grade, p.draft, p.id];
+  });
+  return [{ name: 'Players', cols, rows }, about(T, [['Players', list.length], ...facts], cols)];
+}
+
+export function statsFile(T, group, rows, facts = []) {
+  const cols = [COL.player, COL.season, COL.level, COL.pos, COL.team, COL.conf, COL.games, ...statCols(T, group), COL.id], keys = T.meta.groups[group].cols.map(c => c[0]);
+  return [{ name: T.meta.groups[group].label, cols, rows: rows.map(r => [T.byId.get(r.id)?.name ?? 'Unknown', r.season, LEVELS[r.lg], posLabel(r.pos), team(T, r.lg, r.team)?.name, conf(T, r.lg, r.team, r.season), r.g,
+    ...keys.map(k => r.v[k]), r.id]) }, about(T, [['Player seasons', rows.length], ...facts], cols)];
+}
+
+// One player: a sheet per stat group with his seasons, then one with his games. groups: the ones he has, his main one first
+export function historyFile(T, p, seasons, groups) {
+  const sheets = [], all = [], names = s => s.line.t.map(f => team(T, s.lg, f)?.name ?? 'Unknown').join(', ');
+  const base = [{ ...COL.season, width: 19, type: 'text' }, { ...COL.team, width: 26 }, COL.conf, COL.level, COL.pos, COL.games];
+  for (const g of groups) {
+    const spec = T.meta.groups[g], have = seasons.filter(s => s.line.s[g]);
+    if (have.length) {
+      const cols = [...base, ...statCols(T, g)], real = have.filter(s => !s.line.only);
+      const sum = (label, list) => (list.length < 2 ? [] : [[`${label} (computed)`, null, null, null, null, list.reduce((a, s) => a + s.line.g, 0), ...totals(list.map(s => s.line.s[g]), spec.cols, g)]]);
+      sheets.push({ name: spec.label, cols, filter: false, rows: [...have.map(s => [s.season, `${names(s)}${s.line.only ? ' (all-star game)' : ''}`, conf(T, s.lg, s.line.t.at(-1), s.season), LEVELS[s.lg], posLabel(s.line.pos), s.line.g, ...s.line.s[g]]),
+        ...sum('NFL', real.filter(s => s.lg === 'nfl')), ...sum('College', real.filter(s => s.lg !== 'nfl'))] });
+      all.push(...cols);
+    }
+  }
+  for (const g of groups) {
+    const spec = T.meta.groups[g], played = seasons.flatMap(s => (s.line.w ?? []).filter(w => w[7][g]).map(w => [s, w]));
+    if (!played.length || !spec.game.length) continue;
+    const cols = [{ label: 'Date', width: 11, type: 'date' }, COL.season, { label: 'Week', width: 18 }, COL.level, COL.team, { label: 'Home or away', width: 9 }, { label: 'Opponent', width: 24 }, { label: 'Result', width: 8 },
+      { label: 'Points for', width: 9, type: 0 }, { label: 'Points against', width: 9, type: 0 }, ...spec.game.map(k => statCol(g, spec.cols.find(c => c[0] === k)))];
+    sheets.push({ name: `${spec.label} by game`, cols, rows: played.map(([s, [wk, f, opp, home, day, us, them, st]]) => [day, s.season, weekLabel(s.lg, wk), LEVELS[s.lg], team(T, s.lg, f)?.name, opp ? (home ? 'Home' : 'Away') : '',
+      team(T, s.lg, opp)?.name, us == null || them == null ? '' : us > them ? 'Won' : us < them ? 'Lost' : 'Tied', us, them, ...st[g]]) });
+    all.push(...cols);
+  }
+  return [...sheets, about(T, [['Player', p.name], ['Position', posLabel(p.pos)], ['Seasons', seasons.filter(s => !s.line.only).length]], all)];
+}
+
+// The comparison on screen. table: {group, players: [{name, when, place}], rows: [{col, dec, values, pct, game}]}
+export function compareFile(T, { group, players, rows, facts = [] }) {
+  const cols = [{ label: 'Stat', width: 46 }];
+  players.forEach(p => { cols.push({ label: [p.name, p.when].filter(Boolean).join(', '), width: 20, type: 0 }); if (p.place) cols.push({ label: `${p.name}, percentile`, width: 18, type: 0 }); });
+  const lines = rows.map(r => [`${r.col[2]}${r.game ? ', per game' : ''}`, ...players.flatMap((p, i) => [{ v: r.values[i], type: r.dec }, ...(p.place ? [r.pct[i] ?? null] : [])])]);
+  const percentile = { label: 'Percentile', means: find('percentile').text, src: find('percentile').src };
+  return [{ name: `${T.meta.groups[group].label} side by side`, cols, rows: lines, filter: false }, about(T, facts, [...(players.some(p => p.place) ? [percentile] : []), ...rows.map(r => statCol(group, r.col))])];
+}
+
+export const fileName = (...words) => `${norm(words.filter(Boolean).join(' ')).replace(/ /g, '-')}.xlsx`;

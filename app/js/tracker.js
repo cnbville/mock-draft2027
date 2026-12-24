@@ -5,7 +5,8 @@
 //   loadTracker()            {meta, index, byId, links} or null when there is no data (asked for once)
 //   history(rec)             every season of one player, newest first (see seasonLine)
 //   leaders(group, picks)    leaderboard rows for a stat group over [{lg, season}]
-//   search(index, opts) / applyFilters(rows, conds) / totals(...)  pure, tested in tests/tracker.test.js
+//   search(index, opts, teams) / applyFilters(rows, conds) / totals(...)  pure, tested in tests/tracker.test.js
+//   whereTest(teams, opts) / conferences(T, lgs, season)  team and conference filters, by the season he played there
 import { isApp } from './platform.js';
 
 export const LEVELS = { fbs: 'FBS', fcs: 'FCS', nfl: 'NFL' };
@@ -67,10 +68,12 @@ export function near(index, q, n = 5) {
   return index.filter(hit).sort((a, b) => b.snaps - a.snaps).slice(0, n);
 }
 
-// index.json rows -> records
+// index.json rows -> records. r[12] is there only for players who changed teams: [college, NFL], each a list of
+// [season, team] wherever the team is a new one, or 0 when it never was.
 export const record = (r, teams) => ({
   id: r[0], name: r[1], n: norm(r[1]), pos: r[2], team: r[3], nfl: r[4], fbs: r[5], fcs: r[6], pro: r[7], snaps: r[8], grade: r[9],
-  draft: r[10], elig: r[11], school: teams.ncaa[r[3]]?.name ?? '', nflName: teams.nfl[r[4]]?.name ?? '',
+  draft: r[10], elig: r[11], school: teams.ncaa[r[3]]?.name ?? '', nflName: teams.nfl[r[4]]?.name ?? '', stops: r[12] ?? null,
+  schools: r[12]?.[0] ? [...new Set(r[12][0].map(s => teams.ncaa[s[1]]?.name))].filter(Boolean) : [teams.ncaa[r[3]]?.name].filter(Boolean),
   first: Math.min(...[r[5][0], r[6][0], r[7][0]].filter(Boolean)), last: Math.max(...[r[5].at(-1), r[6].at(-1), r[7].at(-1)].filter(Boolean)),
 });
 
@@ -113,18 +116,66 @@ export async function leaders(T, group, picks) {
   return parts.flat();
 }
 
+// ---------- teams and conferences ----------
+// Players transfer and schools change conference, so both are looked up for one season.
+export const LGS = { '': ['fbs', 'fcs', 'nfl'], college: ['fbs', 'fcs'], fbs: ['fbs'], fcs: ['fcs'], nfl: ['nfl'] };
+const league = lg => (lg === 'nfl' ? 'nfl' : 'ncaa');
+
+// The team ids he played for in a season (more than one after a trade)
+export function teamsIn(p, lg, season) {
+  const own = p.stops?.[lg === 'nfl' ? 1 : 0];
+  if (!own) return [lg === 'nfl' ? p.nfl : p.team];
+  const now = own.filter(s => s[0] === season);
+  return (now.length ? now : [own.findLast(s => s[0] < season) ?? own[0]]).map(s => s[1]);
+}
+
+// meta.json: team.confs = [[first season, PFF's name, tier]]; tier 2 is a power conference that season, 1 other FBS, 0 the rest
+export const confOf = (team, season) => team?.confs?.findLast(c => c[0] <= season) ?? team?.confs?.[0] ?? null;
+const CONF = { 'The American': 'American', 'C-USA': 'Conference USA', MWC: 'Mountain West', 'IND (FBS)': 'Independent', 'IND (FCS)': 'Independent', Ivy: 'Ivy League',
+  'Big South - OVC Football Association': 'Big South-OVC', 'Western Athletic Conference': 'WAC', power: 'Power conferences', other: 'Other FBS conferences' };
+export const confLabel = name => CONF[name] ?? name ?? '';
+
+// Filters by team name and conference -> (level, team id, season) => true or false; null when neither is set.
+// A full name means that team alone: "Texas" is not Texas Tech.
+export function whereTest(teams, { school = '', conf = '' } = {}) {
+  const text = norm(school);
+  if (!text && !conf) return null;
+  const named = l => {
+    const all = Object.entries(teams[l]).map(([f, t]) => [+f, norm(t.name)]), same = all.filter(([, n]) => n === text);
+    return new Set((same.length ? same : all.filter(([, n]) => n.includes(text))).map(([f]) => f));
+  };
+  const ids = text ? { ncaa: named('ncaa'), nfl: named('nfl') } : null;
+  const inConf = (c, lg) => !!c && (conf === 'power' ? c[2] === 2 : conf === 'other' ? c[2] === 1 : c[1] === conf || (lg === 'nfl' && c[1].startsWith(`${conf} `)));
+  return (lg, f, season) => (!ids || ids[league(lg)].has(f)) && (!conf || inConf(confOf(teams[league(lg)][f], season), lg));
+}
+
+// What a conference filter can offer for these levels and a season ('' = any): {fbs: [names], fcs, nfl}, power conferences first
+export function conferences(T, lgs, season = '') {
+  const out = {};
+  for (const lg of lgs) {
+    const years = T.meta.seasons.filter(s => s.lg === lg && (!season || s.season === +season)).map(s => s.season), got = new Map();
+    for (const t of Object.values(T.meta.teams[league(lg)])) {
+      for (const y of years) {
+        const c = confOf(t, y);
+        if (c?.[1] && (lg === 'nfl' || (lg === 'fbs') === c[2] > 0)) got.set(c[1], Math.max(got.get(c[1]) ?? 0, c[2]));
+      }
+    }
+    const names = [...got].sort((a, b) => b[1] - a[1] || confLabel(a[0]).localeCompare(confLabel(b[0]))).map(x => x[0]);
+    if (names.length) out[lg] = lg === 'fbs' ? ['power', 'other', ...names] : lg === 'nfl' ? ['AFC', 'NFC', ...names] : names;
+  }
+  return out;
+}
+
 // ---------- pure logic ----------
-// Every word must start a word of the name, or (after at least one name word) of the school, NFL team or position.
-export function search(index, { q = '', pos = '', level = '', season = '', school = '' } = {}) {
-  const toks = initials(norm(q)).split(' ').filter(Boolean), sch = norm(school), out = [];
-  const year = +season || 0, whole = toks.join(' ');
+// Every word must start a word of the name, or (after at least one name word) of a school, NFL team or position.
+// Level, season, team and conference must all fit the same season of his. teams: meta.teams, for the last two.
+export function search(index, { q = '', pos = '', level = '', season = '', school = '', conf = '' } = {}, teams = null) {
+  const toks = initials(norm(q)).split(' ').filter(Boolean), out = [];
+  const year = +season || 0, whole = toks.join(' '), lgs = LGS[level], there = whereTest(teams, { school, conf });
+  const played = p => lgs.some(lg => p[lg === 'nfl' ? 'pro' : lg].some(y => (!year || y === year) && (!there || teamsIn(p, lg, y).some(f => there(lg, f, y)))));
   for (const p of index) {
     if (pos && p.pos !== pos) continue;
-    const years = level === 'college' ? null : level === 'fbs' ? p.fbs : level === 'fcs' ? p.fcs : level === 'nfl' ? p.pro : null;
-    if (years && !(year ? years.includes(year) : years.length)) continue;
-    if (level === 'college' && !(year ? p.fbs.includes(year) || p.fcs.includes(year) : p.fbs.length || p.fcs.length)) continue;
-    if (!level && year && !(p.fbs.includes(year) || p.fcs.includes(year) || p.pro.includes(year))) continue;
-    if (sch && !norm(p.school).includes(sch) && !norm(p.nflName).includes(sch)) continue;
+    if ((level || year || there) && !played(p)) continue;
     let sc = 0;
     if (toks.length) {
       const words = p.n.split(' ');
@@ -133,7 +184,7 @@ export function search(index, { q = '', pos = '', level = '', season = '', schoo
       else if (p.n.startsWith(whole)) sc = 1;
       else if (inName === toks.length) sc = 2;
       else if (inName) {
-        const rest = `${norm(p.school)} ${norm(p.nflName)} ${norm(posLabel(p.pos))}`.split(' ');
+        const rest = `${norm(p.schools.join(' '))} ${norm(p.nflName)} ${norm(posLabel(p.pos))}`.split(' ');
         if (!toks.every(t => words.some(w => w.startsWith(t)) || rest.some(w => w.startsWith(t)))) continue;
         sc = 3;
       } else continue;

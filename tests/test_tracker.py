@@ -76,6 +76,24 @@ class Tracker(unittest.TestCase):
         row = next(r for r in self.load('index.json') if r[0] == 7)
         self.assertEqual((row[3], row[4], row[5], row[7], row[10]), (1, 1, [2025], [2026], 2026))   # one player, college and NFL
         self.assertEqual(self.load('links.json'), {'55': 7})                    # the quarterback with his name is not him
+        self.assertEqual(len(row), 12)                                          # one school, one NFL team: no list of stops
+
+    def test_conferences_and_schools_by_season(self):
+        def teams(year, texas):
+            named = [(1, 'Ohio State', ['FBS', 'FBS', 'Big Ten', 'Power Five', 'Big Ten East']), (2, 'Texas', texas), (3, 'Ferris State', ['NCAA D2'])]
+            gz('%s/extras/ncaa/%d/teams.json.gz' % (self.root, year), {'games': [], 'teams': [
+                {'franchise_id': f, 'city': c, 'groups': [{'name': n} for n in g]} for f, c, g in named]})
+        teams(2022, ['FBS', 'FBS', 'Big 12', 'Power Five'])
+        teams(2023, ['FBS', 'FBS', 'Big 12', 'Power Five'])
+        teams(2024, ['FBS', 'FBS', 'Power Four', 'SEC'])
+        for year, team in ((2022, 2), (2023, 2), (2024, 2)):
+            gz('%s/ncaa-fbs/receiving_summary/%d.json.gz' % (self.root, year), {'receiving_summary': [rec(7, 'Al Pha', 'TEX', team, 9, 90)]})
+        self.assertEqual(self.run_it(), 0)
+        t = self.load('meta.json')['teams']['ncaa']
+        self.assertEqual(t['2']['confs'][:2], [[2022, 'Big 12', 2], [2024, 'SEC', 2]])
+        self.assertEqual((t['1']['confs'][0], t['3']['confs']), ([2022, 'Big Ten', 2], [[2022, '', 0]]))      # the conference, not its division
+        row = next(r for r in self.load('index.json') if r[0] == 7)
+        self.assertEqual(row[12], [[[2022, 2], [2025, 1]], 0])                                               # three seasons in Texas, then Ohio State
 
     def test_weekly_update_reads_only_what_changed(self):
         self.run_it()

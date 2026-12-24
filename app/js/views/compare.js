@@ -8,6 +8,8 @@ import { accentStyle } from '../ui/art.js';
 import { loadTracker, history, leaders, search, near, mainGroup, posLabel, LEVELS } from '../tracker.js';
 import { mark, cell, teamOf, homeOf, head, span } from '../ui/tracker-parts.js';
 import { MAX, WHEN, parse, format, picks, setPicks, pickLine, perGame, standing, sample, best, isRole, isCount } from '../compare.js';
+import { compareFile, fileName } from '../export.js';
+import { exportBtn, save } from '../ui/export.js';
 import { store } from '../store.js';
 import { noData, tabs } from './players.js';
 
@@ -29,7 +31,7 @@ export function view(el, D, arg) {
 }
 
 function screen(el, D, T, arg, alive, offs) {
-  let list = (arg ? parse(arg) : picks()).filter(p => T.byId.has(p.id)), run = 0, players = [];
+  let list = (arg ? parse(arg) : picks()).filter(p => T.byId.has(p.id)), run = 0, players = [], table = null; // table: what the screen shows, for the export
   el.innerHTML = String(h`<div class="page below-top cmp">
     <div class="screen-head"><p class="label">Player tracker</p><h1 class="screen-title">Side by side</h1>
       <p class="lede">Up to ${MAX} players from any season and level, with the same stats next to each other.</p></div>
@@ -131,6 +133,7 @@ function screen(el, D, T, arg, alive, offs) {
     state.keep = true;
     tools.replaceChildren(chips(groups.map(g => ({ value: g, label: T.meta.groups[g].label })), state.group, v => { state.group = v; state.trend = ''; drawBody(run); }, 'Stats'),
       seg([{ value: 'all', label: 'Totals' }, { value: 'per', label: 'Per game' }], state.per ? 'per' : 'all', v => { state.per = v === 'per'; drawBody(run); }, 'Totals or per game'));
+    tools.insertAdjacentHTML('beforeend', String(exportBtn()));
   }
 
   // ---------- the table ----------
@@ -161,6 +164,10 @@ function screen(el, D, T, arg, alive, offs) {
         ${tracks ? h`<td role="cell" class="cmp-track">${dots.length ? h`<span class="cmp-line" role="img" aria-label="Percentiles: ${dots.map(d => `${players[d.n].p.name} ${ordinal(d.at)}`).join(', ')}">${dots.map(d => h`<i class="cmp-key k${d.n + 1}" style="left:${d.at}%;top:calc(50% + ${d.y}px)">${d.n + 1}</i>`)}</span>` : ''}</td>` : ''}</tr>`;
     };
     const quality = cols.map((c, i) => (isRole(group, c[0]) ? '' : line(c, i))), role = cols.map((c, i) => (isRole(group, c[0]) ? line(c, i) : ''));
+    const shown = i => String(quality[i]) || String(role[i]), at = l => (!l ? '' : l.season ? `${l.season} ${LEVELS[l.lg]}` : l.lg === 'nfl' ? 'NFL career' : 'college career');
+    table = { group, players: players.map((x, i) => ({ name: x.p.name, when: at(lines[i]), place: !!place[i] })), rows: [...cols.keys()].filter(shown).sort((a, b) => isRole(group, cols[a][0]) - isRole(group, cols[b][0]) || a - b)
+      .map(i => { const game = state.per && isCount(cols[i]); return { col: cols[i], game, dec: game ? 2 : cols[i][3], values: vals.map(v => v?.[i] ?? null), pct: place.map(p => p?.pct[cols[i][0]] ?? null) }; }),
+    facts: [['Players', players.map((x, i) => `${x.p.name} (${[posLabel(lines[i]?.pos ?? x.p.pos), lines[i] && teamOf(T, lines[i].lg, lines[i].team)?.name, at(lines[i])].filter(Boolean).join(', ')})`).join('; ')], ['Numbers', state.per ? 'Counting stats per game (computed), rates and grades as they are' : 'Totals']] };
     const wide = players.length + (tracks ? 2 : 1), small = lines.map((l, i) => (l?.v && !enough[i] ? players[i].p.name : '')).filter(Boolean);
     const about = l => (!l ? 'Did not play there' : l.season ? `${l.season} · ${LEVELS[l.lg]} · ${plural(l.g, 'game')}` : `${plural(l.years, 'season')} · ${plural(l.g, 'game')}`);
     body.innerHTML = String(h`<section class="cmp-sec"><table class="cmp-table" role="table" style="--n:${players.length}"><thead role="rowgroup"><tr role="row"><th role="columnheader" scope="col"><span class="sr">Stat</span></th>
@@ -236,7 +243,8 @@ function screen(el, D, T, arg, alive, offs) {
   let offChart = null;
   offs.push(() => offChart?.disconnect());
 
-  offs.push(on(cards, 'click', '[data-x]', (e, b) => { list = list.filter((_, i) => i !== +b.dataset.x); commit(); }),
+  offs.push(on(box('.cmp-tools'), 'click', '[data-export]', () => { if (table) save(fileName('compare', ...table.players.map(p => last(p.name))), compareFile(T, table), 'this comparison'); }),
+    on(cards, 'click', '[data-x]', (e, b) => { list = list.filter((_, i) => i !== +b.dataset.x); commit(); }),
     on(cards, 'click', '[data-pick]', (e, b) => add(+b.dataset.pick)),
     on(cards, 'change', '[data-when]', (e, x) => { list = list.map((p, i) => (i === +x.dataset.when ? { ...p, s: x.value } : p)); commit(); }));
   state.keep = false;

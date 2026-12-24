@@ -9,7 +9,7 @@
 .tk-cond{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
 .tk-cond .select{max-width:230px}
 .tk-cond .input{width:84px}
-.tk-count{margin:14px 2px 10px}
+.tk-bar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 16px;margin:14px 2px 10px}
 .tk-list{display:grid;gap:4px}
 .tk-more{margin:12px auto;display:flex}
 

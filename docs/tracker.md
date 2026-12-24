@@ -4,14 +4,31 @@ Asked for by Raichel on 2026-12-24: a college player tracker with complete histo
 
 - **Data**: the PFF folder (`~/Downloads/pff`). College (FBS and FCS) from 2014, NFL from 2006. PFF uses one player id across college and the NFL, so a career is one page.
 - **It never goes in this repo.** The repo is public and the data is licensed. `tracker/history.py` writes to `<pff folder>/tracker/data`; the local server hands that out under `/local/`. Tests use made-up players.
-- **Weekly**: `Get new PFF data.command` fetches this season again, then `Open Player Tracker.command` reads what changed and opens the app. The older `get_pff*.sh` scripts never replace a saved file, so they miss new games in a season table or a bowl week that was saved early. The files it replaces are kept in `tracker/before-last-update/` until the next run, and an answer with fewer than 90% of the players of the old file is refused. The PFF key comes from the Mac's Keychain (`AFM-PFF`), so it only runs on the Mac itself.
-- **Screens**: `#players` (names), `#players/stats` (stat filters), `#players/following`, `#history/PFF_ID`, `#compare/PFF_ID,PFF_ID` (side by side). Code: `app/js/tracker.js`, `app/js/views/players.js`, `app/js/views/history.js`.
+- **Weekly**: `Get new PFF data.command` fetches this season again, then `Open Player Tracker.command` reads what changed and opens the app. The older `get_pff*.sh` scripts never replace a saved file, so they miss new games in a season table or a bowl week that was saved early. The files it replaces are kept in `tracker/before-last-update/` until the next run, and an answer with fewer than 90% of the players of the old file is refused. The PFF key comes from the Mac's Keychain (`AFM-PFF`), so it only runs on the Mac itself. PFF cuts off its biggest college tables at times (seen 2026-12-24 on receiving by depth, 37 MB); the command then asks for the same table as a spreadsheet export, which is smaller. In Terminal, `ONLY=receiving_depth "./Get new PFF data.command"` fetches only the tables whose path holds that text.
+- **Dates**: PFF's kickoff times are UTC. `us_day()` in `history.py` turns them into the day in the US, so a Saturday night game is on Saturday.
+- **Screens**: `#players` (names), `#players/stats` (stats), `#players/following`, `#history/PFF_ID`, `#compare/PFF_ID,PFF_ID` (side by side). Code: `app/js/tracker.js`, `app/js/views/players.js`, `app/js/views/history.js`.
 - **Schools**: PFF relabels a player's whole season with his all-star team. His school is taken from the weekly files. The all-star game stays in PFF's season totals, and the page says so.
 - **Installing**: copy `app/` and the files in `tracker/` into `<pff folder>/tracker/`, and `draft-model.json` into `<pff folder>/tracker/data/`.
 
 Picked by Claude, confirm later: Players opens first when the data is there; the starting minimums in Stat search (`START` in `tracker.js`); which PFF columns are kept (`GROUPS` in `history.py`).
 
 Not done: the Mac app (Tauri) can't read the folder yet. PFF tables not used yet: screens and play action, slot detail, run direction, who covered whom, team tables.
+
+## Team and conference filters
+In the player search and in Search by stats (agreed by Raichel, 2026-12-24). Both look at one season at a time, because players transfer and schools move.
+- **Conference**: PFF's own grouping for that season. Texas counts for the Big 12 until 2023 and for the SEC since 2024. "Power conferences" follows PFF too: ACC, Big 12, Big Ten, SEC, Notre Dame and, until 2023, the Pac-12. The list only offers conferences that existed at that level in that season. For NFL players it offers AFC, NFC and the divisions.
+- **Team**: finds everyone who played there, not only players whose latest school it is. A full name means that team alone ("Texas" is not Texas Tech). With a season picked, he has to have been there that season.
+- Names also match earlier schools: "burrow ohio state" finds Joe Burrow.
+- Data: `confs` per team in `meta.json`, and the seasons in which a player changed teams at the end of his row in `index.json` (`history.py`). Code: `whereTest`, `conferences` and `teamsIn` in `app/js/tracker.js`.
+
+## Export to Excel
+A button on the player search, Search by stats, Following, a player's page and Side by side.
+- The file holds every row of the list, not only the rows on screen, in the same order. A player's page gives one sheet per kind of stat, by season and by game. Side by side gives the table on screen.
+- The last sheet, "About", lists the filters, the source, the date and what every column means (`app/js/ui/glossary.js`). It also says that PFF's numbers are licensed and must not be published.
+- It is a real `.xlsx`, made on the computer without a library (`app/js/xlsx.js`). A `.csv` was not used: a computer set to German reads 12.5 in it as a date.
+- Code: `app/js/export.js` (what goes in, tested in `tests/export.test.js`), `app/js/ui/export.js` (button and saving).
+
+Picked by Claude, confirm later: full stat names as headings; the PFF player id as the last column; career rows in the export of a player's page.
 
 ## Side by side
 Up to four players from any season and level, with the same stats next to each other (asked for by Raichel, 2026-12-24).

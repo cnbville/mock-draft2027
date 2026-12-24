@@ -24,4 +24,4 @@ export function mark(T, lg, f, size = 30) {
 export const homeOf = p => (p.pro.length ? { lg: 'nfl', f: p.nfl } : { lg: 'fbs', f: p.team });
 export const levelText = p => [p.fbs.length && LEVELS.fbs, p.fcs.length && LEVELS.fcs, p.pro.length && LEVELS.nfl].filter(Boolean).join(', ');
 export const span = p => (p.first === p.last ? `${p.first}` : `${p.first}-${p.last}`);
-export const head = p => h`${posLabel(p.pos)}${p.school ? ` · ${p.school}` : ''}${p.nflName ? ` · ${p.nflName}` : ''}`;
+export const head = p => h`${posLabel(p.pos)}${p.schools.length ? ` · ${p.schools.join(', ')}` : ''}${p.nflName ? ` · ${p.nflName}` : ''}`;

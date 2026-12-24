@@ -4,13 +4,16 @@ import { h, on, icon } from '../ui/dom.js';
 import { seg, empty, src } from '../ui/parts.js';
 import { int, dateLong, date, plural } from '../ui/fmt.js';
 import { loadTracker, search, near, leaders, applyFilters, sortRows, history, seasonsOf, mainGroup, posLabel, weekLabel, result,
-  LEVELS, POS_LIST, START, lowGood } from '../tracker.js';
+  whereTest, conferences, confOf, confLabel, LEVELS, LGS, POS_LIST, START, lowGood } from '../tracker.js';
 import { mark, homeOf, head, span, levelText, cell, teamOf } from '../ui/tracker-parts.js';
 import { cmpBtn, initCompareBar } from '../ui/compare-bar.js';
+import { playersFile, statsFile, fileName } from '../export.js';
+import { exportBtn, save } from '../ui/export.js';
 import { store } from '../store.js';
 
 const PAGE = 60;
-const state = { q: '', pos: '', level: 'college', season: '', school: '', group: 'rec', lgs: 'fbs', years: '', spos: '', conds: null, sort: null, dir: -1 };
+const state = { q: '', pos: '', level: 'college', season: '', school: '', conf: '',
+  group: 'rec', lgs: 'fbs', years: '', spos: '', sschool: '', sconf: '', conds: null, sort: null, dir: -1 };
 // The filters live as long as the tab, so a reload keeps them
 try { Object.assign(state, JSON.parse(sessionStorage.getItem('md27.players') ?? '{}')); } catch (e) { /* private window */ }
 const keep = () => { try { sessionStorage.setItem('md27.players', JSON.stringify(state)); } catch (e) { /* private window */ } };
@@ -19,6 +22,17 @@ const HREF = { names: '#players', compare: '#compare' };
 export const tabs = active => seg(TABS.map(([value, label]) => ({ value, label: value === 'following' ? `${label} (${store.get().follow.length})` : label })), active,
   v => { location.hash = HREF[v] ?? `#players/${v}`; }, 'Ways to look');
 const option = (v, label, cur) => h`<option value="${v}" ${String(v) === String(cur) ? 'selected' : ''}>${label}</option>`;
+const LEVEL = [['', 'All'], ['college', 'College'], ['fbs', 'FBS'], ['fcs', 'FCS'], ['nfl', 'NFL']];
+// The conferences of that level and season. A choice that did not exist then falls back to all.
+function confOptions(T, level, season, key) {
+  const got = Object.entries(conferences(T, LGS[level], season)), opts = list => list.map(c => option(c, confLabel(c), state[key]));
+  if (!got.some(([, list]) => list.includes(state[key]))) state[key] = '';
+  return h`${option('', 'All', state[key])}${got.length > 1 ? got.map(([lg, list]) => h`<optgroup label="${LEVELS[lg]}">${opts(list)}</optgroup>`) : opts(got[0]?.[1] ?? [])}`;
+}
+const teamField = key => h`<label><span class="label">Team</span><input class="input" type="search" data-k="${key}" value="${state[key]}" placeholder="Any team" autocomplete="off" spellcheck="false"></label>`;
+const confField = (T, level, season, key) => h`<label><span class="label" data-tip="conference filter">Conference</span><select class="select" data-k="${key}">${confOptions(T, level, season, key)}</select></label>`;
+const bar = () => h`<div class="tk-bar"><p class="note tk-count" role="status"></p>${exportBtn()}</div>`;
+const facts = list => list.filter(([, v]) => v);
 
 export const followBtn = (id, name) => {
   const yes = store.follows(id);
@@ -65,23 +79,25 @@ function names(el, T) {
   el.innerHTML = String(h`<div class="surface tk-filters">
       <label class="tk-q"><span class="label">Name</span><input class="input" type="search" data-k="q" value="${state.q}" placeholder="Any player, such as smith ohio state" autocomplete="off" spellcheck="false"></label>
       <label><span class="label">Position</span><select class="select" data-k="pos">${option('', 'All', state.pos)}${POS_LIST.map(p => option(p, posLabel(p), state.pos))}</select></label>
-      <label><span class="label">Level</span><select class="select" data-k="level">${[['', 'All'], ['college', 'College'], ['fbs', 'FBS'], ['fcs', 'FCS'], ['nfl', 'NFL']].map(([v, l]) => option(v, l, state.level))}</select></label>
+      <label><span class="label">Level</span><select class="select" data-k="level">${LEVEL.map(([v, l]) => option(v, l, state.level))}</select></label>
       <label><span class="label">Played in</span><select class="select" data-k="season">${option('', 'Any season', state.season)}${years.map(y => option(y, y, state.season))}</select></label>
-      <label><span class="label">Team</span><input class="input" type="search" data-k="school" value="${state.school}" placeholder="Any team" autocomplete="off" spellcheck="false"></label>
-    </div><p class="note tk-count" role="status"></p><div class="tk-list"></div>`);
-  let shown = PAGE, timer = null;
+      ${teamField('school')}${confField(T, state.level, state.season, 'conf')}
+    </div>${bar()}<div class="tk-list"></div>`);
+  let shown = PAGE, timer = null, hits = [];
   // Nothing found: say where the player or team is, if the filters are what hides him
   const none = () => {
-    const all = search(T.index, { q: state.q }).length, team = state.q && !state.school ? search(T.index, { ...state, q: '', school: state.q }).length : 0;
-    const act = all ? h`<button type="button" class="btn small" data-wide>Show ${plural(all, 'match', 'matches')} at any level and position</button>`
+    const all = search(T.index, { q: state.q }).length, team = state.q && !state.school ? search(T.index, { ...state, q: '', school: state.q }, T.meta.teams).length : 0;
+    const act = all ? h`<button type="button" class="btn small" data-wide>Show ${plural(all, 'match', 'matches')} without the filters</button>`
       : team ? h`<button type="button" class="btn small" data-team>Show players from "${state.q}"</button>`
       : h`${near(T.index, state.q).map(p => h`<a class="btn small ghost" href="#history/${p.id}">${p.name}, ${p.school || p.nflName}</a>`)}`;
     return empty({ title: 'No player matches', text: all ? 'Your filters hide him.' : team ? 'That looks like a team.' : String(act) ? 'Did you mean one of these?' : 'Try fewer letters, or clear the filters.', iconName: 'search', action: String(act) });
   };
-  const refill = patch => { Object.assign(state, patch); shown = PAGE; el.querySelectorAll('[data-k]').forEach(x => { x.value = state[x.dataset.k]; }); draw(); };
+  const confs = () => { el.querySelector('[data-k="conf"]').innerHTML = String(confOptions(T, state.level, state.season, 'conf')); };
+  const refill = patch => { Object.assign(state, patch); shown = PAGE; confs(); el.querySelectorAll('[data-k]').forEach(x => { x.value = state[x.dataset.k]; }); draw(); };
   const draw = () => {
     keep();
-    const hits = search(T.index, state);
+    hits = search(T.index, state, T.meta.teams);
+    el.querySelector('[data-export]').disabled = !hits.length;
     el.querySelector('.tk-count').textContent = `${plural(hits.length, 'player')}. ${state.q ? 'Best name match first, then most snaps.' : 'Most snaps first.'}`;
     el.querySelector('.tk-list').innerHTML = String(hits.length ? h`${hits.slice(0, shown).map(p => {
       const w = homeOf(p);
@@ -91,9 +107,12 @@ function names(el, T) {
     })}${hits.length > shown ? h`<button type="button" class="btn small ghost tk-more" data-more>Show more</button>` : ''}`
       : none());
   };
-  const change = (e, x) => { state[x.dataset.k] = x.value; shown = PAGE; clearTimeout(timer); timer = setTimeout(draw, 90); };
+  const change = (e, x) => { state[x.dataset.k] = x.value; if (['level', 'season'].includes(x.dataset.k)) confs(); shown = PAGE; clearTimeout(timer); timer = setTimeout(draw, 90); };
+  const about = () => facts([['Name', state.q], ['Position', posLabel(state.pos)], ['Level', LEVEL.find(([v]) => v === state.level)[1]], ['Played in', state.season], ['Team', state.school], ['Conference', confLabel(state.conf)],
+    ['Order', state.q ? 'Best name match first, then most snaps' : 'Most snaps first']]);
   const offs = [on(el, 'input', '[data-k]', change), on(el, 'click', '[data-more]', () => { shown += PAGE; draw(); }),
-    on(el, 'click', '[data-wide]', () => refill({ pos: '', level: '', season: '', school: '' })),
+    on(el, 'click', '[data-export]', () => save(fileName('players', state.q, posLabel(state.pos), state.school, confLabel(state.conf), state.season), playersFile(T, hits, about()), plural(hits.length, 'player'))),
+    on(el, 'click', '[data-wide]', () => refill({ pos: '', level: '', season: '', school: '', conf: '' })),
     on(el, 'click', '[data-team]', () => refill({ q: '', school: state.q })), wireFollow(el, T)];
   draw();
   if (matchMedia('(hover:hover)').matches) el.querySelector('[data-k="q"]').focus({ preventScroll: true });
@@ -102,24 +121,29 @@ function names(el, T) {
 
 // ---------- stats ----------
 function stats(el, T, alive) {
-  const LG = { fbs: ['fbs'], fcs: ['fcs'], college: ['fbs', 'fcs'], nfl: ['nfl'] };
-  const yearsFor = () => [...new Set(T.meta.seasons.filter(s => LG[state.lgs].includes(s.lg)).map(s => s.season))].sort((a, b) => b - a);
+  const yearsFor = () => [...new Set(T.meta.seasons.filter(s => LGS[state.lgs].includes(s.lg)).map(s => s.season))].sort((a, b) => b - a);
   const reset = () => { const s = START[state.group]; state.conds = [{ key: s.min[0], op: 'min', value: s.min[1] }]; state.sort = s.sort; state.dir = lowGood(state.group, s.sort) ? 1 : -1; };
   if (!state.conds) reset();
   if (state.years === '') state.years = String(yearsFor()[0]);
-  el.innerHTML = '<div class="surface tk-filters"></div><div class="surface tk-conds"></div><p class="note tk-count" role="status"></p><div class="tbl tk-table"></div>';
-  const [filters, conds, count, table] = el.children;
+  el.innerHTML = String(h`<div class="surface tk-filters"></div><div class="surface tk-conds"></div>${bar()}<div class="tbl tk-table"></div>`);
+  const [filters, conds, top, table] = el.children, count = top.firstElementChild, out = top.lastElementChild;
   const offs = [];
-  let rows = [], shown = PAGE, run = 0, timer = null;
+  let rows = [], hits = [], shown = PAGE, run = 0, timer = null;
   const cols = () => T.meta.groups[state.group].cols;
-  const drawFilters = () => {
+  const season = () => (state.years === 'all' ? '' : state.years);
+  const yearOptions = () => {
     const ys = yearsFor();
     if (state.years !== 'all' && !ys.includes(+state.years)) state.years = String(ys[0]);
+    return h`${ys.map(y => option(y, y, state.years))}${option('all', `Every season (${ys.at(-1)}-${ys[0]})`, state.years)}`;
+  };
+  const drawFilters = () => {
     filters.innerHTML = String(h`<label><span class="label">Stats</span><select class="select" data-k="group">${Object.entries(T.meta.groups).map(([k, g]) => option(k, g.label, state.group))}</select></label>
       <label><span class="label">Level</span><select class="select" data-k="lgs">${[['fbs', 'FBS'], ['fcs', 'FCS'], ['college', 'All college'], ['nfl', 'NFL']].map(([v, l]) => option(v, l, state.lgs))}</select></label>
-      <label><span class="label">Season</span><select class="select" data-k="years">${ys.map(y => option(y, y, state.years))}${option('all', `Every season (${ys.at(-1)}-${ys[0]})`, state.years)}</select></label>
-      <label><span class="label">Position</span><select class="select" data-k="spos">${option('', 'All', state.spos)}${POS_LIST.map(p => option(p, posLabel(p), state.spos))}</select></label>`);
+      <label><span class="label">Season</span><select class="select" data-k="years">${yearOptions()}</select></label>
+      <label><span class="label">Position</span><select class="select" data-k="spos">${option('', 'All', state.spos)}${POS_LIST.map(p => option(p, posLabel(p), state.spos))}</select></label>
+      ${teamField('sschool')}${confField(T, state.lgs, season(), 'sconf')}`);
   };
+  const refresh = (key, html) => { filters.querySelector(`[data-k="${key}"]`).innerHTML = String(html); };
   const drawConds = () => {
     conds.innerHTML = String(h`${state.conds.map((c, i) => h`<div class="tk-cond"><select class="select" data-c="${i}" data-f="key" data-group="${state.group}" aria-label="Stat">${cols().map(k => option(k[0], k[2], c.key))}</select>
         <select class="select" data-c="${i}" data-f="op" aria-label="Compare">${option('min', 'at least', c.op)}${option('max', 'at most', c.op)}</select>
@@ -129,21 +153,23 @@ function stats(el, T, alive) {
   };
   const draw = () => {
     keep();
-    const hits = sortRows(applyFilters(rows, state.conds, state.spos), state.sort, state.dir);
+    const there = whereTest(T.meta.teams, { school: state.sschool, conf: state.sconf });
+    hits = sortRows(applyFilters(there ? rows.filter(r => there(r.lg, r.team, r.season)) : rows, state.conds, state.spos), state.sort, state.dir);
+    out.disabled = !hits.length;
     count.textContent = `${plural(hits.length, 'player season')}. Click a column to sort by it.`;
     table.innerHTML = String(hits.length ? h`<table><thead><tr><th class="l">Player</th><th>Season</th><th>G</th>${cols().map(([k, s, n]) =>
       h`<th data-tip="${state.group}.${k}" data-tip-name="${n}" aria-sort="${k === state.sort ? (state.dir < 0 ? 'descending' : 'ascending') : 'none'}"><button type="button" data-sort="${k}">${s}${k === state.sort ? (state.dir < 0 ? ' ▼' : ' ▲') : ''}</button></th>`)}</tr></thead><tbody>
       ${hits.slice(0, shown).map((r, i) => {
-        const p = T.byId.get(r.id);
-        return h`<tr><td class="l"><div class="tk-pick"><a class="tk-who" href="#history/${r.id}"><i>${i + 1}</i>${mark(T, r.lg, r.team, 28)}<span><b>${p?.name ?? 'Unknown'}</b><small>${posLabel(r.pos)} · ${teamOf(T, r.lg, r.team)?.name ?? ''}</small></span></a>${cmpBtn(r.id, `${p?.name ?? 'Unknown'}, ${r.season}`, { s: `${r.lg}${r.season}`, small: true })}</div></td>
+        const p = T.byId.get(r.id), t = teamOf(T, r.lg, r.team), conf = r.lg === 'nfl' ? '' : confLabel(confOf(t, r.season)?.[1]);
+        return h`<tr><td class="l"><div class="tk-pick"><a class="tk-who" href="#history/${r.id}"><i>${i + 1}</i>${mark(T, r.lg, r.team, 28)}<span><b>${p?.name ?? 'Unknown'}</b><small>${posLabel(r.pos)} · ${t?.name ?? ''}${conf ? ` · ${conf}` : ''}</small></span></a>${cmpBtn(r.id, `${p?.name ?? 'Unknown'}, ${r.season}`, { s: `${r.lg}${r.season}`, small: true })}</div></td>
           <td>${r.season}</td><td>${r.g}</td>${cols().map(([k, , , d]) => h`<td class="${k === state.sort ? 'on' : ''}">${cell(k, r.v[k], d)}</td>`)}</tr>`;
       })}</tbody></table>${hits.length > shown ? h`<button type="button" class="btn small ghost tk-more" data-more>Show more</button>` : ''}`
       : empty({ title: 'No player season matches', text: 'Loosen a stat filter or pick another season.', iconName: 'search' }));
   };
   const load = async () => {
     const my = ++run;
-    count.textContent = 'Loading…';
-    const picks = T.meta.seasons.filter(s => LG[state.lgs].includes(s.lg) && (state.years === 'all' || s.season === +state.years));
+    count.textContent = 'Loading…'; out.disabled = true;
+    const picks = T.meta.seasons.filter(s => LGS[state.lgs].includes(s.lg) && (state.years === 'all' || s.season === +state.years));
     try {
       const got = await leaders(T, state.group, picks);
       if (my !== run || !alive()) return;
@@ -151,12 +177,21 @@ function stats(el, T, alive) {
       draw();
     } catch (e) { if (my === run && alive()) count.textContent = `${e.message}. Open the tracker again to rebuild it.`; }
   };
-  offs.push(on(filters, 'change', '[data-k]', (e, x) => {
-    state[x.dataset.k] = x.value;
-    if (x.dataset.k === 'group') { reset(); drawConds(); }
-    if (x.dataset.k === 'lgs') drawFilters();
-    if (x.dataset.k === 'spos') { shown = PAGE; draw(); } else load();
-  }), on(conds, 'input', '[data-c]', (e, x) => {
+  const about = () => {
+    const name = k => cols().find(c => c[0] === k)[2];
+    return facts([['Stats', T.meta.groups[state.group].label], ['Level', filters.querySelector('[data-k="lgs"]').selectedOptions[0].textContent], ['Season', filters.querySelector('[data-k="years"]').selectedOptions[0].textContent],
+      ['Position', posLabel(state.spos)], ['Team', state.sschool], ['Conference', confLabel(state.sconf)], ['Stat filters', state.conds.filter(c => c.value !== '').map(c => `${name(c.key)} ${c.op === 'max' ? 'at most' : 'at least'} ${c.value}`).join('; ')],
+      ['Sorted by', `${name(state.sort)}, ${state.dir > 0 ? 'lowest' : 'highest'} first`]]);
+  };
+  offs.push(on(filters, 'input', '[data-k]', (e, x) => {
+    const k = x.dataset.k;
+    state[k] = x.value;
+    if (k === 'group') { reset(); drawConds(); }
+    if (k === 'lgs') refresh('years', yearOptions());
+    if (k === 'lgs' || k === 'years') refresh('sconf', confOptions(T, state.lgs, season(), 'sconf'));
+    if (['group', 'lgs', 'years'].includes(k)) load(); else { shown = PAGE; clearTimeout(timer); timer = setTimeout(draw, 90); }
+  }), on(top, 'click', '[data-export]', () => save(fileName(T.meta.groups[state.group].label, state.lgs, state.years === 'all' ? 'all seasons' : state.years, posLabel(state.spos), state.sschool, confLabel(state.sconf)),
+    statsFile(T, state.group, hits, about()), plural(hits.length, 'player season'))), on(conds, 'input', '[data-c]', (e, x) => {
     state.conds[+x.dataset.c][x.dataset.f] = x.value;
     shown = PAGE; clearTimeout(timer); timer = setTimeout(draw, 150);
   }), on(conds, 'click', '[data-drop]', (e, b) => { state.conds.splice(+b.dataset.drop, 1); drawConds(); draw(); }),
@@ -172,8 +207,9 @@ function stats(el, T, alive) {
 
 // ---------- following ----------
 function following(el, T, alive) {
+  let list = [];
   const draw = async () => {
-    const list = store.get().follow.map(id => T.byId.get(id)).filter(Boolean);
+    list = store.get().follow.map(id => T.byId.get(id)).filter(Boolean);
     if (!list.length) {
       el.innerHTML = String(h`<div class="surface">${empty({ title: 'You follow no one yet', text: 'Press Follow on any player. His latest game shows here after each weekly update.', action: '<a class="btn small" href="#players">Find a player</a>', iconName: 'star' })}</div>`);
       return;
@@ -182,14 +218,16 @@ function following(el, T, alive) {
       try { return { p, s: (await history(p, T, seasonsOf(p).slice(0, 2))).find(s => s.line.w) }; } catch (e) { return { p }; }
     }));
     if (!alive()) return;
-    el.innerHTML = String(h`<div class="tk-list">${rows.map(({ p, s }) => {
+    el.innerHTML = String(h`${bar()}<div class="tk-list">${rows.map(({ p, s }) => {
       const w = homeOf(p), g = s?.line.w.at(-1);
       return h`<div class="tk-row"><a href="#history/${p.id}">${mark(T, w.lg, w.f, 38)}<span class="tk-name"><b>${p.name}</b><small>${head(p)}</small></span>
         <span class="tk-last">${g ? lastGame(T, p, s, g) : 'No games in his last two seasons'}</span></a><span class="tk-acts">${cmpBtn(p.id, p.name)}${followBtn(p.id, p.name)}</span></div>`;
     })}</div>`);
+    el.querySelector('.tk-count').textContent = `You follow ${plural(list.length, 'player')}. The newest game of each is shown.`;
   };
   draw();
-  return wireFollow(el, T, draw);
+  const offs = [wireFollow(el, T, draw), on(el, 'click', '[data-export]', () => save(fileName('following'), playersFile(T, list), plural(list.length, 'player')))];
+  return () => offs.forEach(f => f());
 }
 
 function lastGame(T, p, s, g) {
