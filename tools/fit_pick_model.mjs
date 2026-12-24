@@ -12,6 +12,7 @@ const arg = (k, d) => { const i = process.argv.indexOf(k); return i > 0 ? proces
 const TRAIN = arg('--train', '2024,2025').split(',').map(Number);
 const TEST = arg('--test', '2026').split(',').filter(Boolean).map(Number);
 const L2 = Number(arg('--l2', '2'));
+const L2_POS = Number(arg('--l2-pos', String(L2)));   // position terms: pulled towards 0 less, or rare positions go too often
 const OUT = arg('--out', null);
 const DIR = arg('--dir', 'build/drafts');
 const FINAL = process.argv.includes('--final');
@@ -98,14 +99,15 @@ function nll(w, data, grad) {
   return -ll;
 }
 
-export function fit(data, n, l2 = L2, iters = 600) {
+export function fit(data, n, l2 = L2, iters = 600, l2pos = L2_POS) {
   // Adam on the penalised negative log-likelihood (convex, so it converges to the one optimum).
   const w = new Float64Array(n), g = new Float64Array(n), m = new Float64Array(n), v = new Float64Array(n);
+  const pull = featureNames().map(f => (f.startsWith('pos|') ? l2pos : l2));
   let lr = 0.05;
   for (let t = 1; t <= iters; t++) {
     nll(w, data, g);
     for (let k = 0; k < n; k++) {
-      const gk = g[k] / data.length + 2 * l2 * w[k] / data.length;
+      const gk = g[k] / data.length + 2 * pull[k] * w[k] / data.length;
       m[k] = 0.9 * m[k] + 0.1 * gk;
       v[k] = 0.999 * v[k] + 0.001 * gk * gk;
       w[k] -= lr * (m[k] / (1 - 0.9 ** t)) / (Math.sqrt(v[k] / (1 - 0.999 ** t)) + 1e-8);

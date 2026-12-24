@@ -4,6 +4,7 @@
 # Here a fresh answer replaces the old file, but only once it passes the same checks; an empty or failed one never does,
 # nor does one that lost more than a tenth of its rows. The files it replaces stay in before-last-update until the next run.
 # Uses pff_lib.sh and your PFF key exactly as those scripts do. About 430 requests, so allow 10 minutes or more.
+# ONLY=receiving_depth/2026 in front of the command fetches just the tables whose file path holds that text.
 HERE="$(cd "$(dirname "$0")" && pwd)"; ROOT="${PFF_ROOT:-$(dirname "$HERE")}"
 . "$ROOT/pff_lib.sh" || { echo "pff_lib.sh is missing from $ROOT"; exit 1; }
 if [ -z "$SEASON" ]; then SEASON=$(date +%Y); [ "$(date +%-m)" -lt 8 ] && SEASON=$((SEASON-1)); fi
@@ -21,23 +22,38 @@ LOG="$HERE/update-log.txt"; echo "--- run $(date), season $SEASON" >> "$LOG"
 export ROOT NEW OLD LOG
 caffeinate -i -w $$ 2> /dev/null &   # the Mac stays awake until this is done
 
-rows() { gzip -dc "$1" 2> /dev/null | tr '{' '\n' | grep -c '"player_id"'; }
+rows() { case "$1" in *.csv) grep -c '[0-9]' "$1";; *) gzip -dc "$1" 2> /dev/null | tr '{' '\n' | grep -c '"player_id"';; esac; }
+# swap PATH [OLD PATH]: put the new file in place, unless it lost more than a tenth of the rows
+swap() {
+  local was now old="${2:-$1}"
+  if [ -e "$ROOT/$old" ]; then
+    was=$(rows "$ROOT/$old"); now=$(rows "$NEW/$1")
+    if [ $((now * 10)) -lt $((was * 9)) ]; then
+      echo "failed (PFF sent $now rows, the file on disk has $was and stays): $1" | tee -a "$LOG"; return
+    fi
+  fi
+  [ -e "$ROOT/$1" ] && mkdir -p "$(dirname "$OLD/$1")" && cp -p "$ROOT/$1" "$OLD/$1"
+  mkdir -p "$(dirname "$ROOT/$1")" && mv -f "$NEW/$1" "$ROOT/$1" && echo "updated  $1"
+}
+# PFF cuts the connection on its biggest table (receiving by depth, FBS season, 37 MB). Its spreadsheet export is a
+# tenth of that and the tracker reads both, so a college season table that fails is asked for again that way.
+as_csv() {
+  local csv="${2%.json.gz}.csv" old
+  curl -sSf --compressed --max-time 300 --retry 3 -o "$NEW/$csv" -H "Authorization: Bearer $PFF_API_KEY" "$1&export=true" 2>> "$LOG" || return 1
+  head -n 1 "$NEW/$csv" | grep -q 'player_id' || return 1
+  for old in "$csv" "$2"; do [ -e "$ROOT/$old" ] && break; done
+  swap "$csv" "$old"
+}
 # refresh URL PATH: fetch into the temporary folder, then swap it in if it holds rows
 refresh() {
-  local was now
   fetch "$1" "$NEW/$2" "$LOG" "$2" > /dev/null
-  if [ ! -e "$NEW/$2" ]; then echo "failed  $2"; return; fi
-  if [ "$(saved_check "$NEW/$2")" != ok ]; then echo "no rows yet  $2"; return; fi
-  if [ -e "$ROOT/$2" ]; then
-    was=$(rows "$ROOT/$2"); now=$(rows "$NEW/$2")
-    if [ $((now * 10)) -lt $((was * 9)) ]; then
-      echo "failed (PFF sent $now rows, the file on disk has $was and stays): $2" | tee -a "$LOG"; return
-    fi
-    mkdir -p "$(dirname "$OLD/$2")" && cp -p "$ROOT/$2" "$OLD/$2"
-  fi
-  mkdir -p "$(dirname "$ROOT/$2")" && mv -f "$NEW/$2" "$ROOT/$2" && echo "updated  $2"
+  if [ ! -e "$NEW/$2" ]; then
+    case "$2" in ncaa-*) as_csv "$1" "$2" && return;; esac
+    echo "failed  $2"
+  elif [ "$(saved_check "$NEW/$2")" != ok ]; then echo "no rows yet  $2"
+  else swap "$2"; fi
 }
-export -f rows refresh
+export -f rows swap as_csv refresh
 
 echo "Schedules and team grades…"
 for l in ncaa nfl; do
@@ -62,7 +78,7 @@ jobs_list() {
     done
   done
 }
-jobs_list | xargs -P 5 -L 1 bash -c 'refresh "$1" "$2"' _ | tee -a "$NEW/out.txt"
+jobs_list | grep -F -- "${ONLY:-/}" | xargs -P 5 -L 1 bash -c 'refresh "$1" "$2"' _ | tee -a "$NEW/out.txt"
 n() { grep -c "^$1" "$NEW/out.txt"; }
 echo; echo "Done: $(n updated) files updated, $(n 'no rows yet') had no games, $(n failed) failed."
 [ "$(n failed)" -gt 0 ] && echo "The old files are still there for the ones that failed. See $LOG, or run this again later."
