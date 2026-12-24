@@ -54,6 +54,7 @@ test('the file holds every pick, trade, call and offer, also in the middle of a 
   assert.equal(by.Trades.rows.length, S.tradeLog.length);
   assert.equal(by['Your calls and offers'].rows.length, S.callLog.length + 1);
   assert.equal(col(by.Class, 'Drafted at').filter(Boolean).length, 120);
+  assert.deepEqual([col(by.Class, 'Expected pick'), col(by.Class, 'Chance to be drafted, %')], [S.ordered.map(i => D.prospects[i].mid_pick), S.ordered.map(i => 100 * D.prospects[i].p_taken)]);   // as on the pages
   // Every number that isn't plain from its heading is explained on the last sheet
   const plain = ['Pick', 'Round', 'At pick', 'Picks', 'Drafted at', 'Worth, you get'], told = by.About.rows.map(r => r[0]);
   for (const c of sheets.flatMap(s => s.cols)) if (typeof c.type === 'number') assert.ok(plain.includes(c.label) || c.label.startsWith('Need ') || told.includes(c.label), c.label);

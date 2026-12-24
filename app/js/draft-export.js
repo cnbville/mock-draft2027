@@ -66,7 +66,7 @@ export function draftFile(D, S, opts = {}) {
   const pickOf = new Map(made.map(({ p }) => [p.player, p]));
   const players = { name: 'Class', cols: [...WHO, { label: 'College season', width: 9, type: 0, means: 'His class year: 3 is a junior, 4 a senior.' }, PLACE, BOARDS, MODEL, { label: 'Expected pick', width: 9, type: 0, means: 'From the public boards and the draft model together, as on his page.' },
     { label: 'Chance to be drafted, %', width: 10, type: 0, means: 'As on his page.' }, { label: 'Entered this draft', width: 9 }, { label: 'Drafted at', width: 9, type: 0 }, { label: 'By', width: 24 }],
-  rows: S.ordered.map(i => { const p = P(i), k = pickOf.get(i); return [...who(i), p.class_year, rank.get(i), p.consensus_rank, p.model_rank, p.exp_pick, pc(p.p_drafted), S.declared[i] ? 'Yes' : 'No', k?.overall, k ? team(k.owner) : null]; }) };
+  rows: S.ordered.map(i => { const p = P(i), k = pickOf.get(i); return [...who(i), p.class_year, rank.get(i), p.consensus_rank, p.model_rank, p.mid_pick, pc(p.p_taken), S.declared[i] ? 'Yes' : 'No', k?.overall, k ? team(k.owner) : null]; }) };
 
   const out = [picks, weighed, trades, ...(talks.length ? [calls] : []), teams, players], seen = new Set(), explained = [];
   for (const c of out.flatMap(s => s.cols)) if (c.means && !seen.has(c.name ?? c.label)) { seen.add(c.name ?? c.label); explained.push([c.name ?? c.label, c.means]); }

@@ -10,7 +10,7 @@ enum SelfTest {
     static let folder = file.deletingLastPathComponent()
     static var started = false
 
-    static let watch = WKUserScript(source: """
+    @MainActor static let watch = WKUserScript(source: """
         window.__errors = [];
         addEventListener('error', e => __errors.push(String(e.message || 'not loaded: ' + (e.target.src || e.target.href))), true);
         addEventListener('unhandledrejection', e => __errors.push('promise: ' + (e.reason && e.reason.stack || e.reason)));
