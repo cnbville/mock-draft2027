@@ -69,7 +69,7 @@ class Tracker(unittest.TestCase):
         a = self.load('s/fbs-2025/p07.json')['7']
         self.assertEqual((a['t'], a['star']), ([1], 900))                       # his school, not the all-star team
         self.assertEqual(a['s']['rec'][:5], [75, 80, 20, 10, 300])
-        self.assertEqual(a['w'][0][:7], [1, 1, 2, 1, '2025-09-01', 21, 14])     # opponent, home, date, score
+        self.assertEqual(a['w'][0][:7], [1, 1, 2, 1, '2025-08-31', 21, 14])     # opponent, home, date (an evening game in the US), score
         self.assertIsNone(a['w'][1][2])                                         # week 2 isn't on the schedule
         self.assertEqual(self.load('s/fbs-2025/p08.json')['8']['only'], 1)
         self.assertEqual([r[0] for r in self.load('s/fbs-2025/lb-rec.json')], [7])

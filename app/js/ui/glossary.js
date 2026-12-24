@@ -477,7 +477,7 @@ const PFF_MODEL = {
   'draft ai\'s board': 'Where the mock draft\'s computer teams start him: 80% consensus and 20% model. A player on no public board starts between his model rank and the pick where the next man at his position usually goes. Each team then adds its own view.',
   'board rank': 'His place on the draft AI\'s board: 80% consensus and 20% model. A player on no public board is placed between his model rank and the pick where the next man at his position usually goes.',
   'model rank': 'His rank by this app\'s draft model, from his chance to be drafted and his expected pick. It uses his last two seasons in PFF, his size and his team, never film. The public boards are more reliable near the top.',
-  'declares for 2027': 'The chance that he enters the 2027 draft and does not play another college season. Worked out from who really came back after the 2022 to 2025 seasons, by years in college and draft stock.',
+  'declares for 2027': 'The chance that he enters the 2027 draft and does not play another college season. Worked out from who really came back after the 2022 to 2025 seasons, by years in college and draft stock. Quarterbacks count apart: about half of the good ones went back to school, against a quarter at other positions.',
 };
 // Where PFF counts differently from the play-by-play
 const PFF_TEXT = { games: 'Games he played in.', sacks: TRACKER['def.sk'] };

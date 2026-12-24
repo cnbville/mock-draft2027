@@ -24,10 +24,17 @@ class DraftModel(unittest.TestCase):
 
     def test_better_and_older_players_enter_more_often(self):
         M = {'enter': {'b': {'3': -0.6, '4': 0.2, '5': 1.8, '6': 3.9}, 'logit': {'3': 0.5, '4': 0.4, '5': 0.4, '6': 0.7}}}
-        self.assertGreater(DM.enters(M, 5, 3), 0.85)
-        self.assertLess(DM.enters(M, -1, 3), 0.3)
-        self.assertGreater(DM.enters(M, 0, 5), DM.enters(M, 0, 4))
-        self.assertEqual(DM.enters(M, 1, 9), DM.enters(M, 1, 6))
+        self.assertGreater(DM.enters(M, 5, 3, 'WR'), 0.85)
+        self.assertLess(DM.enters(M, -1, 3, 'WR'), 0.3)
+        self.assertGreater(DM.enters(M, 0, 5, 'WR'), DM.enters(M, 0, 4, 'WR'))
+        self.assertEqual(DM.enters(M, 1, 9, 'WR'), DM.enters(M, 1, 6, 'WR'))
+        self.assertEqual(DM.enters(M, 1, 4, 'QB'), DM.enters(M, 1, 4, 'WR'))      # a model from before the quarterback term
+
+    def test_good_quarterbacks_go_back_to_school_more_often(self):
+        M = {'enter': {'b': {'4': 0.3}, 'logit': {'4': 0.45}, 'qb': -1.0, 'qb_max': 3.2}}
+        self.assertLess(DM.enters(M, 2, 4, 'QB'), DM.enters(M, 2, 4, 'WR') - 0.15)
+        self.assertEqual(DM.enters(M, 6, 4, 'QB'), DM.enters(M, 3.2, 4, 'QB'))    # first on a public board changes nothing more
+        self.assertGreater(DM.enters(M, 6, 4, 'WR'), DM.enters(M, 3.2, 4, 'WR'))
 
     def test_players_off_the_boards_wait_behind_a_full_position(self):
         board = [{'group': 'QB', 'consensus_rank': k, 'p_declare': 1.0} for k in range(1, 13)]

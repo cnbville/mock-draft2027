@@ -19,6 +19,7 @@ Output (all JSON):
 """
 import argparse
 import csv
+import datetime
 import glob
 import gzip
 import hashlib
@@ -34,7 +35,7 @@ from concurrent.futures import ProcessPoolExecutor, as_completed
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import draft_model  # noqa: E402
 
-VERSION = 1  # raise it when the output shape or the columns change: everything is then rebuilt
+VERSION = 2  # raise it when the output shape or the columns change: everything is then rebuilt
 LEAGUES = {'fbs': ('ncaa-fbs', 'ncaa'), 'fcs': ('ncaa-fcs', 'ncaa'), 'nfl': ('nfl', 'nfl')}
 BUCKETS = 100
 BLOCKERS = {'T', 'G', 'C', 'TE', 'FB', 'HB'}
@@ -360,6 +361,14 @@ def is_allstar(team):
     return any('all star' in (g.get('name') or '').lower() for g in team.get('groups') or [])
 
 
+def us_day(start):
+    """The day a game was played in the US. PFF's times are UTC, so an evening kickoff carries the next day's date there."""
+    try:
+        return (datetime.datetime.strptime(start[:19], '%Y-%m-%dT%H:%M:%S') - datetime.timedelta(hours=5)).strftime('%Y-%m-%d')
+    except (TypeError, ValueError):
+        return (start or '')[:10]
+
+
 def schedule(root, league, season):
     """(week, team id) -> [opponent id, home 1/0, date, own points, their points]; and the season's teams."""
     base = '%s/extras/%s/%d/' % (root, league, season)
@@ -372,7 +381,7 @@ def schedule(root, league, season):
     out = {}
     for g in games.values():
         h, a, sc = g.get('home_franchise_id'), g.get('away_franchise_id'), g.get('score') or {}
-        hs, as_, day = sc.get('home_team'), sc.get('away_team'), (g.get('start') or '')[:10]
+        hs, as_, day = sc.get('home_team'), sc.get('away_team'), us_day(g.get('start'))
         out[g['week'], h] = [a, 1, day, hs, as_]
         out[g['week'], a] = [h, 0, day, as_, hs]
     return out, {t['franchise_id']: t for t in d.get('teams') or []}

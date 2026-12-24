@@ -12,7 +12,8 @@ const arg = (k, d) => { const i = process.argv.indexOf(k); return i > 0 ? proces
 const TRAIN = arg('--train', '2024,2025').split(',').map(Number);
 const TEST = arg('--test', '2026').split(',').filter(Boolean).map(Number);
 const L2 = Number(arg('--l2', '2'));
-const L2_POS = Number(arg('--l2-pos', String(L2)));   // position terms: pulled towards 0 less, or rare positions go too often
+// --l2-for again|:1 pulls the features that start with "again|" towards 0 by 1 in place of --l2 (rare events need it to show at all)
+const L2_FOR = (arg('--l2-for', '') || '').split(',').filter(Boolean).map(x => [x.slice(0, x.lastIndexOf(':')), Number(x.slice(x.lastIndexOf(':') + 1))]);
 const OUT = arg('--out', null);
 const DIR = arg('--dir', 'build/drafts');
 const FINAL = process.argv.includes('--final');
@@ -99,10 +100,10 @@ function nll(w, data, grad) {
   return -ll;
 }
 
-export function fit(data, n, l2 = L2, iters = 600, l2pos = L2_POS) {
+export function fit(data, n, l2 = L2, iters = 600) {
   // Adam on the penalised negative log-likelihood (convex, so it converges to the one optimum).
   const w = new Float64Array(n), g = new Float64Array(n), m = new Float64Array(n), v = new Float64Array(n);
-  const pull = featureNames().map(f => (f.startsWith('pos|') ? l2pos : l2));
+  const pull = featureNames().map(f => L2_FOR.find(([k]) => f.startsWith(k))?.[1] ?? l2);
   let lr = 0.05;
   for (let t = 1; t <= iters; t++) {
     nll(w, data, g);

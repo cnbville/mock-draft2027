@@ -83,10 +83,11 @@ def predict(M, x):
     return logit, max(0.0, min(math.log(262), pick))
 
 
-def enters(M, logit, years):
-    """Chance he enters the draft instead of playing another college season. Fitted on who really came back."""
-    e, k = M['enter'], str(max(3, min(6, years)))
-    z = e['b'][k] + e['logit'][k] * max(-3, min(7, logit))
+def enters(M, logit, years, group):
+    """Chance he enters the draft instead of playing another college season. Fitted on who really came back. Quarterbacks
+    come back far more often than other prospects as good as them, also the ones near the top of the boards."""
+    e, k, qb = M['enter'], str(max(3, min(6, years))), group == 'QB'
+    z = e['b'][k] + e['logit'][k] * max(-3, min(e.get('qb_max', 7) if qb else 7, logit)) + (e.get('qb', 0) if qb else 0)
     return 1 / (1 + math.exp(-z))
 
 
@@ -130,8 +131,10 @@ def build(root, out, app_data, links):
         q['p_drafted'], q['exp_pick'] = round(1 / (1 + math.exp(-logit)), 3), round(math.exp(lp), 1)
         rank = q.get('consensus_rank')
         # The public boards know his stock better than the model alone: same 80/20 as the board value. A place on a board
-        # as log-odds of being drafted is estimated: No. 1 is a lock, No. 150 about 90%.
-        q['p_declare'] = round(enters(M, 0.8 * (6 - min(rank, 200) / 40) + 0.2 * logit if rank else logit, b['years']), 2)
+        # as log-odds of being drafted is estimated: No. 1 is a lock, No. 150 about 90%. A senior from a smaller school has
+        # been in college longer than the rosters show.
+        q['p_declare'] = round(enters(M, 0.8 * (6 - min(rank, 200) / 40) + 0.2 * logit if rank else logit,
+                                      max(b['years'], b['class_year'] or 0), group), 2)
         q['traits'] = traits(M, group, f, [t['trait'] for t in q['traits']] if p and p['group'] == group else M['trait_names'][group])
         q['comps'] = comps(M, group, size, f, lp)
         rows.append(q)

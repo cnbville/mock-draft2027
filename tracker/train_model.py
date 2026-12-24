@@ -201,15 +201,20 @@ def enter_model(D, years=range(2022, 2026)):
         S[(R.year == y).values] = score(fit(D.X[(D.M.year != y).values], D.M[D.M.year != y], 1), X[(R.year == y).values])
     keep = S[:, 0] > -3                          # hopeless prospects are no guide to real ones
     R, S = R[keep], S[keep]
-    ks = [3, 4, 5, 6]
-    Z = np.column_stack([(R.years == k).astype(float) for k in ks] + [(R.years == k) * np.clip(S[:, 0], -3, 7) for k in ks])
+    ks, qb = [3, 4, 5, 6], (R.group == 'QB').values
+    # Quarterbacks have a term of their own: the good ones are paid to stay, and many do
+    Z = np.column_stack([(R.years == k).astype(float) for k in ks] + [(R.years == k) * np.clip(S[:, 0], -3, 7) for k in ks] + [qb.astype(float)])
     m = LogisticRegression(C=10, fit_intercept=False, max_iter=2000).fit(Z, 1 - R.back)
     w = m.coef_[0]
     p = m.predict_proba(Z)[:, 1]
     print('enters: fitted on', len(R), 'player seasons')
     print(pd.DataFrame({'years': R.years, 'bin': pd.cut(1 / (1 + np.exp(-S[:, 0])), [0, .25, .5, .75, .9, 1]), 'fit': p, 'real': 1 - R.back})
           .groupby(['years', 'bin'], observed=True).agg(n=('fit', 'size'), fit=('fit', 'mean'), real=('real', 'mean')).round(2).to_string())
-    return {'b': {str(k): w[i] for i, k in enumerate(ks)}, 'logit': {str(k): w[4 + i] for i, k in enumerate(ks)}}
+    good = qb & (S[:, 0] > 0)
+    print('quarterbacks more likely than not to be drafted:', int(good.sum()), 'seasons, fit', round(p[good].mean(), 2), 'real', round(1 - R.back[good].mean(), 2))
+    # No past quarterback's stock was above qb_max, so a high place on a public board counts no more than that
+    return {'b': {str(k): w[i] for i, k in enumerate(ks)}, 'logit': {str(k): w[4 + i] for i, k in enumerate(ks)}, 'qb': w[8],
+            'qb_max': float(np.percentile(S[good, 0], 95))}
 
 
 def backtest_rows(D, years, build):

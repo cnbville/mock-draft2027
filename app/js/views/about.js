@@ -162,7 +162,7 @@ export function view(el, D) {
       </div>
       <div class="surface panel ab-prose ab-short"><h3>Where it falls short</h3><ul>
         <li>It rarely puts the exact player with the exact team. Real teams act on visits and medicals the AI can't see.</li>
-        ${m.pff ? h`<li>It takes too many quarterbacks from this class: about 19 in our test drafts, where real drafts took 11 a year since 2015. The public boards put eight in the top 40. ${src('computed', 'From 60 test drafts')}</li>`
+        ${m.pff ? h`<li>It takes many quarterbacks from this class: about 15 in our test drafts, where real drafts took 7 to 15 a year since 2015, 11 on average. The public boards put eight in the top 40, and the model expects five of them to enter. ${src('computed', 'From 60 test drafts')}</li>`
           : h`<li>Big reaches and falls still happen a bit more often than in real drafts.</li>`}
         <li>The 2022 draft has no usable public board, and 2021's covers only the top 130.</li>
       </ul></div>
