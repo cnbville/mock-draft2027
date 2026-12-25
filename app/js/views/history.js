@@ -1,10 +1,10 @@
-// One player's full history (#history/PFF_ID): where he played, every season by stat group, and every game.
+// One player's full history (#history/PFF_ID): where he played, every season by stat group, and one season up close (views/history-season.js).
 import { h, on } from '../ui/dom.js';
 import { chips, empty, facts, src } from '../ui/parts.js';
-import { date, plural, reported, size } from '../ui/fmt.js';
+import { plural, reported, size } from '../ui/fmt.js';
 import { face } from '../ui/face.js';
 import { roomColors, teamArt } from '../ui/art.js';
-import { loadTracker, history, mainGroup, posLabel, totals, weekLabel, result, LEVELS } from '../tracker.js';
+import { loadTracker, history, mainGroup, posLabel, totals, LEVELS } from '../tracker.js';
 import { loadDrafts, pickText } from '../past-drafts.js';
 import { mark, cell, teamOf, homeOf } from '../ui/tracker-parts.js';
 import { nextFact } from '../ui/game-parts.js';
@@ -12,6 +12,7 @@ import { cmpBtn, initCompareBar } from '../ui/compare-bar.js';
 import { historyFile, fileName } from '../export.js';
 import { exportBtn, save } from '../ui/export.js';
 import { followBtn, wireFollow, noData, openDraft } from './players.js';
+import { upClose } from './history-season.js';
 
 const names = (T, s) => s.line.t.map(f => teamOf(T, s.lg, f)?.name ?? 'Unknown').join(', ');
 
@@ -49,8 +50,6 @@ function draw(el, D, T, p, seasons, offs, past) {
   const place = g => (g === mainGroup(p.pos) ? 0 : g === 'off' ? 2 : 1);
   groups.sort((a, b) => place(a) - place(b));
   let group = groups[0];
-  const withGames = seasons.filter(s => s.line.w);
-  let game = withGames[0];
 
   // His path: one stop per run of seasons at the same team
   const stops = [];
@@ -80,14 +79,14 @@ function draw(el, D, T, p, seasons, offs, past) {
         ${said ? h`<p class="note">${status === 'in' ? 'He enters the 2027 draft' : 'He plays another college season and is not in the 2027 draft'}. ${said}.</p>` : ''}
         ${stars.length ? h`<p class="note">All-star games: ${stars.join(', ')}. PFF adds the all-star game to that season's totals.</p>` : ''}</section>
       <div class="tk-groups"></div>
-      <section><h3>Season by season</h3><div class="tbl" id="tkSeasons"></div><p class="note">${src('published', 'PFF')} · The NFL and College rows add up the counting stats and work out the rates from them (computed). Hover a stat to see what it means.</p></section>
-      <section><div class="tk-ghead"><h3>Game by game</h3><select class="select" id="tkYear" aria-label="Season">${withGames.map((s, i) => h`<option value="${i}">${s.season} · ${LEVELS[s.lg]} · ${names(T, s)}</option>`)}</select></div><div class="tbl" id="tkGames"></div></section>
+      <section><h3>Season by season</h3><div class="tbl" id="tkSeasons"></div><p class="note">${src('published', 'PFF')} · The NFL and College rows add up the counting stats and work out the rates from them (computed). Hover a stat to see what it means, click a season to see it up close.</p></section>
+      <div class="tk-close"></div>
     </div>`);
 
   const drawSeasons = () => {
     const cols = T.meta.groups[group].cols;
     const rows = seasons.filter(s => s.line.s[group]);
-    const line = s => h`<tr class="${s.line.only ? 'tk-star' : ''}"><td class="l"><b>${s.season}</b></td><td class="l">${names(T, s)}${s.line.only ? ' (all-star game)' : ''}</td><td class="l">${LEVELS[s.lg]}</td><td class="l">${posLabel(s.line.pos)}</td><td>${s.line.g}</td>
+    const line = s => h`<tr class="${s.line.only ? 'tk-star' : ''}"><td class="l"><button type="button" class="tk-year" data-season="${s.lg}${s.season}" title="See ${s.season} up close">${s.season}</button></td><td class="l">${names(T, s)}${s.line.only ? ' (all-star game)' : ''}</td><td class="l">${LEVELS[s.lg]}</td><td class="l">${posLabel(s.line.pos)}</td><td>${s.line.g}</td>
       ${cols.map(([k, , , d], i) => h`<td>${cell(k, s.line.s[group][i], d)}</td>`)}</tr>`;
     const sum = (label, list) => {
       if (list.length < 2) return '';
@@ -99,21 +98,9 @@ function draw(el, D, T, p, seasons, offs, past) {
       <tbody>${rows.map(line)}${sum('NFL', counted.filter(s => s.lg === 'nfl'))}${sum('College', counted.filter(s => s.lg !== 'nfl'))}</tbody></table>`
       : h`<p class="muted">No season totals for this.</p>`);
   };
-  const drawGames = () => {
-    const spec = T.meta.groups[group], cols = spec.game.map(k => spec.cols.find(c => c[0] === k)), box = el.querySelector('#tkGames');
-    const rows = (game?.line.w ?? []).filter(x => x[7][group]);
-    if (!cols.length) { box.innerHTML = String(h`<p class="muted">${spec.label} is kept by season only.</p>`); return; }
-    box.innerHTML = String(rows.length ? h`<table><thead><tr><th class="l">Date</th><th class="l">Week</th><th class="l">Opponent</th><th class="l">Result</th>${cols.map(c => h`<th data-tip="${group}.${c[0]}" data-tip-name="${c[2]}">${c[1]}</th>`)}</tr></thead>
-      <tbody>${rows.map(([wk, , opp, home, day, us, them, st]) => h`<tr><td class="l">${day ? date(day) : ''}</td><td class="l">${weekLabel(game.lg, wk)}</td>
-        <td class="l"><span class="tk-opp">${opp ? mark(T, game.lg, opp, 24) : ''}${opp ? `${home ? 'vs' : 'at'} ${teamOf(T, game.lg, opp)?.name ?? 'Unknown'}` : 'Unknown'}</span></td><td class="l">${result(us, them)}</td>
-        ${cols.map(([k, , , d], i) => h`<td>${cell(k, st[group][i], d)}</td>`)}</tr>`)}</tbody></table>`
-      : h`<p class="muted">No ${spec.label.toLowerCase()} in ${game ? `the ${game.season} games` : 'any game'}.</p>`);
-  };
-  el.querySelector('.tk-groups').append(chips(groups.map(g => ({ value: g, label: T.meta.groups[g].label })), group, v => { group = v; drawSeasons(); drawGames(); }, 'Stats'));
-  const year = el.querySelector('#tkYear');
-  year.hidden = !withGames.length;
-  year.addEventListener('change', () => { game = withGames[+year.value]; drawGames(); });
-  offs.push(wireFollow(el, T), on(el, 'click', '[data-draft]', (e, a) => openDraft(a.dataset.draft)), on(el, 'click', '[data-export]', () => save(fileName(p.name, 'history'), historyFile(T, p, seasons, groups), `${p.name}'s history`)));
+  const close = upClose(el.querySelector('.tk-close'), { T, D, p, past, seasons, names });
+  el.querySelector('.tk-groups').append(chips(groups.map(g => ({ value: g, label: T.meta.groups[g].label })), group, v => { group = v; drawSeasons(); close.group(v); }, 'Stats'));
+  offs.push(close.stop, wireFollow(el, T), on(el, 'click', '[data-season]', (e, b) => close.season(seasons.find(s => `${s.lg}${s.season}` === b.dataset.season))), on(el, 'click', '[data-draft]', (e, a) => openDraft(a.dataset.draft)), on(el, 'click', '[data-export]', () => save(fileName(p.name, 'history'), historyFile(T, p, seasons, groups), `${p.name}'s history`)));
   initCompareBar(T);
-  drawSeasons(); drawGames();
+  drawSeasons(); close.group(group);
 }

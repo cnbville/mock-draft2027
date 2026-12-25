@@ -445,6 +445,8 @@ const T = {
   'past.latest': E('Latest NFL grade', grade('his latest NFL season in your files'), PFF),
   'past.last': E('Last season', 'The last season in which he played in an NFL game.', 'Published by Pro Football Reference'),
   // ---- side by side ----
+  'like.match': E('Match', 'How close that season is to his, from 0 to 100. 100 is the same in every number, two random players at a position are near 40. It weighs how good he was (30%), what he made of his plays (26%), how he was used (18%), how much he played (10%), and a little his career season with his conference in college or his size in the NFL. Each number is first set against the average player at his position that season.', 'Computed from your PFF files'),
+  'like.after': E('Year after', 'The same grade one season later, so you see where players like him went from there.', PFF),
   'next game': E('Next game', 'The next game of his school that is on the schedule. Opted out, out or in doubt: what the trackers of the bowl games reported about him.', 'Published by cfbfastR; who sits out by the source named with him'),
   'top 100 who play': E('Top 100 who play', 'How many players of this game stand in the first 100 of the 2027 board. Who sits the game out is not counted, who is in doubt is.', 'Computed from the public boards and the reports on who sits out'),
   'game against season': E('Against his season', 'His grade in this game minus his grade over the whole season. +10 means that he played clearly better than he usually does.', 'Computed from your PFF files'),

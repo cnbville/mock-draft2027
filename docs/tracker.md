@@ -24,9 +24,17 @@ In the player search and in Search by stats (agreed by Raichel, 2026-12-24). Bot
 ## Single games and latest games
 For the weekly update: who played well last week, and who ever had such a game (Claude's idea, 2026-12-25).
 - **Single games**: a third choice next to Totals and Per game in Search by stats. One row per player and game, with the stats PFF keeps by game, their own starting minimums (`GAME_START` in `tracker.js`), a week filter, and Excel. Ties go to the better grade.
-- **Latest games** (`#players/latest`): the games of one week in the newest season, for the 2027 class, My Board, the players you follow or everybody. His overall grade in the game, the stats that say most at his position (`sayOf`), and how far the grade is above or below his whole season (computed). Players with fewer than 20 snaps come last.
+- **Latest games** (`#players/latest`): the games of the last seven days or of one week in the newest season, for the 2027 class, My Board, the players you follow or everybody. His overall grade in the game, the stats that say most at his position (`sayOf`), and how far the grade is above or below his whole season (computed). Players with fewer than 20 snaps come last.
 - A week runs from Tuesday to Monday (`gameWeeks`), because PFF counts a whole bowl season as one week.
 - **Data**: `gm-<group>.json` per season (`history.py`): the game once, then a line per player. About 20 MB more for two seasons of college games.
+
+## One season up close
+On a player's page, under Season by season (Claude's idea, 2026-12-25): what his numbers mean. Click a season, or pick it in the list.
+- **Where he ranks**: his ten most telling stats with their percentile, by the same rule as Side by side (`standing` in `app/js/compare.js`).
+- **Game by game**: one bar per game for any stat PFF keeps by game, with a line for his season (or his average game), over the table with the games.
+- **Players like him**: the 20 past seasons that look most like this one, by players who have left college, with where they were drafted and their latest NFL grade. An NFL season is set against every NFL season, with the grade the year after. Next to the share drafted stands the share of everybody at his position with enough plays, so 7 of 20 can be read.
+- How the match works (`app/js/similar.js`, tested): every stat counts as its distance from the average at his position in that season, so 2014 and 2026 compare. Then his grades weigh 30%, rates 26%, role 18%, workload 10%, career season 6%, conference 4% (size 6% in the NFL). Two numbers never count as more than three standard deviations apart. All of it is in `TUNING`.
+- Size is left out for college seasons on purpose: it is only known for players who reached the NFL, so it would favor them and make every list look too good.
 
 ## Past drafts
 Cain asked for a "complete history" and a "secondary player data searcher" (2026-12-24). PFF's files don't say where a player was drafted, so this comes from nflverse (Claude's idea, 2026-12-25).

@@ -128,10 +128,10 @@ export async function history(p, T, picks = seasonsOf(p)) {
   return rows.filter(r => r.line);
 }
 
-// Leaderboard rows: {id, team, pos, g, season, lg, v: {key: value}}
-export async function leaders(T, group, picks) {
+// Leaderboard rows: {id, team, pos, g, season, lg, v: {key: value}}. pos: only that position
+export async function leaders(T, group, picks, pos = '') {
   const keys = T.meta.groups[group].cols.map(c => c[0]);
-  const parts = await Promise.all(picks.map(async s => (await cached(`s/${s.lg}-${s.season}/lb-${group}.json`)).map(r => ({
+  const parts = await Promise.all(picks.map(async s => (await cached(`s/${s.lg}-${s.season}/lb-${group}.json`)).filter(r => !pos || r[2] === pos).map(r => ({
     id: r[0], team: r[1], pos: r[2], g: r[3], season: s.season, lg: s.lg, v: Object.fromEntries(keys.map((k, i) => [k, r[i + 4]])),
   }))));
   return parts.flat();
