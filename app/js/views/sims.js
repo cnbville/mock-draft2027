@@ -11,11 +11,14 @@ import { h, raw, icon, on } from '../ui/dom.js';
 import { face } from '../ui/face.js';
 import { logo, teamArt, teamStyle, playerStyle, roomColors } from '../ui/art.js';
 import { ring, setRing, seg, chips, statTiles, src, starBtn, empty } from '../ui/parts.js';
-import { pct, num, int, rank, plural, POS_ORDER, posName, dash } from '../ui/fmt.js';
+import { pct, num, int, rank, plural, date, POS_ORDER, posName, dash } from '../ui/fmt.js';
 import { buildPicks } from '../draft.js';
 import { matcher } from '../names.js';
 import { shared } from './shared.js';
-import { runSims } from '../ui/sims-run.js';
+import { runSims, stopSims } from '../ui/sims-run.js';
+import { exportBtn, save } from '../ui/export.js';
+import { fileName } from '../export.js';
+import { simsFile } from '../class-export.js';
 
 const NS = [100, 200, 500, 1000];
 let lastProgress = 0, hooked = false;               // progress of a run that started on another visit
@@ -121,22 +124,26 @@ export function view(el, D) {
   el.querySelector('#smAll').onchange = e => { opts.allDeclare = e.target.checked; };
   el.querySelector('#smTr').onchange = e => { opts.trades = e.target.checked; };
 
+  const label = (text, live = false) => {
+    if (go.dataset.says === text) return;            // a button painted again between press and release loses the click
+    go.dataset.says = text;
+    go.classList.toggle('primary', !live); go.classList.toggle('glass', live);
+    go.innerHTML = String(h`${icon(live ? 'close' : 'dice')}<span>${text}</span>`);
+  };
   const setStatus = () => {
     const s = shared.sims;
     if (shared.running) return;
     ringBox.innerHTML = String(ring(s ? 1 : 0, { size: 132, cls: s ? 'good' : '', label: s ? `${s.n} drafts run` : 'No drafts run yet', inner: h`${s ? int(s.n) : 0}<small>drafts run</small>` }));
-    go.disabled = false;
-    go.querySelector('span').textContent = s ? 'Run again' : 'Run drafts';
-    status.textContent = s ? `Last run: ${int(s.n)} drafts${s.allDeclare ? ', every undecided player declares' : ''}${s.trades ? ', with trades' : ', no trades'}.` : 'It runs in the background, so you can keep browsing.';
+    label(s ? 'Run again' : 'Run drafts');
+    status.textContent = s ? `Last run${s.day ? `, ${date(s.day)}` : ''}: ${int(s.n)} drafts${s.allDeclare ? ', every undecided player declares' : ''}${s.trades ? ', with trades' : ', no trades'}.` : 'It runs in the background, so you can keep browsing.';
   };
   const showRunning = progress => {
-    go.disabled = true;
-    go.querySelector('span').textContent = 'Running…';
+    label('Stop', true);
     if (!ringBox.querySelector('.ring.live')) ringBox.innerHTML = String(ring(0, { size: 132, cls: 'live', label: 'Running', inner: h`<span class="sm-pc">0%</span><small>running</small>` }));
     const r = ringBox.querySelector('.ring');
     setRing(r, progress, `Running, ${Math.round(progress * 100)}% done`);
     r.querySelector('.sm-pc').textContent = `${Math.round(progress * 100)}%`;
-    status.textContent = 'You can keep browsing. Results show here and on every player page when it finishes.';
+    status.textContent = 'You can keep browsing. Results show here and on every player page when it finishes. Stop uses the drafts done so far.';
   };
 
   // ---------- results ----------
@@ -176,7 +183,7 @@ export function view(el, D) {
         <div class="sm-head"><h2>Where each player lands</h2><span class="note">${src('computed', `From ${int(s.n)} simulated drafts`)} The bar runs from the 10th to the 90th percentile pick; the dot is the middle pick.</span></div>
         <div class="sm-tools">
           <label class="search-field sm-search">${icon('search')}<input class="input" type="search" placeholder="Search players or schools" aria-label="Search players or schools" value="${view_.q}"></label>
-          <span class="sm-sort"></span>
+          <span class="sm-sort"></span>${exportBtn('glass')}
         </div>
         <span class="sm-chips"></span>
         <p class="sm-count note" aria-live="polite"></p>
@@ -191,6 +198,7 @@ export function view(el, D) {
 
     out.querySelector('.sm-chips').replaceWith(chips(groups, view_.pos, v => { view_.pos = v; list(); }, 'Position'));
     out.querySelector('.sm-sort').replaceWith(seg(SORTS.map(x => ({ value: x.value, label: x.label })), view_.sort, v => { view_.sort = v; list(); }, 'Sort by'));
+    out.querySelector('[data-export]').onclick = () => save(fileName('simulated drafts', s.n, s.day), simsFile(D, s), `${int(s.n)} drafts`);
     const input = out.querySelector('.sm-search input');
     let t = 0;
     input.addEventListener('input', () => { clearTimeout(t); t = setTimeout(() => { view_.q = input.value; list(); }, 120); });
@@ -220,7 +228,7 @@ export function view(el, D) {
   };
 
   go.onclick = () => {
-    if (shared.running) return;
+    if (shared.running) { stopSims(); return; }
     showRunning(0);
     if (!shared.sims) queueMicrotask(drawResults);
     runSims(D, { n: opts.n, allDeclare: opts.allDeclare, trades: opts.trades });
@@ -228,7 +236,10 @@ export function view(el, D) {
   const listener = ev => {
     if (!el.isConnected) return;
     if (ev.progress != null && !ev.done) showRunning(ev.progress);
-    if (ev.done) { setStatus(); drawResults(); }
+    if (ev.done) {
+      setStatus(); drawResults();
+      if (ev.stopped) status.textContent = ev.enough ? `Stopped. The result comes from the ${int(ev.n)} drafts that were done.` : `Stopped after ${plural(ev.n, 'draft')}. That is too few for a result${shared.sims ? ', so the last one stays' : ''}.`;
+    }
   };
   shared.listeners.add(listener);
   const offEnter = on(el, 'keydown', '.sm-search input', e => { if (e.key === 'Enter') e.target.blur(); });

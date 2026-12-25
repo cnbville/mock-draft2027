@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { classFile } from '../app/js/class-export.js';
+import { classFile, simsFile } from '../app/js/class-export.js';
+import { simulate } from '../app/js/draft.js';
 
 const j = f => JSON.parse(fs.readFileSync(new URL(`../app/data/${f}.json`, import.meta.url)));
 const D = { prospects: j('prospects'), meta: j('meta') };
@@ -21,4 +22,12 @@ test('class file: My Board has your order, tiers, grades and notes', () => {
   const [sheet] = classFile(D, [c, b, a], [], mine), rows = [0, 1, 2].map(i => row(sheet, i));
   assert.deepEqual(rows.map(r => [r['My rank'], r.Player, r.Tier]), [[1, c.name, null], [2, b.name, 'Blue chip'], [3, a.name, 'Blue chip']]);
   assert.deepEqual([rows[0]['My grade'], rows[2]['My note'], rows[2].Difference], [7.5, 'Smooth.', a.consensus_rank - 3]);
+});
+test('simulations file: players by their average pick, and ten first picks a team at most', () => {
+  const data = { prospects: D.prospects, teams: j('teams'), chart: j('value_chart'), model: j('ai_model'), market: j('trade_market') };
+  const s = simulate({ ...data, n: 3, seed: 5 }), [players, firsts, about] = simsFile({ ...D, teams: data.teams }, { ...s, day: '2026-12-25', trades: true });
+  assert.ok(players.rows.length >= 257 && players.rows.every((r, i, a) => r.length === players.cols.length && (!i || r[5] >= a[i - 1][5])));
+  assert.ok(players.rows.reduce((n, r) => n + r[10], 0) / 100 > 256.9);        // 257 players a draft
+  assert.equal(new Set(firsts.rows.map(r => r[0])).size, Object.keys(s.firstPick).length);
+  assert.ok(about.rows.some(r => r[0] === 'Run on' && r[1] === 'December 25, 2026'));
 });

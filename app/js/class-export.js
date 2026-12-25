@@ -3,6 +3,7 @@
 //
 //   classFile(D, list, facts, mine) -> [sheets] for xlsx.js workbook().   facts: [[label, text]] about the list
 //     mine: your saved data (store.get()) for My Board, whose order is `list`. It adds your rank, tiers, grades and notes
+//   simsFile(D, sims) -> [sheets]: where each player went in the simulated drafts (shared.sims), and each team's first picks
 import { find } from './ui/glossary.js';
 import { GAME, posName, reported, dateLong } from './ui/fmt.js';
 
@@ -35,4 +36,22 @@ export function classFile(D, list, facts = [], mine = null) {
     { head: ['Column', 'What it means', 'Where it comes from'] }, ...C.filter(([c]) => c.means).map(([c]) => [c.label, c.means, c.src ?? '']),
     ['Positions', [...new Set(list.map(p => p.group))].map(g => `${g}: ${posName(g).toLowerCase()}`).join(', ')]] };
   return [{ name: mine ? 'My board' : 'Big Board', freeze: 2 + (mine ? 1 : 0), cols: C.map(([c]) => c), rows: list.map(p => C.map(([, v]) => v(p) ?? null)) }, about];
+}
+
+export function simsFile(D, s) {
+  const team = t => D.teams.teams[t]?.name ?? t, P = i => D.prospects[i];
+  const cols = [{ label: 'Player', width: 24 }, { label: 'Position', width: 9 }, { label: 'School', width: 20 }, of('board rank', 'Board', 8, 0), of('consensus', 'Consensus', 10, 0),
+    { label: 'Average pick', width: 9, type: 1, means: 'The middle of all his picks, counting only the drafts in which he was taken.' }, { label: 'Middle pick', width: 9, type: 0, means: 'Half of his picks came earlier, half later.' },
+    { label: 'Earliest tenth', width: 9, type: 0, means: 'In one draft of ten he went at this pick or earlier.' }, { label: 'Latest tenth', width: 9, type: 0, means: 'In one draft of ten he went at this pick or later.' },
+    { label: 'Round 1, %', width: 9, type: 1, means: 'How many of the drafts had him in round 1.' }, { label: 'Drafted, %', width: 9, type: 1, means: 'How many of the drafts had him taken at all. It counts the drafts in which he stayed in college.' },
+    ...[1, 2, 3].flatMap(n => [{ label: `Team ${n}`, width: 22, ...(n > 1 ? {} : { means: 'The teams that took him most often, with how many of all drafts it was.' }) }, { label: `Team ${n}, %`, width: 8, type: 1 }])];
+  const rows = s.summary.filter(x => x.mean != null).sort((a, b) => a.mean - b.mean).map(x => { const p = P(x.i); return [p.name, p.group, p.school, p.board_rank, p.consensus_rank, x.mean, x.p50, x.p10, x.p90, 100 * x.r1, 100 * x.drafted,
+    ...[0, 1, 2].flatMap(n => (x.teams[n] ? [team(x.teams[n][0]), 100 * x.teams[n][1]] : [null, null]))]; });
+  const firsts = Object.entries(s.firstPick).flatMap(([t, m]) => Object.entries(m).sort((a, b) => b[1] - a[1]).slice(0, 10).map(([i, c], n) => [team(t), n + 1, P(+i).name, P(+i).group, P(+i).school, 100 * c / s.n]))
+    .sort((a, b) => a[0].localeCompare(b[0]) || a[1] - b[1]);
+  const about = { name: 'About', filter: false, freeze: 0, cols: [{ label: 'About this file', width: 30, type: 'bold' }, { label: '', width: 96, type: 'wrap' }], rows: [['Drafts', s.n], ...(s.day ? [['Run on', dateLong(s.day)]] : []),
+    ['Options', `${s.allDeclare ? 'Every undecided player declared' : 'Undecided players declared by chance'}. AI trades were ${s.trades ? 'on' : 'off'}.`], ['Kind of numbers', 'Computed: from full mock drafts with the AI picking for every team.'],
+    ['Boards and team data', `Built ${dateLong(D.meta.built)}.`], ...(D.class_built ? [['Class', `Made from your PFF files on ${dateLong(D.class_built)}. PFF licensed its data to you, so keep this file private.`]] : []), [],
+    { head: ['Column', 'What it means'] }, ...cols.filter(c => c.means).map(c => [c.label, c.means])] };
+  return [{ name: 'Players', cols, rows }, { name: 'First picks', cols: [{ label: 'Team', width: 24 }, { label: 'No.', width: 6, type: 0 }, { label: 'Player', width: 24 }, { label: 'Position', width: 9 }, { label: 'School', width: 20 }, { label: 'Share of drafts, %', width: 10, type: 1 }], rows: firsts }, about];
 }
