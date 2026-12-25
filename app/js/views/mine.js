@@ -1,7 +1,8 @@
 // My Board: the user's own ranking. Drag to reorder (mouse, pen or touch, by the handle), arrow keys on the
 // handle, a typed rank, or the row menu. Tier breaks sit above a player and move with him (as before).
 // Side panel: where you disagree most with the consensus, and your board by position.
-// Toolbar: add the consensus top 100, export (platform.saveFile), import, and clear (with a confirmation and undo).
+// Toolbar: add the consensus top 100, paste a ranking from anywhere (paste-board.js), Excel (class-export.js), export and import of
+// everything in one file (platform.saveFile), and clear (with a confirmation and undo).
 import { h, icon, toast, bottomSheet, on, $ } from '../ui/dom.js';
 import { face } from '../ui/face.js';
 import { schoolArt, roomColors, playerStyle } from '../ui/art.js';
@@ -9,6 +10,10 @@ import { classShort, posName, POS_ORDER, num, plural } from '../ui/fmt.js';
 import { posPill, kpis, src } from '../ui/parts.js';
 import { saveFile } from '../platform.js';
 import { store } from '../store.js';
+import { save } from '../ui/export.js';
+import { fileName } from '../export.js';
+import { classFile } from '../class-export.js';
+import { readRanking } from '../paste-board.js';
 
 const EMPTY_LIGHT = ['#2a3f8f', '#d4a72c']; // the room's colours with nothing on the board (picked by Claude)
 const blank = v => v === '' || v == null;
@@ -48,7 +53,7 @@ export function view(el, D) {
           <aside class="mine-side">${disagree(ps)}${byPos(ps)}</aside>
         </div>` : emptyState()}
         <p class="sr" id="mineLive" aria-live="polite"></p>
-        <input type="file" id="mineFile" accept=".json,application/json" hidden>
+        <input type="file" id="mineFile" accept=".json,.csv,.tsv,.txt,application/json,text/*" hidden>
       </div>`);
     if (pendingFocus) {
       const [id, sel] = pendingFocus;
@@ -103,15 +108,59 @@ export function view(el, D) {
 
   const importFile = async file => {
     if (!file) return;
-    const before = snapshot();
+    const before = snapshot(), text = await file.text();
+    // A list of names (CSV, text) goes through the same screen as a pasted one
+    if (!/^\s*[{[]/.test(text) && /\.(csv|tsv|txt)$/i.test(file.name)) { pasteRanking(text); return; }
     try {
-      store.importJSON(await file.text());
+      const had = store.get().board.length;
+      store.importJSON(text);
+      if (had && !store.get().board.length) { restore(before, 'That file ranks nobody of this class. Your board is as it was.'); return; }
       draw();
       toast(`Imported ${plural(store.get().board.length, 'player')}.`, { action: { label: 'Undo', run: () => restore(before, 'Your earlier board is back.') } });
     } catch (e) {
       toast(`Import failed: ${e instanceof SyntaxError ? 'that file can\'t be read. Your board is as it was.' : e.message}`);
     }
   };
+
+  // Any list with a player's name on each line becomes your order. What was read shows before anything changes.
+  const pasteRanking = (text = '') => {
+    const have = store.get().board.length;
+    const bs = bottomSheet({
+      label: 'Paste a ranking',
+      initialFocus: 'textarea',
+      content: String(h`<div class="mine-sheet"><h3>Paste a ranking</h3>
+        <p class="note">From a website, a spreadsheet or your notes: any list with a player's name on each line. A line such as "Tier 2" starts a tier with the next player.</p>
+        <textarea class="input mine-json" rows="9" spellcheck="false" aria-label="Your list" placeholder="1. Jeremiah Smith, WR, Ohio State&#10;2. Colin Simmons, EDGE, Texas">${text}</textarea>
+        <div data-read role="status"></div>
+        <div class="actions"><button class="btn small primary" type="button" data-put="new" disabled>${have ? 'Replace my order' : 'Make this my board'}</button>
+          ${have ? h`<button class="btn small glass" type="button" data-put="add" disabled>Add the new ones at the end</button>` : ''}<button class="btn small ghost" type="button" data-close>Cancel</button></div></div>`),
+    });
+    const ta = bs.body.querySelector('textarea'), out = bs.body.querySelector('[data-read]');
+    let got = null;
+    const read = () => {
+      got = ta.value.trim() ? readRanking(ta.value, D.prospects, D.meta.staying) : null;
+      const n = got?.players.length ?? 0, some = (list, f) => h`${list.slice(0, 8).map((x, i) => h`${i ? ', ' : ''}${f(x)}`)}${list.length > 8 ? ` and ${list.length - 8} more` : ''}`;
+      const away = got?.missed.filter(x => !x.staying) ?? [], stay = got?.missed.filter(x => x.staying) ?? [];
+      out.innerHTML = !got ? '' : String(h`<p><b>${plural(n, 'player')} found.</b>${n ? h` ${some(got.players.slice(0, 3), p => p.name)}${n > 3 ? ', …' : ''}` : ' Is there a full name on each line?'}</p>
+        ${got.guesses.length ? h`<p class="note">Spelled differently: ${some(got.guesses, g => h`"${g.text}" is ${g.p.name}, ${g.p.school}`)}.</p>` : ''}
+        ${stay.length ? h`<p class="note">Left out because they play on in college: ${some(stay, x => x.text)}.</p>` : ''}
+        ${away.length ? h`<p class="note">Not in the 2027 class: ${some(away, x => x.text)}.</p>` : ''}`);
+      bs.body.querySelectorAll('[data-put]').forEach(b => { b.disabled = !n; });
+    };
+    let wait = null;
+    ta.addEventListener('input', () => { clearTimeout(wait); wait = setTimeout(read, 150); });
+    bs.body.querySelectorAll('[data-put]').forEach(b => { b.onclick = () => {
+      clearTimeout(wait); read();
+      if (!got?.players.length) return;
+      const before = snapshot(), was = store.get().board.length, ids = got.players.map(p => p.id), only = b.dataset.put === 'new';
+      store.setOrder(only ? ids : [...store.get().board, ...ids], only ? got.tiers : null);
+      bs.close(); draw();
+      toast(only ? `Your board has ${plural(ids.length, 'player')} now.` : `Added ${plural(store.get().board.length - was, 'player')}.`, { action: { label: 'Undo', run: () => restore(before, 'Your earlier board is back.') }, ms: 8000 });
+    }; });
+    bs.body.querySelector('[data-close]').onclick = () => bs.close();
+    read();
+  };
+  const exportExcel = () => save(fileName('my board', new Date().toISOString().slice(0, 10)), classFile(D, list(), [['List', 'My Board, your own ranking']], store.get()), plural(list().length, 'player'));
 
   const confirmReset = () => {
     const me = store.get();
@@ -209,6 +258,7 @@ export function view(el, D) {
   const offs = [
     on(el, 'click', '#mineFill, [data-fill]', fillTop),
     on(el, 'click', '#mineExport', exportBoard),
+    on(el, 'click', '[data-paste]', () => pasteRanking()), on(el, 'click', '#mineExcel', exportExcel),
     on(el, 'click', '#mineImport, [data-import]', () => { const f = $('#mineFile', el); f.value = ''; f.click(); }),
     on(el, 'change', '#mineFile', (e, f) => importFile(f.files?.[0])),
     on(el, 'click', '#mineReset', confirmReset),
@@ -314,8 +364,10 @@ function toolbar(ps, me) {
     ${kpis([{ value: ps.length, label: ps.length === 1 ? 'Player' : 'Players' }, { value: tiers, label: tiers === 1 ? 'Tier break' : 'Tier breaks' }, { value: graded, label: 'Graded' }, { value: noted, label: 'With notes' }], { cols: 4 })}
     <div class="actions">
       <button class="btn small glass" type="button" id="mineFill">${icon('plus')}Add the consensus top 100</button>
-      <button class="btn small glass" type="button" id="mineExport">${icon('download')}Export</button>
-      <button class="btn small glass" type="button" id="mineImport">${icon('upload')}Import</button>
+      <button class="btn small glass" type="button" data-paste>${icon('list')}Paste a ranking</button>
+      <button class="btn small glass" type="button" id="mineExcel" title="Your ranking with tiers, grades and notes as an Excel file. Numbers and Google Sheets open it too.">${icon('download')}Export to Excel</button>
+      <button class="btn small glass" type="button" id="mineExport" title="Everything you entered in one file, to keep it or to bring it to another computer">${icon('download')}Save a copy</button>
+      <button class="btn small glass" type="button" id="mineImport" title="Brings back a saved copy, or reads a ranking from a CSV or text file">${icon('upload')}Import</button>
       <button class="btn small ghost" type="button" id="mineReset">${icon('trash')}Clear</button>
     </div>
   </div>`;
@@ -389,6 +441,7 @@ function emptyState() {
       <div class="actions">
         <button class="btn primary" type="button" data-fill>${icon('plus')}Start from the consensus top 100</button>
         <a class="btn glass" href="#board">${icon('list')}Pick players on the Big Board</a>
+        <button class="btn glass" type="button" data-paste>${icon('list')}Paste a ranking</button>
         <button class="btn ghost" type="button" data-import>${icon('upload')}Import a board</button>
       </div>
       <ol class="mine-steps">

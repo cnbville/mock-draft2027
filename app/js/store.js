@@ -67,6 +67,13 @@ export const store = {
     b.splice(Math.max(0, Math.min(b.length, to)), 0, id);
     data.board = b; numberTiers(); save();
   },
+  // A whole new order. tiers: {id: name} takes the place of the ones you had; without it they stay
+  setOrder(ids, tiers = null) {
+    data.board = [...new Set(ids)];
+    data.tiers = tiers ? { ...tiers } : Object.fromEntries(Object.entries(data.tiers).filter(([id]) => data.board.includes(+id)));
+    for (const id of data.board) if (players?.has(id)) data.names[id] = players.get(id).name;
+    numberTiers(); save();
+  },
   setTier(id, tier) { if (tier) data.tiers[id] = tier; else delete data.tiers[id]; numberTiers(); save(); },
   setNote(id, text) { data.notes[id] = text; save(); },
   setGrade(id, trait, v) { (data.grades[id] ??= {})[trait] = v; if (v === '' || v == null) delete data.grades[id][trait]; save(); },

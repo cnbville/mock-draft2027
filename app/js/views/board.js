@@ -17,6 +17,9 @@ import { fromPffModel } from '../stats.js';
 import { matcher } from '../names.js';
 import { shared } from './shared.js';
 import { runSims } from '../ui/sims-run.js';
+import { exportBtn, save } from '../ui/export.js';
+import { fileName } from '../export.js';
+import { classFile } from '../class-export.js';
 
 const KEY = 'md27.board';          // sessionStorage: filters and sort, kept for this session only
 const FIRST = 60, MORE = 120;      // rows in the first paint, then per batch
@@ -126,6 +129,7 @@ export function view(el, D) {
         <span class="bd-ring" hidden>${ring(0, { size: 22, width: 4, label: 'Simulating drafts' })}</span>
         <span id="bdSimInfo" class="src computed"></span>
         <button type="button" class="btn small glass" id="bdRun">${icon('refresh')}Run 200 mock drafts</button>
+        ${exportBtn('glass')}
       </div>
     </div>
     <div class="rows bd-rows" id="bdRows"></div>
@@ -222,6 +226,10 @@ export function view(el, D) {
   dirBtn.addEventListener('click', () => { S.dir = -dirOf(); update(); });
   lvl.addEventListener('change', () => { S.lvl = lvl.value; update(); });
   show.addEventListener('change', () => { S.show = show.value; update(); });
+  const offExport = on(el, 'click', '[data-export]', () => {
+    const label = SHOW.find(([k]) => k === S.show)[1], what = [S.g !== 'All' && S.g, S.lvl !== 'All' && S.lvl, S.show !== 'all' && label, S.q.trim()].filter(Boolean);
+    save(fileName('big board', ...what), classFile(D, list, [['Position', S.g === 'All' ? 'All' : posName(S.g)], ['Level', S.lvl], ['Which players', label], ...(S.q.trim() ? [['Search', S.q.trim()]] : []), ['Sorted by', sortLabel()]]), `${int(list.length)} player${list.length === 1 ? '' : 's'}`);
+  });
   const offClear = on(el, 'click', '#bdClear', () => {
     Object.assign(S, { q: '', g: 'All', lvl: 'All', show: 'all' });
     q.value = ''; lvl.value = 'All'; show.value = 'all'; posChips.set('All');
@@ -262,7 +270,7 @@ export function view(el, D) {
 
   return () => {
     io?.disconnect();
-    offClear();
+    offClear(); offExport();
     shared.listeners.delete(listener);
   };
 }

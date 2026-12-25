@@ -12,7 +12,8 @@ const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/cs
   '.txt': 'text/plain; charset=utf-8' };
 const port = +process.env.PORT || 8027;
 http.createServer((req, res) => {
-  const url = decodeURIComponent(req.url.split('?')[0]);
+  let url;
+  try { url = decodeURIComponent(req.url.split('?')[0]); } catch (e) { res.writeHead(400); return res.end('bad address'); }      // such as /%E0
   const [base, rel] = url.startsWith('/local/') ? [local, url.slice(7)] : [root, url === '/' ? 'index.html' : url];
   const file = path.normalize(path.join(base, rel));
   if (!file.startsWith(base + path.sep)) { res.writeHead(403); return res.end(); }

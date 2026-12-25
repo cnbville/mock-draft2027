@@ -35,6 +35,7 @@ export function wireRefresh(el, D, again) {
 
 export function view(el, D) {
   const season = (D.teams.draft_year ?? 2027) - 1;
+  const typed = {};      // {team: {w, l, t, po}} not saved yet: it stays when Refresh or Clear on another row draws the page again
   const draw = (before = null) => {
     const T = D.teams;
     const fetched = dataRecords(D.games?.games, season);
@@ -45,9 +46,9 @@ export function view(el, D) {
     for (const t of Object.keys(T.teams).sort()) ((confs[T.teams[t].conference] ??= {})[T.teams[t].division] ??= []).push(t);
 
     const cell = (t, k) => h`<input class="input st-num" type="number" min="0" max="17" step="1" inputmode="numeric" data-t="${t}" data-k="${k}"
-      value="${mine[t]?.[k] ?? ''}" placeholder="${fetched[t]?.[k] ?? ''}" aria-label="${T.teams[t].name} ${KEYS[k]}">`;
+      value="${typed[t]?.[k] ?? mine[t]?.[k] ?? ''}" placeholder="${fetched[t]?.[k] ?? ''}" aria-label="${T.teams[t].name} ${KEYS[k]}">`;
     const po = t => h`<select class="select st-po" data-t="${t}" data-k="po" aria-label="${T.teams[t].name} playoffs">
-      <option value="">Auto</option>${EXITS.map(([k, , label]) => h`<option value="${k}" ${mine[t]?.po === k ? 'selected' : ''}>${label}</option>`)}</select>`;
+      <option value="">Auto</option>${EXITS.map(([k, , label]) => h`<option value="${k}" ${(typed[t]?.po ?? mine[t]?.po) === k ? 'selected' : ''}>${label}</option>`)}</select>`;
     const row = t => h`<tr class="${mine[t] ? 'mine' : ''}">
       <td class="l"><a class="st-team" href="#team/${t}">${logo(t, 26)}<span>${T.teams[t].name}</span></a></td>
       <td class="muted">${recStr(fetched[t])}</td><td>${cell(t, 'w')}</td><td>${cell(t, 'l')}</td><td>${cell(t, 't')}</td><td class="l">${po(t)}</td>
@@ -91,9 +92,14 @@ export function view(el, D) {
       inp.select();                                                       // so that typing replaces the number that was just filled in
       inp.addEventListener('mouseup', e => e.preventDefault(), { once: true });      // the click that got here would put the cursor next to it
     }));
-    el.querySelectorAll('[data-clear]').forEach(b => b.addEventListener('click', async () => { store.setStanding(b.dataset.clear, null); await redo(); }));
+    el.querySelectorAll('[data-k]').forEach(x => x.addEventListener('input', () => {
+      const t = x.dataset.t;
+      typed[t] = Object.fromEntries([...el.querySelectorAll(`[data-t="${t}"][data-k]`)].map(y => [y.dataset.k, y.value]));
+    }));
+    el.querySelectorAll('[data-clear]').forEach(b => b.addEventListener('click', async () => { delete typed[b.dataset.clear]; store.setStanding(b.dataset.clear, null); await redo(); }));
     el.querySelector('[data-clear-all]').addEventListener('click', async () => {
       store.clearStandings();
+      for (const t of Object.keys(typed)) delete typed[t];
       await redo();
       toast('Cleared your entries.');
     });
@@ -118,6 +124,7 @@ export function view(el, D) {
         return;
       }
       for (const [t, e] of Object.entries(entries)) store.setStanding(t, e && Object.keys(e).length ? e : null);
+      for (const t of Object.keys(typed)) delete typed[t];
       await redo();
       toast('Saved. The order is updated.');
     });
