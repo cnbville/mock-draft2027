@@ -1,7 +1,7 @@
 """Everything the draft AI needs for one draft, as of draft eve. The live 2027 draft and every past draft in the
 backtest are built by the same functions, so the backtest measures the code the app runs.
 
-python3 pipeline/draft_inputs.py 2020 2021 ... [--fresh] -> build/drafts/draft_<Y>.json
+python3 pipeline/draft_inputs.py 2020 2021 ... [--fresh] [--dir build/drafts] -> build/drafts/draft_<Y>.json
 
 Each file holds
   prospects  the pool (700) with board rank, model view and traits (size, testing, experience, level, all-star
@@ -9,6 +9,7 @@ Each file holds
   teams      per team: need facts per group, QB situation, scheme, standings, front office, future picks
   picks      the real picks: draft-eve owner (draft-day trades undone) and final owner
 """
+import argparse
 import json
 import sys
 from pathlib import Path
@@ -20,6 +21,7 @@ import asof
 import build_app as BA
 import common as C
 import model as M
+import nfl_level          # from tracker/, which build_app puts on the path
 from players import DRAFT_POS
 
 OUT = C.BUILD / "drafts"
@@ -174,6 +176,11 @@ def prospects(Y, P, vpick):
                 fz = P[(P.kc == r.kc) & P.consensus_rank.isna() & (P.k.str.split().str[0] == first)]
                 fz = fz[[r.k.startswith(k) or k.startswith(r.k) or k.split()[-1] in r.k.split() for k in fz.k]]
                 cand = fz
+            if not len(cand):
+                # "Jeffrey Okudah" on the board, "Jeff Okudah" on the roster. Without this he was in the pool twice, and nobody took the third
+                # best player of 2020 in the whole draft.
+                cand = P[(P.kc == r.kc) & P.consensus_rank.isna() & P.k.map(lambda k: same_person(r.k, k))]
+                cand = cand if len(cand) == 1 else cand[:0]
             if len(cand):
                 i = cand.index[0]
                 P.at[i, "consensus_rank"] = int(r.rank)
@@ -198,12 +205,41 @@ def prospects(Y, P, vpick):
     if added:
         P = pd.concat([P, pd.DataFrame(added)], ignore_index=True)
     P["board_value"] = np.where(P.cons_value.notna(), 0.8 * P.cons_value + 0.2 * P.model_value, 0.6 * P.model_value)
-    BA.group_shares = lambda: shares_before(Y)
-    pool = BA.select_pool(P).copy()
+    pool = select_pool(P, shares_before(Y))
     pool = add_specialists(pool, P)
     pool["board_rank"] = range(1, len(pool) + 1)
     match_real_picks(pool, Y)
     return pool, unmatched
+
+
+def same_person(a, b):
+    """Two spellings of one name at the same school: a short first name (Jeff, Jeffrey) or one more last name (Tryon, Tryon-Shoyinka)."""
+    a, b = str(a).split(), str(b).split()
+    if len(a) < 2 or len(b) < 2:
+        return False
+    return (a[1:] == b[1:] and a[0][:3] == b[0][:3]) or (a[0] == b[0] and (a == b[:len(a)] or b == a[:len(b)]))
+
+
+def maybe_twice(pool, drafted):
+    """Players on the public board whom nobody took, next to real picks that no board player got, where the two may be one man: the same school
+    and the same first or last name. One of them would teach the AI that a player that good can be left over. drafted: name, college, pick."""
+    ranked = pool[pool.consensus_rank.notna()]
+    free = drafted[~drafted.pick.isin(ranked.pick.dropna())]
+    ends = lambda name: {name.split()[0], name.split()[-1]}
+    return [(p.name, int(p.consensus_rank), d.name, int(d.pick)) for p in ranked[ranked.pick.isna()].itertuples(index=False) for d in free.itertuples(index=False)
+            if p.kc == C.norm_college(d.college) and ends(C.norm_name(p.name)) & ends(C.norm_name(d.name))]
+
+
+def select_pool(P, shares, size=700):
+    """Every board player, then the best of the rest by the model, in real draft proportions per group."""
+    board = P[P.consensus_rank.notna()]
+    rest = P[P.consensus_rank.isna()].sort_values("board_value", ascending=False)
+    room = size - len(board)
+    extra = pd.concat([rest[rest.group == g].head(max(0, int(round(sh * size)) - int((board.group == g).sum()))) for g, sh in shares.items()])
+    extra = extra.sort_values("board_value", ascending=False).head(room)
+    if len(extra) < room:  # quotas round down: top up with the best of the rest
+        extra = pd.concat([extra, rest[~rest.index.isin(extra.index)].head(room - len(extra))])
+    return pd.concat([board, extra]).sort_values("board_value", ascending=False).copy()
 
 
 def add_specialists(pool, P):
@@ -247,7 +283,10 @@ def match_real_picks(pool, Y):
     d["kc"] = d.college.map(C.norm_college)
     for i in pool.index[pool.pick.isna()]:
         last = str(pool.at[i, "k"]).split()[-1] if isinstance(pool.at[i, "k"], str) else None
-        part = d[(d["last"] == last) & (d.kc == pool.at[i, "kc"]) & ~d.pick.isin(used)]
+        rest = d[(d.kc == pool.at[i, "kc"]) & ~d.pick.isin(used)]
+        part = rest[rest["last"] == last]
+        if not len(part):
+            part = rest[rest.k.map(lambda k: same_person(k, pool.at[i, "k"])).astype(bool)]
         if last and len(part) == 1:
             pool.at[i, "pick"] = int(part.pick.iloc[0])
             pool.at[i, "nfl_team"] = part.team.iloc[0]
@@ -329,8 +368,8 @@ def team_block(Y, S=None, roster_file=None):
     teams = {}
     for t in asof.TEAMS:
         part = nf[nf.team == t]
-        needs = {r.group: {f: round(float(getattr(r, f)), 4) for f in asof.NEED_FEATURES} | {"starters": r.starters}
-                 for r in part.itertuples()}
+        needs = {r.group: {f: round(float(getattr(r, f)), 4) for f in [*asof.NEED_FEATURES, "recent1"]} | {"starters": r.starters} |
+                 ({"odds": r.odds} if r.group == "QB" else {}) for r in part.itertuples()}
         scheme = {**prev.get(t, {}), **sc[t]}
         lab = PR.scheme_labels(Y, t) or PR.scheme_labels(S, t)
         if lab:
@@ -367,25 +406,31 @@ def picks(Y):
     return out, len(tr.trade_id.unique()) if len(tr) else 0
 
 
-def build(Y, fresh=False):
+def build(Y, fresh=False, out_dir=OUT, pff=None):
     chart = json.loads((C.APP_DATA / "value_chart.json").read_text())
     vpick = BA.value_of_pick(chart)
     # The model's view of the class only changes when the college data or the model does: kept between runs.
-    cache = OUT / f"model_rows_{Y}.pkl"
+    out_dir.mkdir(parents=True, exist_ok=True)
+    cache = out_dir / f"model_rows_{Y}.pkl"
     if cache.exists() and not fresh:
         P = pd.read_pickle(cache)
     else:
         P = model_rows(Y)
-        OUT.mkdir(parents=True, exist_ok=True)
         P.to_pickle(cache)
     pool, unmatched = prospects(Y, P, vpick)
+    real = pd.read_csv(C.RAW / "draft_picks.csv", low_memory=False).query("season == @Y").rename(columns={"pfr_player_name": "name"})
+    for name, rank, other, pick in maybe_twice(pool, real[["name", "college", "pick"]].fillna("?")):
+        print(f"  LOOK: is {name} (No. {rank}, taken by nobody) the same man as {other} (pick {pick})?", file=sys.stderr)
     pros = prospect_records(pool, Y, vpick)
     pk, ntr = picks(Y)
     teams = team_block(Y)
+    if pff:
+        for t, groups in nfl_level.for_teams(pff, {t: x["needs"] for t, x in teams.items()}, Y - 1)["level"].items():
+            for g, v in groups.items():
+                teams[t]["needs"][g]["level"] = v
     out = {"year": Y, "has_board": load_board(Y) is not None, "board_unmatched": [f"{r.rank} {r.name}" for r in unmatched],
            "draft_day_trades_in_data": ntr, "prospects": pros, "picks": pk, "teams": teams}
-    OUT.mkdir(parents=True, exist_ok=True)
-    (OUT / f"draft_{Y}.json").write_text(json.dumps(out, allow_nan=False))
+    (out_dir / f"draft_{Y}.json").write_text(json.dumps(out, allow_nan=False))
     inpool = sum(1 for p in pros if p["real_pick"])
     print(Y, "pool", len(pros), "real picks in pool", inpool, "of", len(pk), "R1 in pool",
           sum(1 for p in pros if p["real_pick"] and p["real_pick"] <= 32), "board unmatched", len(unmatched),
@@ -393,7 +438,11 @@ def build(Y, fresh=False):
 
 
 if __name__ == "__main__":
-    fresh = "--fresh" in sys.argv
-    for a in sys.argv[1:]:
-        if a != "--fresh":
-            build(int(a), fresh)
+    a = argparse.ArgumentParser()
+    a.add_argument("years", nargs="+", type=int)
+    a.add_argument("--fresh", action="store_true", help="score the past classes again with the free model")
+    a.add_argument("--dir", type=Path, default=OUT)
+    a.add_argument("--pff", help="the tracker's data/s folder: adds how good each team's starters were, by their PFF grades")
+    a = a.parse_args()
+    for y in a.years:
+        build(y, a.fresh, a.dir, a.pff)

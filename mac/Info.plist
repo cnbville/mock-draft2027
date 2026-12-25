@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>CFBundleName</key><string>Player Tracker</string>
+	<key>CFBundleDisplayName</key><string>Player Tracker</string>
+	<key>CFBundleIdentifier</key><string>com.cnbville.playertracker</string>
+	<key>CFBundleExecutable</key><string>Player Tracker</string>
+	<key>CFBundleIconFile</key><string>icon</string>
+	<key>CFBundlePackageType</key><string>APPL</string>
+	<key>CFBundleInfoDictionaryVersion</key><string>6.0</string>
+	<key>CFBundleDevelopmentRegion</key><string>en</string>
+	<key>CFBundleShortVersionString</key><string>1.3</string>
+	<key>CFBundleVersion</key><string>4</string>
+	<key>LSMinimumSystemVersion</key><string>12.0</string>
+	<key>LSApplicationCategoryType</key><string>public.app-category.sports</string>
+	<key>NSHighResolutionCapable</key><true/>
+	<key>NSPrincipalClass</key><string>NSApplication</string>
+	<key>NSDownloadsFolderUsageDescription</key><string>Your PFF files are in the Downloads folder. Player Tracker reads them there.</string>
+	<key>NSDocumentsFolderUsageDescription</key><string>Player Tracker reads your PFF files from the folder you chose.</string>
+	<key>NSDesktopFolderUsageDescription</key><string>Player Tracker reads your PFF files from the folder you chose.</string>
+</dict>
+</plist>

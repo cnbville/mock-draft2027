@@ -9,9 +9,16 @@ import sys
 import numpy as np
 import pandas as pd
 
+import decisions
 from common import BUILD, CURRENT_SEASON, RAW, YEARS_COLLEGE, norm_college, norm_name
 
 P4 = {"SEC", "Big Ten", "Big 12", "ACC", "Pac-12"}
+PAC12_LAST = 2023       # the Pac-12 that came back in 2026 is a new league of Group of 5 schools
+
+
+def is_p4(conference, team, season):
+    """1 where the school was in a power conference that season. Works on columns."""
+    return ((conference.isin(P4) & ((conference != "Pac-12") | (season <= PAC12_LAST))) | (team == "Notre Dame")).astype(int)
 
 # Roster position -> position group.
 ROSTER_POS = {
@@ -59,7 +66,7 @@ def load_rosters():
     r["athlete_id"] = pd.to_numeric(r.athlete_id, errors="coerce")
     r = r[r.athlete_id.notna()]
     r["athlete_id"] = r.athlete_id.astype(np.int64)
-    r["name"] = (r.first_name.fillna("") + " " + r.last_name.fillna("")).str.strip()
+    r["name"] = (r.first_name.fillna("") + " " + r.last_name.fillna("")).str.strip().str.replace(" ESPN ", " ")  # "Gideon ESPN Lampron"
     r["height"] = pd.to_numeric(r.height, errors="coerce")
     r["weight"] = pd.to_numeric(r.weight, errors="coerce")
     r["year"] = pd.to_numeric(r.year, errors="coerce")
@@ -68,15 +75,40 @@ def load_rosters():
     return r.drop_duplicates(["athlete_id", "season", "team"])
 
 
+def off_roster(r):
+    """Players who enter the draft or stand on a public board, but are on no 2026 roster (he sat out, or the list misses him): his 2025
+    row, at his 2026 school."""
+    import build_app            # it imports this module, so not at the top
+    now, last = r[r.season == CURRENT_SEASON], r[r.season == CURRENT_SEASON - 1]
+    last = last[~last.athlete_id.isin(now.athlete_id)]
+    names, key, out = now.name.map(norm_name), last.name.map(norm_name), []
+    have = set(zip(names, now.team.map(norm_college)))
+    want = [(norm_name(d["name"]), d["school"], d["status"] == "in") for d in decisions.load() if d["status"] == "in"]
+    want += [(b.k, b.school, False) for b in build_app.load_boards().itertuples()]
+    for k, school, sure in dict.fromkeys(want):
+        c = last[key == k]
+        if (k, norm_college(school)) in have or len(c) != 1:
+            continue
+        # Somebody else with a board player's name is on a 2026 roster: only the one who was at that school a year ago can be meant.
+        if not sure and k in set(names) and norm_college(c.team.iloc[0]) != norm_college(school):
+            continue
+        have.add((k, norm_college(school)))
+        out.append(c.assign(season=CURRENT_SEASON, team=school, year=(c.year + 1).clip(upper=4)))
+    print("2027 entrants and board players on no 2026 roster:", [x.name.iloc[0] for x in out], file=sys.stderr)
+    return pd.concat([r] + out)
+
+
 def team_divisions():
     out = []
     for y in YEARS_COLLEGE:
         s = pd.read_csv(RAW / f"cfb_schedules_{y}.csv", low_memory=False)
         for side in ("home", "away"):
-            p = s[[f"{side}_team", f"{side}_division"]].copy()
-            p.columns = ["team", "division"]
+            p = s[[f"{side}_team", f"{side}_division", f"{side}_conference"]].copy()
+            p.columns = ["team", "division", "conference"]
             p["season"] = y
             out.append(p)
+    # A school that isn't on this season's schedule yet keeps last season's league.
+    out.append(pd.concat(out[-4:-2]).assign(season=CURRENT_SEASON))
     return pd.concat(out).drop_duplicates(["team", "season"])
 
 
@@ -102,7 +134,7 @@ def season_features(ps):
     ps["ypc"] = np.where(ps.rush_att >= 10, ps.rush_yds / ps.rush_att.clip(lower=1), np.nan)
     ps["ypt"] = np.where(ps.targets >= 10, ps.rec_yds / ps.targets.clip(lower=1), np.nan)
     ps["catch_rate"] = np.where(ps.targets >= 10, ps.rec / ps.targets.clip(lower=1), np.nan)
-    ps["p4"] = ps.conference.isin(P4).astype(int) | (ps.team == "Notre Dame").astype(int)
+    ps["p4"] = is_p4(ps.conference, ps.team, ps.season)
     ps["fcs"] = (ps.division == "fcs").astype(int)
     return ps
 
@@ -124,7 +156,7 @@ def career(sf):
 
 
 def main():
-    r = load_rosters()
+    r = off_roster(load_rosters())
     div = team_divisions()
     r = r.merge(div, on=["team", "season"], how="left")
     r = r[r.division.isin(["fbs", "fcs"]) | (r.season == CURRENT_SEASON)]
@@ -168,7 +200,7 @@ def build_rows(r, sf, pairs):
     pairs = pd.DataFrame(pairs, columns=["athlete_id", "final_season"])
     base = r.drop_duplicates(["athlete_id", "season"], keep="last").rename(columns={"season": "final_season"})
     keep = ["athlete_id", "final_season", "name", "team", "height", "weight", "year", "position",
-            "home_city", "home_state", "headshot_url", "group0", "division"]
+            "home_city", "home_state", "headshot_url", "group0", "division", "conference"]
     df = pairs.merge(base[keep], on=["athlete_id", "final_season"], how="left")
     df = df.rename(columns={"year": "roster_year", "position": "roster_pos", "headshot_url": "headshot"})
     seen = r.groupby("athlete_id").season.min()
@@ -181,11 +213,9 @@ def build_rows(r, sf, pairs):
         part = sfx.reindex(idx)
         for c in FEATS_SEASON:
             df[f"{tag}_{c}"] = part[c].values
-        if lag == 0:
-            df["p4"] = part["p4"].values
-            df["fcs"] = (df.division == "fcs").astype(int)
-            df["conference"] = part["conference"].values
-    df["p4"] = df.p4.fillna(0)
+    # From the school's schedule, not from his stats: linemen have none.
+    df["fcs"] = (df.division == "fcs").astype(int)
+    df["p4"] = is_p4(df.conference, df.team, df.final_season)
     return df
 
 

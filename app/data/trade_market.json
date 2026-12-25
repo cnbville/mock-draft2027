@@ -1,14 +1,19 @@
 {
  "source": "nflverse trades 2011-2025, draft weekends only (computed)",
  "market_chart": {
-  "a": 0.079023,
-  "b": 0.784641,
-  "future_factor": 0.4671,
+  "a": 0.077778,
+  "b": 0.787682,
+  "future_factor": 0.4666,
   "fit_trades": 353,
-  "median_ratio": 1.0029,
-  "p10_ratio": 0.9122,
-  "p90_ratio": 1.1443,
-  "mean_abs_log_err": 0.0759
+  "median_ratio": 1.003,
+  "p10_ratio": 0.912,
+  "p90_ratio": 1.1445,
+  "mean_abs_log_err": 0.0756,
+  "top": 0.32,
+  "top_fade": 4,
+  "top_trades": 31,
+  "top_err": 0.0622,
+  "top_err_without": 0.1024
  },
  "shapes_2018_2023": {
   "trades": 36.0,

@@ -2,7 +2,7 @@
 
 Runs after nfl.py and build_app.py and adds to their files:
 
-  teams.json      per team: the need facts the AI weighs (merged into each group's need entry), the QB on draft
+  teams.json      per team and position: the starters and the need facts the AI weighs; the QB on draft
                   eve, standings (this season projected), scheme, the front office with its draft profile, and the
                   2028 picks it holds
   prospects.json  per player an "ai" block: the model's rank, size, testing, experience, level, all-star games,
@@ -11,6 +11,7 @@ Runs after nfl.py and build_app.py and adds to their files:
 Testing, all-star games and most flags come out from January to March; until then those fields are empty and the
 AI leaves them out (the same rule as a past draft built before its combine).
 """
+import bisect
 import json
 import math
 import sys
@@ -71,6 +72,37 @@ def prospect_ai(prospects, vpick):
     return {rec["id"]: {k: rec[k] for k in keys} | {"combine_invite": None} for rec in recs}
 
 
+def notes(g, starters):
+    """What to know about the starters in 2027: who gets old, whose deal ends, and spots nobody holds."""
+    out = []
+    for p in starters:
+        said = [f"{p['age']:.0f} in {Y}"] if p["age"] and p["age"] > asof.DECLINE_AGE[g] else []
+        if p["contract_end"] and p["contract_end"] <= S:
+            said.append(f"contract ends after {S}")
+        if said:
+            out.append(f"{p['name']}: {', '.join(said)}")
+    n = asof.STARTERS[g] - len(starters)
+    return out + ([f"{n} open starting spots" if n > 1 else "Open starting spot"] if n else [])
+
+
+def quality(teams):
+    """Where each starter stands among the starters at his position, 0 to 1 (computed): his career value a season since he was drafted, with 1.5
+    more for each Pro Bowl, against theirs. What a team pays for a veteran in a draft-day trade follows it (app/js/ai/trades.js). With the
+    owner's PFF files his grade says it instead (app/js/stats.js). A rookie or an undrafted player has no value to go by: a bit below the
+    middle (estimated)."""
+    d = pd.read_csv(C.RAW / "draft_picks.csv", low_memory=False)
+    d, ids = d[d.season < S].dropna(subset=["gsis_id", "w_av"]), asof.pff_ids()
+    av = {ids[g]: (v + 1.5 * (0 if pd.isna(b) else b)) / (S - y) for g, v, b, y in zip(d.gsis_id, d.w_av, d.probowls, d.season) if g in ids}
+    by = {}
+    for x in teams.values():
+        for g, need in x["needs"].items():
+            by.setdefault(g, []).extend(p for p in need["starters"])
+    for men in by.values():
+        known = sorted(av[p["pff"]] for p in men if p["pff"] in av)
+        for p in men:
+            p["quality"] = round(bisect.bisect_left(known, av[p["pff"]]) / max(1, len(known) - 1), 2) if p["pff"] in av else 0.35
+
+
 def main():
     teams = json.loads((C.APP_DATA / "teams.json").read_text())
     prospects = json.loads((C.APP_DATA / "prospects.json").read_text())
@@ -81,9 +113,8 @@ def main():
     for t, x in teams["teams"].items():
         b = block[t]
         for g, raw in b["needs"].items():
-            # The fitted need facts sit next to the page's own need entry; its starters list stays.
-            entry = x["needs"].setdefault(g, {"need": 0.0, "starters": raw["starters"], "notes": []})
-            entry.update({f: raw[f] for f in asof.NEED_FEATURES})
+            entry = x.setdefault("needs", {}).setdefault(g, {})
+            entry.update(raw | {"notes": notes(g, raw["starters"])})
         st = dict(b["standing"])
         if x.get("proj_wins") is not None:
             # This season is still being played: its projected record (nfl.py's simulation; computed).
@@ -91,12 +122,13 @@ def main():
             st["win_pct_projected"] = True
         x.update({"qb": b["qb"], "standing": st, "scheme": b["scheme"], "front_office": b["front_office"],
                   "future_picks": [f | {"season": Y + 1} for f in b["future_picks"]]})
+    quality(teams["teams"])
     teams["draft_year"] = Y
     (C.APP_DATA / "teams.json").write_text(json.dumps(teams))
 
     ai = prospect_ai(prospects, vpick)
-    for p in prospects:
-        p["ai"] = ai[p["id"]]
+    for p in prospects:             # a player on no public board keeps the place build_app.py gave him
+        p["ai"] = {**ai[p["id"]], "guess": False, **(p["ai"] or {}), **{g: p.get("invite") == g for g in ("senior_bowl", "shrine")}}     # only who accepted
     (C.APP_DATA / "prospects.json").write_text(json.dumps(prospects, separators=(",", ":"), allow_nan=False))
 
     n_tests = sum(1 for p in prospects if p["ai"]["athletic"] is not None)

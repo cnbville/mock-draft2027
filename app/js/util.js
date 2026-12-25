@@ -1,41 +1,10 @@
-// Shared helpers for the views.
-export const $ = (sel, root = document) => root.querySelector(sel);
-export const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
-
-export function esc(s) {
-  return String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-}
-
-export const fmt = {
-  ht: h => h ? `${Math.floor(h / 12)}'${h % 12}"` : '–',
-  num: (v, d = 0) => v == null || Number.isNaN(v) ? '–' : Number(v).toFixed(d),
-  pct: v => v == null ? '–' : `${Math.round(v * 100)}%`,
-  money: v => v == null ? '–' : `$${(v / 1e6).toFixed(1)}M`,
-};
-
-export const CLASS = { 1: 'Fr', 2: 'So', 3: 'Jr', 4: 'Sr', 5: 'Sr+', 6: 'Sr+' };
-
-export const OUTCOME_COLORS = { bust: '#c0392b', backup: '#e08e0b', starter: '#9aa5b1', good_starter: '#3a7bd5', pro_bowl: '#1b7f3b' };
-export const OUTCOME_LABELS = { bust: 'Bust', backup: 'Backup', starter: 'Starter', good_starter: 'Good starter', pro_bowl: 'Pro Bowl level' };
+// Pieces without a screen of their own: chances by pick, the athletic score and the sortable table.
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 export function hitRatesAt(hit, group, pick) {
   const rows = hit.by_group[group] ?? hit.bands;
   const row = rows.find(b => pick >= b.lo && pick <= b.hi) ?? rows[rows.length - 1];
   return row.rates;
-}
-
-export function outcomeBar(rates) {
-  const parts = Object.entries(OUTCOME_COLORS).map(([k, c]) =>
-    `<span title="${OUTCOME_LABELS[k]} ${Math.round(rates[k] * 100)}%" style="width:${rates[k] * 100}%;background:${c}"></span>`).join('');
-  return `<div class="stack">${parts}</div>`;
-}
-
-export function outcomeLegend() {
-  return `<div class="legend">${Object.entries(OUTCOME_COLORS).map(([k, c]) => `<span><i style="background:${c}"></i>${OUTCOME_LABELS[k]}</span>`).join('')}</div>`;
-}
-
-export function bar(v) {
-  return `<div class="bar"><span style="width:${Math.max(0, Math.min(1, v)) * 100}%"></span></div>`;
 }
 
 // Sortable table: cols = [{key, label, num, get(row), html(row)}]
@@ -69,14 +38,6 @@ export function table(cols, rows, { onRow, sortKey, sortDir = 1, id = '', rowCla
   return wrap;
 }
 
-export function download(name, text, type = 'application/json') {
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(new Blob([text], { type }));
-  a.download = name;
-  a.click();
-  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
-}
-
 // RAS-style athletic score: each test as a percentile at the position, averaged, on a 0-10 scale.
 export function athleticScore(combinePct, group, entries) {
   const g = combinePct.groups[group];
@@ -88,7 +49,7 @@ export function athleticScore(combinePct, group, entries) {
     const q = g[t];
     let k = 0;
     while (k < q.length && q[k] < v) k++;
-    let p = k / (q.length - 1);
+    let p = Math.min(1, k / (q.length - 1));      // better than every past prospect is still the 100th percentile
     if (dir < 0) p = 1 - p;
     parts.push({ test: t, pct: p });
   }

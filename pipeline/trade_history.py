@@ -2,7 +2,8 @@
 fitted to what real teams paid.
 
 Output: build/real_trades.json (one record per trade), app/data/trade_market.json (market chart, future-pick
-discount, and per-draft trade shapes for 2018-2025).
+discount, and per-draft trade shapes for 2018-2025), app/data/past-trades.json (every swap of picks since 2011, for the
+trade calculator: app/js/trade-calc.js).
 """
 import json
 import sys
@@ -16,8 +17,24 @@ import asof
 from common import APP_DATA, BUILD, RAW, ROOT
 
 YEARS = list(range(2011, 2027))
-FIRST_DAY = {2011: "2011-04-28", 2012: "2012-04-26", 2013: "2013-04-25", **asof.DRAFT_EVE}
+FIRST_DAY = {2006: "2006-04-29", 2007: "2007-04-28", 2008: "2008-04-26", 2009: "2009-04-25", 2010: "2010-04-22",
+             2011: "2011-04-28", 2012: "2012-04-26", 2013: "2013-04-25", **asof.DRAFT_EVE}
 FIT_YEARS = range(2011, 2024)   # the chart is fitted on drafts before the backtest years
+
+
+# Rows in which nflverse names a wrong pick, found by following every pick from hand to hand to the team that used it:
+# (trade, who gave the pick, the number it names): the right season, round and number. When it names one twice, the first of the two is wrong.
+FIXES = {(458, "ATL", 118): (2012, 4, 118), (1470, "BAL", 143): (2020, 4, 134), (1645, "PHI", 19): (2022, 1, 16), (1649, "PHI", 166): (2022, 5, 162),
+         (1656, "GB", 59): (2022, 2, 53), (1660, "HOU", 124): (2022, 4, 108), (1759, "DET", 168): (2023, 5, 139), (1773, "PHI", 248): (2023, 7, 230)}
+
+
+def trade_rows():
+    x = pd.read_csv(RAW / "trades.csv", low_memory=False)
+    for (trade, gave, no), right in FIXES.items():
+        i = x.index[(x.trade_id == trade) & (x.gave == gave) & (x.pick_number == no)]
+        if len(i):
+            x.loc[i[0], ["pick_season", "pick_round", "pick_number"]] = right
+    return x
 
 
 def draft_days(Y):
@@ -44,7 +61,7 @@ def researched(Y):
 def raw_trades(Y):
     """Draft-weekend trade rows, repaired the way the backtest repairs them (true pick numbers from the drafted
     player; a single-row pick whose giver used it is reversed)."""
-    tr = pd.read_csv(RAW / "trades.csv", low_memory=False)
+    tr = trade_rows()
     x = tr[tr.trade_date.isin(draft_days(Y))].copy()
     if not len(x):
         x = researched(Y)
@@ -69,8 +86,8 @@ def raw_trades(Y):
     return x
 
 
-def trades(Y):
-    x = raw_trades(Y)
+def trades(Y, x=None):
+    x = raw_trades(Y) if x is None else x
     out = []
     for tid, part in x.groupby("trade_id"):
         teams = sorted(set(part.gave) | set(part.received))
@@ -103,6 +120,23 @@ def trades(Y):
                 rec["slots_moved"] = min(rec["up_gives"]) - min(rec["down_gives"])
         out.append(rec)
     return out
+
+
+def before_draft(Y):
+    """The trades from January to the day before the draft, when the first picks of all change hands."""
+    x = trade_rows()
+    x = x[(x.season == Y) & (x.trade_date >= f"{Y}-01-01") & (x.trade_date < FIRST_DAY[Y])].copy()
+    x["gave"], x["received"] = x.gave.map(asof.fix), x.received.map(asof.fix)
+    return x
+
+
+def swaps(T):
+    """Every trade of two teams in which both gave a pick of that draft: [year, team moving up, team moving down, what the first
+    gives: [its picks, later picks as [season, round], players], what the second gives]."""
+    side = lambda t, k: [t[f"{k}_gives"], sorted([f["season"], f["round"]] for f in t[f"{k}_future"]), t[f"{k}_players"]]
+    rows = [[t["year"], t["up"], t["down"], side(t, "up"), side(t, "down")] for t in T
+            if len(t["teams"]) == 2 and not t["incomplete"] and t.get("up_gives") and t.get("down_gives") and all(f["round"] for f in t["up_future"] + t["down_future"])]
+    return sorted(rows, key=lambda r: (-r[0], r[4][0][0]))
 
 
 def round_ends():
@@ -162,6 +196,40 @@ def fit_market(T):
             "mean_abs_log_err": round(float(best.fun), 4)}
 
 
+def fit_top(market):
+    """The first picks cost more than the chart above says: on it, teams paid 1.2 times the price for picks 1 to 5 and 1.07 times for 6 to 8.
+    So the chart gets a steeper start, V(p) x (1 + top x exp(-(p - 1) / top_fade)), fitted to every trade for a top-12 pick from 2011 on, made
+    before the draft or on draft day, without players in it (draft days alone have too few of them)."""
+    tr = pd.read_csv(RAW / "trades.csv", low_memory=False)
+    rows = []
+    for _, x in tr[tr.season.isin(FIT_YEARS)].groupby("trade_id"):
+        Y = int(x.season.iloc[0])
+        x = x[x.pick_season.notna() | x.pfr_name.notna()]
+        if x.pick_season.isna().any():      # a player in it
+            continue
+        cur = x[(x.pick_season == Y) & x.pick_number.notna()]
+        if not len(cur) or cur.pick_number.min() > 12:
+            continue
+        first = cur.loc[cur.pick_number.idxmin()]
+        now, later = {}, {}
+        for side in (first.received, first.gave):
+            mine = x[x.gave == side]
+            now[side] = mine[(mine.pick_season == Y) & mine.pick_number.notna()].pick_number.to_numpy(float)
+            fut = mine[mine.pick_season > Y]
+            later[side] = sum(market["future_factor"] ** (r.pick_season - Y) * chart_curve((market["a"], market["b"]), [(r.pick_round - 1) * 32 + 16])[0]
+                              for r in fut.itertuples())
+        if set(x.gave) != {first.received, first.gave} or not len(now[first.received]):
+            continue
+        rows.append((now[first.received], later[first.received], now[first.gave], later[first.gave]))
+
+    def err(top, fade):
+        v = lambda picks: float((chart_curve((market["a"], market["b"]), picks) * (1 + top * np.exp(-(np.asarray(picks, float) - 1) / fade))).sum())
+        return float(np.mean([abs(np.log((v(a) + fa) / (v(b) + fb))) for a, fa, b, fb in rows]))
+
+    e, top, fade = min((err(t / 100, f), t / 100, f) for t in range(0, 61) for f in (1, 1.5, 2, 2.5, 3, 4, 5, 6, 8))
+    return {"top": top, "top_fade": fade, "top_trades": len(rows), "top_err": round(e, 4), "top_err_without": round(err(0, 1), 4)}
+
+
 def shapes(T, years):
     per = []
     for Y in years:
@@ -189,10 +257,18 @@ def shapes(T, years):
     return per, agg
 
 
+def write_swaps(T):
+    early = [t for Y in YEARS for t in trades(Y, before_draft(Y))]
+    rows = swaps(T + early)
+    (APP_DATA / "past-trades.json").write_text(json.dumps({"source": "nflverse trades (Pro Football Reference)", "first": YEARS[0], "last": rows[0][0], "trades": rows}, separators=(",", ":"), ensure_ascii=False))
+
+
 def main():
     T = [t for Y in YEARS for t in trades(Y)]
     (BUILD / "real_trades.json").write_text(json.dumps(T))
+    write_swaps(T)
     market = fit_market(T)
+    market.update(fit_top(market))
     per, agg = shapes(T, range(2018, 2024))
     per_test, agg_test = shapes(T, range(2024, 2026))
     out = {"source": "nflverse trades 2011-2025, draft weekends only (computed)", "market_chart": market,

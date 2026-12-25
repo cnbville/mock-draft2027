@@ -1,0 +1,23 @@
+<!doctype html>
+<html><head><meta charset="utf-8">
+<!-- The picture behind the two icons in the disk image window (mac/dmg.py). Finder always writes the icon names in black there, so it has to be light.
+     The window shows the top 420 or 448 of these 460 points: Finder counts its title bar as part of the window or not, depending on the macOS version.
+     Rendered at 660x460 to mac/dmg-window.png and at twice the size to mac/dmg-window@2x.png. -->
+<style>
+@font-face{font-family:Archivo;src:url(../app/fonts/Archivo-wdth-wght.ttf) format('truetype');font-weight:100 900;font-stretch:62% 125%}
+*{box-sizing:border-box;margin:0}
+body{width:660px;height:460px;position:relative;overflow:hidden;font-family:Archivo,sans-serif;color:#1a1210;
+  background:radial-gradient(90% 72% at 68% -18%,rgba(255,122,26,.62),rgba(212,18,46,.20) 52%,rgba(212,18,46,0) 78%),linear-gradient(#fbf3ec,#f1ece8)}
+h1{position:absolute;top:30px;width:100%;text-align:center;font-size:27px;font-weight:850;font-stretch:120%;letter-spacing:-.01em}
+p{position:absolute;width:100%;text-align:center}
+.do{top:67px;font-size:15px;font-weight:550;color:#4a3a34}
+.if{top:352px;font-size:12.5px;line-height:1.5;color:#5d4d47}
+.if b{font-weight:700;color:#2b1f1b}
+svg{position:absolute;left:278px;top:183px}
+</style></head>
+<body>
+<h1>Player Tracker</h1>
+<p class="do">Drag it into Applications</p>
+<svg width="104" height="44" viewBox="0 0 104 44" fill="none" stroke="#c2321f" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"><path d="M6 22h88M76 5l18 17-18 17"/></svg>
+<p class="if">macOS blocks it the first time, because Apple has not checked it. Click <b>Done</b>.<br>Then open <b>System Settings</b>, <b>Privacy &amp; Security</b>, scroll down and click <b>Open Anyway</b>.</p>
+</body></html>

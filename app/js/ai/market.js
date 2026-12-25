@@ -2,18 +2,20 @@
 // your offers (offers.js), so both are judged the same way.
 //
 // The market chart is fitted to real draft-day trades 2011-2023 (pipeline/trade_history.py):
-// V(p) = 1000 exp(-a (p - 1)^b), and a future pick is worth f x V(its likely slot). Each team's chart leans the
+// V(p) = 1000 exp(-a (p - 1)^b), and a future pick is worth f x V(its likely slot). The first picks cost more than that: teams paid about 1.2
+// times it for picks 1 to 5, so the chart starts steeper, x (1 + top exp(-(p - 1) / top_fade)). Each team's chart leans the
 // way its GM has traded (steeper for GMs who pay like the old Jimmy Johnson chart, flatter for ones who pay like
 // the newer charts). A player's value to a team is the market value of the pick his grade is worth to that team
 // ("he's a top-10 player to us"). A pick's situational value is what the team expects to get with it: its top
 // player if he lasts, else the next one, with the chance each is gone taken from the other teams' own boards.
 
+import { needOf, topPull } from './model.js';
 
-const DEFAULT_MARKET = { a: 0.079023, b: 0.784641, future_factor: 0.4671 };
+const DEFAULT_MARKET = { a: 0.079023, b: 0.784641, future_factor: 0.4671, top: 0.31, top_fade: 4 };
 
 export function makeCharts(market, teams, value) {
   const mc = { ...DEFAULT_MARKET, ...(market?.market_chart ?? {}) };
-  const make = steep => p => 1000 * Math.exp(-mc.a * steep * Math.pow(Math.max(1, p) - 1, mc.b));
+  const make = steep => p => 1000 * Math.exp(-mc.a * steep * Math.pow(Math.max(1, p) - 1, mc.b)) * (1 + mc.top * Math.exp(-(Math.max(1, p) - 1) / mc.top_fade));
   const base = make(1);
   const per = { _market: { chart: base, future: mc.future_factor, margin: 0 } };
   for (const t of Object.keys(teams.teams)) {
@@ -26,10 +28,10 @@ export function makeCharts(market, teams, value) {
 
 // The pick number a chart value is worth on the market chart (for plain reasons: "about pick 70's value").
 export function pickOfValue(state, v) {
-  const { a, b } = state.charts.mc;
-  if (v >= 1000) return 1;
-  if (v <= 0.5) return 300;
-  return Math.round(1 + Math.pow(-Math.log(v / 1000) / a, 1 / b));
+  const { base } = state.charts;
+  let lo = 1, hi = 300;
+  while (hi - lo > 0.01) { const mid = (lo + hi) / 2; if (base(mid) > v) lo = mid; else hi = mid; }
+  return Math.round(lo);
 }
 
 export const isCurrent = a => typeof a === 'number';
@@ -103,25 +105,33 @@ export function playerValue(state, team, i) {
   return chartOf(state, team).chart(boardRank(state, team, i));
 }
 
-// Each team's top candidates at this pick with their utilities (no day noise), for projections.
+// The players in play at this pick, and how each team ranks them (no day noise), for projections. cands: [{ i, gr, c }], c = his place in this
+// list. place: player -> c, -1 for the rest. of(team): its own list, best first, [{ i, c, u }], worked out when somebody asks for it.
 export function snapshot(state, top = 70) {
   const k = state.next;
   if (state._snap?.k === k) return state._snap;
+  state._lists ??= {};
   const round = state.picks[k].round;
   const cands = [];
   const seen = {};
-  for (const i of state.ordered) {
+  for (const i of state.look) {
     if (!state.declared[i] || state.taken.has(i)) continue;
     const g = state.P[i].group;
     seen[g] = (seen[g] ?? 0) + 1;
-    if (cands.length < top || seen[g] <= 2) cands.push({ i, gr: seen[g] });
+    if (cands.length < top || seen[g] <= 2) cands.push({ i, gr: seen[g], c: cands.length });
     if (cands.length >= top + 30) break;
   }
-  const util = {};
-  for (const t of state.teamIds) {
-    util[t] = cands.map(({ i, gr }) => ({ i, u: state.utilityFn(state, t, i, round, gr) })).sort((a, b) => b.u - a.u);
-  }
-  state._snap = { k, round, util };
+  const place = new Int16Array(state.P.length).fill(-1), lists = {};
+  for (const { i, c } of cands) place[i] = c;
+  const of = t => {
+    if (lists[t]) return lists[t];
+    // From its last list, most of which still holds, so sorting is quick
+    const u = state.utilitiesFn(state, t, cands, round), last = state._lists[t] ?? [], list = [], had = new Uint8Array(cands.length);
+    for (const x of last) { const c = place[x.i]; if (c >= 0) { had[c] = 1; list.push({ i: x.i, c, u: u[c] }); } }
+    for (const { i, c } of cands) if (!had[c]) list.push({ i, c, u: u[c] });
+    return lists[t] = state._lists[t] = list.sort((a, b) => b.u - a.u);
+  };
+  state._snap = { k, round, cands, place, of };
   state._odds = null;
   return state._snap;
 }
@@ -140,7 +150,7 @@ export function project(state, from, to, owners = {}, forced = {}) {
     let i = forced[k];
     const tg = state.picks[k].target;
     if (i == null && tg != null && !gone.has(tg) && !state.taken.has(tg)) i = tg;
-    if (i == null) i = snap.util[team].find(x => !gone.has(x.i))?.i;
+    if (i == null) i = snap.of(team).find(x => !gone.has(x.i))?.i;
     if (i == null) continue;
     gone.add(i);
     at.set(k, i);
@@ -154,38 +164,44 @@ export function horizon(state) {
   return state.tuning.window[r - 1] ?? 32;
 }
 
+// How far apart the chances are when a team thinks ahead. It doesn't know what the others will do on the day, so for that no round is calmer.
+const unsure = state => Math.max(0.05, state.scE);
+
 // The chance each upcoming pick takes each candidate. A choice among utilities with Gumbel noise is a softmax, so
 // each pick's odds come from its owner's own board and the day's noise. Players the base projection has gone
-// earlier are left out. Stored as running log-survival per player, so a "still there at pick j" chance is O(1).
+// earlier are left out. Stored as running log-survival per player (cum), so a "still there at pick j" chance is O(1).
 export function odds(state) {
   const k = state.next;
   const snap = snapshot(state);
   if (state._odds?.k === k) return state._odds;
   const to = Math.min(state.picks.length, k + horizon(state) + 1);
-  const n = to - k;
-  const cum = new Map();      // player -> Float64Array(n + 1) of summed log-survival from pick k
-  const order = [];
-  const gone = new Set();
-  for (const x of snap.util[state.teamIds[0]]) cum.set(x.i, new Float64Array(n + 1));
+  const N = snap.cands.length;
+  const cum = new Float64Array((to - k + 1) * N);      // row m - k: summed log-survival of each candidate from pick k to pick m
+  const p = new Float64Array(N);                       // this pick's odds
+  const order = [], before = { ...state.firstPick };
+  const gone = new Uint8Array(N);
   for (let m = k; m < to; m++) {
     const pk = state.picks[m];
-    const list = snap.util[pk.owner];
-    const p = new Map();
+    // Quarterbacks: the pull of the very top fades from pick to pick, and a team that has passed on them holds back (model.js, topPull).
+    const fade = snap.round === 1 ? (pk.round === 1 ? topPull(state, pk.owner, pk.overall, before[pk.owner]) : 0) - topPull(state, pk.owner, state.picks[k].overall) : 0;
+    before[pk.owner] ??= pk.overall;
     const tg = pk.target;
     let best = null;
-    if (tg != null && !gone.has(tg) && !state.taken.has(tg)) { p.set(tg, 1); best = tg; }
+    p.fill(0);
+    if (tg != null && !gone[snap.place[tg]] && !state.taken.has(tg)) { best = tg; if (snap.place[tg] >= 0) p[snap.place[tg]] = 1; }
     else {
+      const list = fade ? snap.of(pk.owner).map(x => (state.P[x.i].group === 'QB' ? { ...x, u: x.u + fade } : x)) : snap.of(pk.owner);
       let mx = -Infinity;
-      for (const x of list) if (!gone.has(x.i) && x.u > mx) { mx = x.u; best = x.i; }
-      const s = Math.max(0.05, state.scE * (state.dayScale?.[pk.round - 1] ?? 1));
+      for (const x of list) if (!gone[x.c] && x.u > mx) { mx = x.u; best = x.i; }
+      const s = unsure(state);
       let z = 0;
-      for (const x of list) if (!gone.has(x.i)) { const e = Math.exp((x.u - mx) / s); p.set(x.i, e); z += e; }
-      for (const [i, e] of p) p.set(i, e / z);
+      for (const x of list) if (!gone[x.c]) z += p[x.c] = Math.exp((x.u - mx) / s);
+      for (let c = 0; c < N; c++) p[c] /= z;
     }
-    const d = m - k;
-    for (const [i, a] of cum) a[d + 1] = a[d] + Math.log(Math.max(1e-9, 1 - (p.get(i) ?? 0)));
+    const row = (m - k) * N;
+    for (let c = 0; c < N; c++) cum[row + N + c] = p[c] ? cum[row + c] + Math.log(Math.max(1e-9, 1 - p[c])) : cum[row + c];
     order.push(best);
-    if (best != null) gone.add(best);
+    if (best != null && snap.place[best] >= 0) gone[snap.place[best]] = 1;
   }
   state._odds = { k, to, cum, order };
   return state._odds;
@@ -193,11 +209,39 @@ export function odds(state) {
 
 // Chance player i is still on the board at pick `to`, counting the picks from `from` (pick indices).
 export function survival(state, i, from, to) {
-  const o = odds(state);
-  const a = o.cum.get(i);
-  if (!a) return 1;
+  const o = odds(state), { place, cands } = state._snap, c = place[i];
+  if (c < 0) return 1;
   const f = Math.max(0, Math.min(o.to, from) - o.k), t = Math.max(0, Math.min(o.to, to) - o.k);
-  return t <= f ? 1 : Math.exp(a[t] - a[f]);
+  return t <= f ? 1 : Math.exp(o.cum[t * cands.length + c] - o.cum[f * cands.length + c]);
+}
+
+// A team with another pick coming up soon weighs the two together: taking a player now costs it the chance of getting him then. So of two
+// players it likes about the same, the one who won't last goes first. Nobody gambles on a quarterback, so he never waits: of the 27 teams
+// that took one with one of two or more first-round picks since 1994, none passed on him with the first and took him before pick 18.
+// list: [{ i, gr }], the players it looks at. Returns { player: what waiting saves, 0 or below }, or null when no pick is close.
+export function waiting(state, team, list) {
+  const k = state.next, { window, share } = state.plan;
+  const j = nextPick(state, team, k);
+  if (j == null || j - k > window || state.picks[k].round > 3) return null;
+  const pk = state.picks[j];
+  const s = unsure(state);
+  // How likely each player is its choice at the next pick if it doesn't take him now, by its own list and by who will still be there.
+  const u = state.utilitiesFn(state, team, list, pk.round, pk.overall);
+  const top = Math.max(...u), group = {};
+  let all = 0;
+  const e = list.map(({ i }, n) => {
+    const v = state.P[i].group === 'QB' ? 0 : survival(state, i, k + 1, j) * Math.exp((u[n] - top) / s);
+    all += v;
+    group[state.P[i].group] = (group[state.P[i].group] ?? 0) + v;
+    return v;
+  });
+  const out = {};
+  list.forEach(({ i }, n) => {
+    const g = state.P[i].group, [each, once] = state.took[g][pk.round];
+    const again = Math.exp((each + (state.teamTaken[team][g] ? 0 : once)) / s);    // it won't want another at his position as much
+    out[i] = share * s * Math.log(Math.max(1e-4, 1 - (e[n] + (1 - Math.min(1, again)) * (group[g] - e[n])) / all));
+  });
+  return out;
 }
 
 // What a team expects to get with pick j, in its own chart units: its top player if he lasts, else the next,
@@ -206,7 +250,7 @@ export function survival(state, i, from, to) {
 export function expectAt(state, team, j, { from = state.next, skip = null, depth = 12 } = {}) {
   const snap = snapshot(state);
   const list = [];
-  for (const x of snap.util[team]) { if (x.i !== skip) list.push(x); if (list.length > depth) break; }
+  for (const x of snap.of(team)) { if (x.i !== skip) list.push(x); if (list.length > depth) break; }
   const places = listPlaces(list);
   let mass = 1, ev = 0, n = 0, top = null;
   for (const x of list) {
@@ -249,18 +293,17 @@ export function sellerAsk(state, s, k, j, target, extraMargin = 0) {
   return { ask, gap, loss, top: now.top };
 }
 
-// How much a QB-needy team leans toward a QB, from the fitted need weights (0 = no lean, 1 = full).
+// How much a QB-needy team leans toward a QB, from its need in round 1 (0 = no more than the average team, 1 = full).
 export function qbWant(state, team) {
-  state._qbw ??= {};
-  if (team in state._qbw) return state._qbw[team];
-  const nd = state.T[team]?.need?.QB;
-  const w = state.C.w, I = state.C.idx;
-  let u = 0;
-  if (nd) {
-    const F = ['pay', 'ped', 'snap', 'snap_prev', 'old', 'exp_now', 'exp_next', 'depth', 'open', 'invest', 'prod'];
-    F.forEach((f, n) => { u += (w[I[`need|${f}|0`]] ?? 0) * nd[n]; if (I[`qb|${f}|early`] != null) u += w[I[`qb|${f}|early`]] * nd[n]; });
-  }
-  return (state._qbw[team] = Math.max(0, Math.min(1, u)));
+  return Math.max(0, Math.min(1, needOf(state.C, state.T[team], 'QB', 1)));
+}
+
+// How eager a team still is for one more pick in round 1 when its next one comes later (TUNING.trades.moreFirsts): by how many it has there in
+// this draft, used or not. A move within round 1 doesn't count.
+export function moreFirsts(state, team, k, j) {
+  if (state.picks[k].round !== 1 || state.picks[j].round === 1) return 1;
+  const has = state.picks.reduce((n, p) => n + (p.round === 1 && p.owner === team), 0);
+  return state.tuning.moreFirsts.findLast(([n]) => has >= n)[1];
 }
 
 // The team moving up from j to k: the most it would pay in extras (its own chart units), and its target.
@@ -274,7 +317,7 @@ export function buyerMax(state, b, k, j) {
   const s1 = survival(state, t.i, k, j);
   const gap = c.chart(state.picks[k].overall) - c.chart(state.picks[j].overall);
   const isQB = state.P[t.i].group === 'QB';
-  const lam = (isQB ? 1 + (tr.qbUrgency - 1) * qbWant(state, b) : 1) * (tr.overconfidence?.[state.picks[k].round - 1] ?? 1);
+  const lam = (isQB ? 1 + (tr.qbUrgency - 1) * qbWant(state, b) : 1) * (tr.overconfidence?.[state.picks[k].round - 1] ?? 1) * moreFirsts(state, b, k, j);
   if (lam * (1 - s1) * t.pv < gap * 0.9) return { max: 0, target: t.i, gain: 0, gap, risk: 1 - s1, isQB };
   const later = expectAt(state, b, j);
   const gain = Math.max(0, now.ev - later.ev);
@@ -302,12 +345,13 @@ export function nextPick(state, team, after, skip = []) {
 
 // Finds extras from `payer` worth at least `need` to `payee` and at most `cap` to the payer, as close to `target`
 // (default: `need`) as it can, with up to `max` assets. Teams deal in this year's picks first; 2028 picks come in only when this
-// year's picks can't make it work (or when the payer's GM spends future picks freely), and the team moving down
+// year's picks can't make it work (or when the payer's GM spends future picks freely, or `freeFuture`), and the team moving down
 // hands back a later pick only when that is what makes it fit. Each extra pick also counts against a package
-// (assetFuss, a share of the price), so simple deals win.
+// (assetFuss, a share of the price), so simple deals win. `give` is how much either side gives a little (TUNING.trades.slack).
+// `least` is how many extras there have to be: nobody moves down for nothing. One pick for one other pick is 2 of the 476 real trades without players since 2011.
 export function findPackage(state, opts) {
   const { payer, payerAssets, payeeAssets = [] } = opts;
-  const freeFuture = (state.teams.teams[payer]?.front_office?.profile?.future_tilt ?? 0) < -0.1;
+  const freeFuture = opts.freeFuture || (state.teams.teams[payer]?.front_office?.profile?.future_tilt ?? 0) < -0.1;
   const cur = payerAssets.filter(a => !isFuture(a));
   const tiers = freeFuture ? [[payerAssets, []], [payerAssets, payeeAssets]]
     : [[cur, []], [cur, payeeAssets], [payerAssets, []], [payerAssets, payeeAssets]];
@@ -318,12 +362,12 @@ export function findPackage(state, opts) {
   return null;
 }
 
-function searchPackage(state, { payer, payee, need, cap = Infinity, target = null, payerAssets, payeeAssets = [], max = 3, backOnly = false }) {
+function searchPackage(state, { payer, payee, need, cap = Infinity, target = null, payerAssets, payeeAssets = [], max = 3, least = 0, backOnly = false, give = state.tuning.slack ?? 0, firm = false }) {
   const tr = state.tuning;
   const A = payerAssets.map(a => ({ a, toPayee: assetValue(state, payee, a), toPayer: assetValue(state, payer, a) }));
   const B = [null, ...payeeAssets.map(a => ({ a, toPayee: assetValue(state, payee, a), toPayer: assetValue(state, payer, a) }))];
   const scale = Math.max(1, Math.abs(need));
-  const slack = (tr.slack ?? 0) * scale;
+  const slack = give * scale;
   let best = null;
   const consider = set => {
     let vPayee = 0, vPayer = 0;
@@ -331,13 +375,13 @@ function searchPackage(state, { payer, payee, need, cap = Infinity, target = nul
     for (const g of B) {
       if (g && set.length === 0 && !backOnly) continue;
       const ee = vPayee - (g?.toPayee ?? 0), er = vPayer - (g?.toPayer ?? 0);
-      // To get a deal done in minutes, either side gives a little (slack, a share of the price; tuned).
-      if (ee < need - slack || er > cap + slack) continue;
+      // To get a deal done in minutes, either side gives a little (slack, a share of the price; tuned), unless the payer's cap is firm.
+      if (ee < need - slack || er > cap + (firm ? 0 : slack)) continue;
       const score = Math.abs(ee - (target ?? need)) + scale * tr.assetFuss * (set.length + (g ? 1 : 0));
       if (!best || score < best.score) best = { score, extras: set.map(x => x.a), back: g ? [g.a] : [], toPayee: ee, toPayer: er };
     }
   };
-  consider([]);
+  if (!least) consider([]);
   for (let x = 0; x < A.length; x++) {
     consider([A[x]]);
     if (max < 2) continue;

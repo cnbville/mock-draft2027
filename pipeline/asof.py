@@ -7,13 +7,14 @@ draft). The live app calls it with Y = 2027 while season 2026 is still being pla
 Raw inputs (pipeline/fetch.py downloads them): raw/hist/roster_<S>.csv, snaps_<S>.csv, stats_reg_<S>.csv,
 depth_<S>.csv, part_<S>.csv, raw/contracts.parquet, raw/draft_picks.csv, raw/trades.csv, raw/games.csv.
 """
+import re
 from collections import defaultdict
 from functools import lru_cache
 
 import numpy as np
 import pandas as pd
 
-from common import RAW, norm_name
+from common import CURRENT_SEASON, DATA, RAW, norm_name
 
 HIST = RAW / "hist"
 
@@ -21,6 +22,7 @@ TEAMS = sorted(["ARI", "ATL", "BAL", "BUF", "CAR", "CHI", "CIN", "CLE", "DAL", "
                 "JAX", "KC", "LV", "LAC", "LA", "MIA", "MIN", "NE", "NO", "NYG", "NYJ", "PHI", "PIT", "SEA", "SF",
                 "TB", "TEN", "WAS"])
 FIX = {"LAR": "LA", "STL": "LA", "SD": "LAC", "OAK": "LV", "GNB": "GB", "KAN": "KC", "NWE": "NE", "NOR": "NO",
+       "ARZ": "ARI", "BLT": "BAL", "CLV": "CLE", "HST": "HOU", "SL": "LA",         # the rosters of 2003 to 2015
        "SFO": "SF", "TAM": "TB", "RAM": "LA", "SDG": "LAC", "LVR": "LV", "JAC": "JAX", "WSH": "WAS"}
 NICK = {"Cardinals": "ARI", "Falcons": "ATL", "Ravens": "BAL", "Bills": "BUF", "Panthers": "CAR", "Bears": "CHI",
         "Bengals": "CIN", "Browns": "CLE", "Cowboys": "DAL", "Broncos": "DEN", "Lions": "DET", "Packers": "GB",
@@ -77,6 +79,57 @@ def snap_share(S):
 
 
 @lru_cache(maxsize=None)
+def when_active(S):
+    """{player: (his usual share of the snaps, games he played in, games he was in uniform for)} in season S, over all his teams, the same by
+    (player, team), and the games so far. Usual: the middle of the games he played in, or of all he was in uniform for when he sat on the bench
+    in most of them."""
+    f = HIST / f"snaps_{S}.csv"
+    if not f.exists() or f.stat().st_size < 1000:
+        return {}, {}, 0
+    sn = pd.read_csv(f, low_memory=False)
+    sn = sn[sn.game_type == "REG"] if "game_type" in sn else sn
+    sn["share"] = np.where(sn.position.isin(["K", "P", "LS"]), sn.st_pct, sn[["offense_pct", "defense_pct"]].max(axis=1)).astype(float)
+    sn["team"] = sn.team.map(fix)
+
+    def usual(v):
+        played = v[v > 0]
+        return float((played if 2 * len(played) >= len(v) else v).median()), len(played), len(v)
+    every = {k: usual(v) for k, v in sn.groupby("pfr_player_id").share}
+    moved = sn[sn.groupby("pfr_player_id").team.transform("nunique") > 1]
+    return every, {k: usual(v) for k, v in moved.groupby(["pfr_player_id", "team"]).share}, int(sn.groupby("team").game_id.nunique().max())
+
+
+HURT = ["R01", "R04", "R05", "R48", "R49"]      # injured reserve, physically unable to perform, non-football injury
+
+
+def roles(ro, S):
+    """The share of the snaps each player gets when he is healthy: a starter who got hurt is still the starter, and the man who stood in for
+    him is not. Nor is last year's starter who is healthy and sits on the bench now. From his games this season and last (computed; the cut-offs
+    are estimated)."""
+    now, here, games = when_active(S)
+    before, _, _ = when_active(S - 1)
+    out = []
+    for r in ro.itertuples():
+        share, n, there = now.get(r.pfr_id, (0.0, 0, 0))
+        prev, m, _ = before.get(r.pfr_id, (0.0, 0, 0))
+        prev = prev if m >= 6 else r.share_prev
+        new = here.get((r.pfr_id, r.team), (0.0, 0, 0))
+        if new[2] >= 4:                                         # came during the season: what he does for his new team, once he settled in
+            share = new[0]
+        role = r.share
+        if r.status != "DEV":                                   # the practice squad has no starters
+            if n:
+                role = max(role, min(share, prev))              # hurt for a while, or came from another team during the season
+            reserve = r.status == "RES"
+            if games - there >= 4 and (reserve or r.pay_pct >= 0.5):  # out for long: what he was before counts like four games
+                role = max(role, (share * there + prev * 4) / (there + 4))
+            if reserve and n >= 3:                              # a new starter who got hurt
+                role = max(role, share * n / (n + 2))
+        out.append(min(1.0, role))
+    return out
+
+
+@lru_cache(maxsize=None)
 def contracts():
     """Every contract with the last season it covers. An extension (OverTheCap's contract type) adds its years after
     the old deal's end: Jalen Hurts' 5 years signed in 2023 run 2024-2028. Any other deal runs from the year it was
@@ -125,6 +178,35 @@ def contracts_asof(S, Y):
     return c
 
 
+@lru_cache(maxsize=None)
+def pff_ids():
+    """{gsis_id: PFF id}, from nflverse. Every starter since 2014 has one."""
+    p = pd.read_csv(RAW / "players.csv", usecols=["gsis_id", "pff_id"], low_memory=False).dropna()
+    return dict(zip(p.gsis_id, p.pff_id.astype(int)))
+
+
+# Next Gen Stats' position (this season's) and PFF's, in nflverse's player file: where a man really lines up. The rosters list a 3-4 end, an
+# edge rusher and a linebacker who drops back all as "DE" or "OLB", and a tackle who moved inside still as "T".
+LINES_UP = {"EDGE": "EDGE", "INTERIOR_LINE": "DT", "MLB": "LB", "ILB": "LB", "OLB": "LB", "T": "OT", "G": "IOL", "C": "IOL", "ED": "EDGE", "DI": "DT", "LB": "LB",
+            "CB": "CB", "SAFETY": "S", "HIGH_SAFETY": "S", "S": "S"}
+UNITS = [{"OT", "IOL"}, {"EDGE", "DT", "LB"}, {"CB", "S"}]
+
+
+@lru_cache(maxsize=None)
+def lines_up(now):
+    """{gsis_id: position group}: for the season in progress by Next Gen Stats first, for a past one by PFF first."""
+    p = pd.read_csv(RAW / "players.csv", usecols=["gsis_id", "ngs_position", "pff_position"], low_memory=False).dropna(subset=["gsis_id"])
+    ngs, pff = p.ngs_position.map(LINES_UP), p.pff_position.map(LINES_UP)
+    g = ngs.fillna(pff) if now else pff.fillna(ngs)
+    return dict(zip(p.gsis_id[g.notna()], g[g.notna()]))
+
+
+def really(g, listed, up):
+    """His position group: the roster's (g, from what it lists him as), or where he really lines up when that is another spot in the same unit. The
+    roster knows a corner from a safety, unless it only says "DB": a safety in the slot is a corner to one source and a safety to the other."""
+    return up if any({g, up} <= unit for unit in UNITS) and (g not in ("CB", "S") or listed == "DB") else g
+
+
 def group_of(pos, weight, height, sacks_pg):
     g = POS.get(pos, None)
     if g == "OL":
@@ -163,6 +245,8 @@ def players_asof(Y, S=None, roster_file=None):
     ro["weight"] = pd.to_numeric(ro.weight, errors="coerce")
     ro["group"] = [group_of(p, w, h, sacks.get(i, 0.0)) for p, w, h, i in zip(pos, ro.weight, ro.height, ro.gsis_id)]
     ro = ro[ro.group.notna()].copy()
+    up = lines_up(S == CURRENT_SEASON)
+    ro["group"] = [really(g, p, up.get(i)) for g, p, i in zip(ro.group, pos[ro.index], ro.gsis_id)]
     ro["age"] = (pd.Timestamp(f"{Y}-09-01") - pd.to_datetime(ro.birth_date, errors="coerce")).dt.days / 365.25
     ro["k"] = ro.full_name.map(norm_name)
     for lag, col in ((0, "share"), (1, "share_prev")):
@@ -191,8 +275,11 @@ def players_asof(Y, S=None, roster_file=None):
     for col in cols:
         ro[col] = idv[col].where(~use_name, nmv[col])
     ro["draft_number"] = pd.to_numeric(ro.draft_number, errors="coerce")
+    # A drafted player without a contract on file (one starter in 2026) is on his rookie deal of four years.
+    came = pd.to_numeric(ro.get("entry_year", ro.get("rookie_year")), errors="coerce")
+    ro["end_year"] = ro.end_year.fillna((came + 3).where(ro.draft_number.notna() & (came >= S - 3)))
     # A first-rounder still on his rookie deal who starts will have his fifth-year option picked up.
-    rookie = (ro.year_signed == pd.to_numeric(ro.get("entry_year", ro.get("rookie_year")), errors="coerce")) & (ro.draft_number <= 32)
+    rookie = (ro.year_signed == came) & (ro.draft_number <= came.map(first_round_picks()).fillna(32))
     ro.loc[rookie & (ro[["share", "share_prev"]].max(axis=1) >= 0.5), "end_year"] += 1
     ro["pay_pct"] = np.nan
     for g, part in ro.groupby("group"):
@@ -201,31 +288,16 @@ def players_asof(Y, S=None, roster_file=None):
             ro.loc[part.index, "pay_pct"] = [float((pool < v).mean()) if pd.notna(v) else 0.0 for v in part.apy_cap_pct]
     ro["pay_pct"] = ro.pay_pct.fillna(0.0)
     ro["pedigree"] = np.where(ro.draft_number.notna(), 1 - ro.draft_number.clip(upper=260) / 260, 0.15)
+    ro["role"] = roles(ro, S)
+    ro["hurt"] = (ro.status == "RES") & ro.status_description_abbr.isin(HURT) if "status_description_abbr" in ro else False
     return ro.copy()
 
 
 @lru_cache(maxsize=None)
-def qb_epa(S):
-    """Passing plus rushing EPA and plays for each QB in season S (computed from nflverse player stats)."""
-    st = season_stats(S)
-    if not len(st):
-        return {}
-    q = st[st.position == "QB"].copy()
-    plays = q.attempts.fillna(0) + q.sacks_suffered.fillna(0) + q.carries.fillna(0)
-    epa = q.passing_epa.fillna(0) + q.rushing_epa.fillna(0)
-    return {i: (float(e), float(p)) for i, e, p in zip(q.player_id, epa, plays)}
-
-
-def qb_level(gsis, S):
-    """EPA per play over the last two seasons, the one before at half weight, so a QB hurt for part of a season
-    or a season in progress is judged on more than a few games (weights estimated). None under 100 plays."""
-    num = den = 0.0
-    for lag, w in ((0, 1.0), (1, 0.5)):
-        e = qb_epa(S - lag).get(gsis)
-        if e:
-            num += w * e[0]
-            den += w * e[1]
-    return num / den if den >= 100 else None
+def first_round_picks():
+    """{draft: how many picks round 1 had}: 31 in 2008, 2016 and 2023, when a team had lost its pick."""
+    d = pd.read_csv(RAW / "draft_picks.csv", usecols=["season", "round", "pick"], low_memory=False)
+    return d[d["round"] == 1].groupby("season").pick.max().to_dict()
 
 
 def recent_picks(Y):
@@ -238,24 +310,47 @@ def recent_picks(Y):
     return d.groupby(["team", "group"]).size().to_dict()
 
 
-NEED_FEATURES = ["pay", "ped", "snap", "snap_prev", "old", "exp_now", "exp_next", "depth", "open", "invest", "prod"]
+@lru_cache(maxsize=None)
+def _first_round():
+    """{(season, team): the positions it took in round 1}, at the position each player had before his draft (class_depth.py)."""
+    import class_depth
+    from build_app import NAME_ALIASES
+    read = lambda name: pd.read_csv(RAW / name, low_memory=False)
+    d = read("draft_picks.csv")
+    d = d[(d.season >= 2006) & (d["round"] == 1)].copy()
+    d["group"] = class_depth.positions(d, read("combine.csv"), read("players.csv"), class_depth.past_boards(), NAME_ALIASES)
+    return d.assign(team=d.team.map(fix)).groupby(["season", "team"]).group.agg(set).to_dict()
+
+
+def recent1(Y, team, g):
+    """1 when the team took this position in round 1 of one of the two drafts before Y, else 0. It hardly ever does so again: 5% of the round 1 picks
+    of 2017 to 2026 went to such a position, 11% by chance (computed, without quarterbacks). From three years on it makes no difference."""
+    return float(any(g in _first_round().get((Y - n, team), ()) for n in (1, 2)))
+
+
+NEED_FEATURES = ["pay", "ped", "snap", "snap_prev", "old", "exp_now", "exp_next", "depth", "open", "invest"]
 
 
 def need_features(Y, S=None, roster_file=None):
-    """One row per team and group with the facts a front office weighs (all as of draft eve)."""
+    """One row per team and group with the facts a front office weighs (all as of draft eve). For quarterbacks `odds` says it all: what the
+    team's situation does to its odds of taking one, learned from every draft since 2006 (quarterbacks.py)."""
+    import quarterbacks as Q
     S = S if S is not None else Y - 1
     ro = players_asof(Y, S, roster_file)
     inv = recent_picks(Y)
+    qb = Q.facts(Y, S, roster_file)
     rows = []
     for t in TEAMS:
         team = ro[ro.team == t]
         for g, n in STARTERS.items():
-            part = team[team.group == g].sort_values(["share", "share_prev", "pay_pct"], ascending=False)
+            part = team[team.group == g].sort_values(["role", "share", "share_prev", "pay_pct"], ascending=False)
+            if g == "QB":       # whose job it is, by games started
+                part = part.loc[(part.gsis_id != qb[t]["id"]).sort_values(kind="stable").index] if qb[t]["id"] else part.iloc[:0]
             st, bench = part.head(n), part.iloc[n:n + 2]
             pad = n - len(st)
             pay = (st.pay_pct.sum()) / n
             ped = (st.pedigree.sum()) / n
-            snap = (st.share.clip(upper=1).sum()) / n
+            snap = (st.role.sum()) / n
             snap_prev = (st.share_prev.clip(upper=1).sum()) / n
             old = float(np.mean([max(0.0, a - DECLINE_AGE[g]) if pd.notna(a) else 0.0 for a in st.age] + [0.0] * pad))
             exp_now = float(((st.end_year <= S).sum() + pad) / n)
@@ -263,16 +358,13 @@ def need_features(Y, S=None, roster_file=None):
             depth = float(np.mean([0.5 * p + 0.3 * d + 0.2 * min(1, s) for p, d, s in
                                    zip(bench.pay_pct, bench.pedigree, bench.share)] or [0.0]))
             # A starting spot is open when no one played much of it (kickers and punters by special-teams snaps).
-            open_ = float((n - (st.share >= (0.15 if g in ("K", "P") else 0.3)).sum()) / n)
-            prod = 0.0
-            if g == "QB" and len(st):
-                e = qb_level(st.gsis_id.iloc[0], S)
-                prod = float(np.clip(e, -0.4, 0.4)) / 0.15 if e is not None else -1.0
+            open_ = float((n - (st.role >= (0.15 if g in ("K", "P") else 0.3)).sum()) / n)
             rows.append({"year": Y, "team": t, "group": g, "pay": pay, "ped": ped, "snap": snap,
                          "snap_prev": snap_prev, "old": old, "exp_now": exp_now, "exp_next": exp_next,
-                         "depth": depth, "open": open_, "invest": float(inv.get((t, g), 0)), "prod": prod,
-                         "starters": [{"name": p.full_name, "age": None if pd.isna(p.age) else round(float(p.age), 1),
-                                       "snap_share": round(float(p.share), 2),
+                         "depth": depth, "open": open_, "invest": float(inv.get((t, g), 0)), "recent1": 0.0 if g == "QB" else recent1(Y, t, g),
+                         "odds": Q.odds(qb[t], Y) if g == "QB" else None,
+                         "starters": [{"name": p.full_name, "pff": pff_ids().get(p.gsis_id), "age": None if pd.isna(p.age) else round(float(p.age), 1),
+                                       "snap_share": round(float(p.share), 2), **({"hurt": True} if p.hurt else {}),
                                        "apy": None if pd.isna(p.apy) else round(float(p.apy), 2),
                                        "contract_end": None if pd.isna(p.end_year) else int(p.end_year),
                                        "draft_pick": None if pd.isna(p.draft_number) else int(p.draft_number)}
@@ -281,23 +373,24 @@ def need_features(Y, S=None, roster_file=None):
 
 
 def qb_situation(Y, S=None, roster_file=None):
-    """The starting QB on draft eve: age, contract, last season's level (EPA per play) and pedigree."""
+    """The team's quarterback on draft eve: age, contract, pedigree, how he has played, and who was drafted behind him in rounds 1-3 lately."""
+    import quarterbacks as Q
     S = S if S is not None else Y - 1
-    ro = players_asof(Y, S, roster_file)
+    ro = players_asof(Y, S, roster_file).set_index("gsis_id")
+    _, by = Q.starts()
     out = {}
-    for t in TEAMS:
-        q = ro[(ro.team == t) & (ro.group == "QB")].sort_values(["share", "pay_pct"], ascending=False)
-        if not len(q):
-            out[t] = {"starter": None}
+    for t, f in Q.facts(Y, S, roster_file).items():
+        young = [d for d in f["drafted"] if norm_name(d["name"]) != norm_name(f["name"] or "")]
+        if not f["id"] or f["id"] not in ro.index:
+            out[t] = {"starter": None, "drafted": young}
             continue
-        p = q.iloc[0]
-        e = qb_level(p.gsis_id, S)
+        p = ro.loc[f["id"]]
         out[t] = {"starter": p.full_name, "age": None if pd.isna(p.age) else round(float(p.age), 1),
                   "contract_end": None if pd.isna(p.end_year) else int(p.end_year),
                   "apy_cap_pct": None if pd.isna(p.apy_cap_pct) else round(float(p.apy_cap_pct), 3),
                   "draft_pick": None if pd.isna(p.draft_number) else int(p.draft_number),
-                  "epa_play": None if e is None else round(float(e), 3),
-                  "snap_share": round(float(p.share), 2)}
+                  "epa_play": round(f["epa_over_average"], 3), "starts": int(by.get((S, t, f["id"]), 0)),
+                  "snap_share": round(float(p.share), 2), **({"hurt": True} if p.hurt else {}), "drafted": young}
     return out
 
 
@@ -376,33 +469,64 @@ def scheme_computed(S):
     return out
 
 
-def future_picks(Y):
-    """Who holds each team's Y+1 picks on draft eve (rounds 1-7), from trades dated before the draft."""
+def hand_list(name):
+    """A list copied by hand from public pages (data/): the date in its first line, and its rows."""
+    p = DATA / name
+    return re.search(r"\d{4}-\d\d-\d\d", p.open().readline())[0], pd.read_csv(p, comment="#")
+
+
+# The better of two picks, which only the final order settles. Quinnen Williams to Dallas, 4 November 2025: the Jets get the
+# earlier of Dallas's own first-round pick and Green Bay's, which Dallas holds (published, NBC Sports).
+SWAPS = {2027: [{"round": 1, "picks": ["DAL", "GB"], "better": "NYJ", "other": "DAL"}]}
+
+
+def settle_swaps(owner, season, rounds):
+    """Writes who gets which pick of a swap into `owner`. rounds: the order of each round, the first round first."""
+    for s in SWAPS.get(season, []):
+        first, second = sorted(s["picks"], key=rounds[s["round"] - 1].index)
+        owner[(first, s["round"])], owner[(second, s["round"])] = s["better"], s["other"]
+
+
+def pick_moves(season, before=None):
+    """Who holds each team's picks of one draft: {(original team, round): owner}, and the trades that moved them.
+    From nflverse's trades in date order. They lag behind (in December 2026 they still ended in April), so for the drafts in
+    data/pick-owners-2027.csv that list comes first, and only trades after its date are added. A past draft never sees it.
+    When a team traded a pick in a round where it held two, nflverse doesn't say which: its own is assumed."""
     owner = {(t, r): t for t in TEAMS for r in range(1, 8)}
-    holds = defaultdict(list)
-    for t in TEAMS:
-        for r in range(1, 8):
-            holds[(t, r)].append(t)
-    tr = pd.read_csv(RAW / "trades.csv", low_memory=False)
-    eve = DRAFT_EVE.get(Y)
-    tr = tr[(tr.pick_season == Y + 1) & (tr.trade_date < eve)].sort_values(["trade_date", "trade_id"])
-    for r in tr.itertuples():
-        if pd.isna(r.pick_round):
-            continue
-        gave, got, rnd = fix(r.gave), fix(r.received), int(r.pick_round)
-        if gave not in TEAMS or got not in TEAMS:
-            continue
-        held = holds[(gave, rnd)]
-        if not held:
-            continue
-        orig = gave if gave in held else held[0]
-        held.remove(orig)
+    holds = {(t, r): [t] for t in TEAMS for r in range(1, 8)}
+    moves, since = [], ""
+
+    def move(orig, rnd, gave, got, **info):
+        holds[(gave, rnd)].remove(orig)
         holds[(got, rnd)].append(orig)
         owner[(orig, rnd)] = got
+        moves.append({"original": orig, "round": rnd, "from": gave, "to": got, **info})
+
+    checked, listed = hand_list("pick-owners-2027.csv")
+    for r in listed[(listed.season == season) & (before is None or checked < before)].itertuples():
+        since = checked
+        move(r.original, int(r.round), r.original, r.owner, trade=r.trade, date=r.date)
+    tr = pd.read_csv(RAW / "trades.csv", low_memory=False)
+    players = tr[tr.pfr_name.notna()].groupby("trade_id").pfr_name.first()
+    tr = tr[(tr.pick_season == season) & tr.pick_round.notna() & (tr.trade_date > since)]
+    if before:
+        tr = tr[tr.trade_date < before]
+    for r in tr.sort_values(["trade_date", "trade_id"]).itertuples():
+        gave, got, rnd = fix(r.gave), fix(r.received), int(r.pick_round)
+        held = holds.get((gave, rnd))
+        if not held or got not in TEAMS:  # no such team, or a pick it doesn't hold any more
+            continue
+        move(gave if gave in held else held[0], rnd, gave, got, trade=players.get(r.trade_id, "picks only"), date=r.trade_date)
+    return owner, moves
+
+
+def future_picks(Y):
+    """Who holds each team's Y+1 picks on draft eve (rounds 1-7), from trades dated before the draft."""
+    owner, _ = pick_moves(Y + 1, before=DRAFT_EVE.get(Y))
     return [{"round": r, "original": t, "owner": owner[(t, r)]} for r in range(1, 8) for t in TEAMS]
 
 
 # First day of each draft (published).
 DRAFT_EVE = {2014: "2014-05-08", 2015: "2015-04-30", 2016: "2016-04-28", 2017: "2017-04-27", 2018: "2018-04-26",
              2019: "2019-04-25", 2020: "2020-04-23", 2021: "2021-04-29", 2022: "2022-04-28", 2023: "2023-04-27",
-             2024: "2024-04-25", 2025: "2025-04-24", 2026: "2026-04-23", 2027: "2027-04-22"}
+             2024: "2024-04-25", 2025: "2025-04-24", 2026: "2026-04-23", 2027: "2027-04-29"}

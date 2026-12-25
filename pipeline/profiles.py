@@ -26,10 +26,9 @@ import pandas as pd
 
 import asof
 import common as C
-from players import DRAFT_POS
+from players import DRAFT_POS, is_p4
 
 GROUP_OF = {"OL": "IOL", "DL": "DT", "DB": "CB"}
-P4 = {"SEC", "Big Ten", "Big 12", "ACC", "Pac-12"}
 MARKET = {"a": 0.079023, "b": 0.784641, "f": 0.4671}
 
 
@@ -84,9 +83,9 @@ def pick_table():
     d["size"] = d.groupby("group").wt.transform(lambda x: (x - x.mean()) / (x.std() or 1))
     d["senior"] = (d.age >= 22.5).astype(float).where(d.age.notna())
     conf = conferences()
-    d["p4"] = [1.0 if conf.get((s - 1, C.norm_college(str(col)))) in P4 or str(col) == "Notre Dame"
-               else (0.0 if (s - 1, C.norm_college(str(col))) in conf else np.nan)
-               for s, col in zip(d.season, d.college)]
+    league = [conf.get((s - 1, C.norm_college(str(col)))) for s, col in zip(d.season, d.college)]
+    d["p4"] = is_p4(pd.Series(league, d.index), d.college, d.season - 1).astype(float)
+    d.loc[pd.isna(pd.Series(league, d.index)) & (d.college != "Notre Dame"), "p4"] = np.nan
     sb = research("allstar.csv")
     if sb is not None:
         keys = {(int(r.draft_year), C.norm_name(r.player)) for r in sb[sb.game == "senior_bowl"].itertuples()}

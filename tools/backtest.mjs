@@ -123,8 +123,12 @@ function scoreRound1(st, inp) {
   return { hits, team, exact, huddle: hits + 2 * team };
 }
 
+// Where in round 1 the traded picks are. Real draft days 2011-2026: none at No. 1, 0.4 a year at 2 to 5, 1 at 6 to 10.
+const PARTS = [[1, 1], [2, 5], [6, 10], [11, 20], [21, 32]];
+const spread = picks => PARTS.map(([a, z]) => picks.filter(p => p >= a && p <= z).length);
+
 function tradeShape(log) {
-  const t = { r1: 0, r2: 0, r3: 0, r4_7: 0, all: log.length, future: 0, player: 0, downAdds: 0, slots: [], price: [] };
+  const t = { r1: 0, r2: 0, r3: 0, r4_7: 0, all: log.length, future: 0, player: 0, downAdds: 0, slots: [], price: [], where: spread(log.map(x => x.at + 1)) };
   for (const x of log) {
     if (x.round <= 3) t[`r${x.round}`]++; else t.r4_7++;
     if (x.withFuture) t.future++;
@@ -180,6 +184,8 @@ function replayYear(Y) {
     ranges: Object.fromEntries(Object.entries(cover).map(([k, [a, n]]) => [k, r2(a / Math.max(1, n))])),
     trades: {
       real: realShape,
+      where: { picks: PARTS.map(p => p.join('-')), real_2011_2026: spread(realTrades.map(t => t.first_pick)).map(n => r2(n / new Set(realTrades.map(t => t.year)).size)),
+        ai: PARTS.map((_, n) => avg(s => s.trades.where[n])) },
       ai: { r1: avg(s => s.trades.r1), r2: avg(s => s.trades.r2), r3: avg(s => s.trades.r3), r4_7: avg(s => s.trades.r4_7),
         all: avg(s => s.trades.all), future: avg(s => s.trades.future), player: avg(s => s.trades.player),
         downAdds: avg(s => s.trades.downAdds), slots_median: med(sims.flatMap(s => s.trades.slots)),
@@ -254,4 +260,4 @@ for (const Y of YEARS) {
   }
 }
 if (OUT) fs.writeFileSync(OUT, JSON.stringify(results, null, 1));
-if (QUIET) for (const r of results.years) console.log(JSON.stringify({ y: r.year, r1: r.round1, ml: r.most_likely, rng: r.ranges, t: r.trades.ai }));
+if (QUIET) for (const r of results.years) console.log(JSON.stringify({ y: r.year, r1: r.round1, ml: r.most_likely, rng: r.ranges, t: r.trades.ai, where: r.trades.where.ai }));
