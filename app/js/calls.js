@@ -1,10 +1,10 @@
-// Your own calls: what you know better than the data. A player enters the draft or stays in school, and a team needs a position a lot, somewhat
-// or hardly. They take the place of what the app worked out everywhere: draft room, simulations, pages, Excel files. Pure logic
+// Your own calls: what you know better than the data. A player enters the draft or stays in school, the league has him higher or lower than the
+// public boards, and a team needs a position a lot, somewhat or hardly. They take the place of what the app worked out everywhere: draft room, simulations, pages, Excel files. Pure logic
 // (tests/calls.test.js). store.js keeps them, ui/calls.js shows them.
-//   calls = { enter: { player: { to: 'in' | 'out', on: day } }, needs: { TEAM: { GROUP: 'High' | 'Medium' | 'Low' } } }
+//   calls = { enter: { player: { to: 'in' | 'out', on: day } }, place: { player: { no, on: day } }, needs: { TEAM: { GROUP: 'High' | 'Medium' | 'Low' } } }
 //
 //   applyCalls(D, calls)   puts them into D, without the ones that are gone. A report on a player from after your call counts more than it
-//   mine(D)                -> { players: [p], needs: [{ team, g, word }] }, the calls that count now
+//   mine(D)                -> { players: [p], places: [p], needs: [{ team, g, word }] }, the calls that count now. p.league: the place you gave him
 //   plainNeeds(D, team)    needsOf() without your calls
 //   callsText(D)           them in words, for the Excel files, or ''
 import { NEED_FEATURES } from './ai/model.js';
@@ -17,8 +17,11 @@ export const needWord = x => NEED.find(([, from]) => x >= from)[0];
 const MAY_STAY = /^(Underclassman|Senior who can play)/;
 const was = new WeakMap();        // a player as the data has him
 
-export function applyCalls(D, { enter = {}, needs = {} } = {}) {
+export const LAST_PLACE = 400;      // behind that nobody is drafted
+export function applyCalls(D, { enter = {}, place = {}, needs = {} } = {}) {
   for (const p of D.prospects) {
+    const no = place[p.id]?.no;
+    if (Number.isInteger(no) && no >= 1 && no <= LAST_PLACE) Object.assign(p, { league: no, leagueOn: place[p.id].on }); else { delete p.league; delete p.leagueOn; }
     if (was.has(p)) { Object.assign(p, was.get(p)); was.delete(p); }
     const c = enter[p.id];
     if (!['in', 'out'].includes(c?.to) || p.decision?.date > c.on) continue;
@@ -30,7 +33,7 @@ export function applyCalls(D, { enter = {}, needs = {} } = {}) {
   for (const [t, by] of Object.entries(needs)) for (const [g, word] of Object.entries(by ?? {})) if (teams[t]?.needs?.[g] && NEED.some(([w]) => w === word)) said.push([teams[t].needs[g], standIn(D, t, g, word)]);
   for (const [x, as] of said) x.as = as;
   const m = mine(D);
-  D.calls = [...m.players.map(p => p.id + p.decision.status), ...m.needs.map(n => n.team + n.g + n.word)].join(' ');      // in the stamp of drafts and simulations
+  D.calls = [...m.players.map(p => p.id + p.decision.status), ...m.places.map(p => `${p.id}@${p.league}`), ...m.needs.map(n => n.team + n.g + n.word)].join(' ');      // in the stamp of drafts and simulations
 }
 
 // The need of a real team stands in for your word: of the teams that need the position that much, the one in the middle. Without any, the nearest.
@@ -52,11 +55,12 @@ export function plainNeeds(D, t) {
 
 export const mine = D => ({
   players: D.prospects.filter(p => p.decision?.yours),
+  places: D.prospects.filter(p => p.league != null),
   needs: Object.entries(D.teams.teams).flatMap(([team, t]) => Object.entries(t.needs ?? {}).filter(([, x]) => x.as).map(([g, x]) => ({ team, g, word: x.as.word }))),
 });
 
 export function callsText(D) {
   const m = mine(D), teams = m.needs.reduce((a, n) => a.set(n.team, [...(a.get(n.team) ?? []), n]), new Map());
   return [...m.players.map(p => `${p.name} ${p.decision.status === 'in' ? 'enters the draft' : 'stays in school'}.`),
-    ...[...teams].map(([t, list]) => `${D.teams.teams[t].name}: ${list.map(n => `${n.word.toLowerCase()} need at ${n.g}`).join(', ')}.`)].join(' ');
+    ...m.places.map(p => `${p.name}: the league has him around No. ${p.league}.`), ...[...teams].map(([t, list]) => `${D.teams.teams[t].name}: ${list.map(n => `${n.word.toLowerCase()} need at ${n.g}`).join(', ')}.`)].join(' ');
 }

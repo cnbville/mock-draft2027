@@ -192,9 +192,10 @@ export function newDraft({ prospects, teams, chart, model = DEFAULT_MODEL, marke
   for (const [name, n] of Object.entries(C.idx)) if (/^(taken|again)\|/.test(name) && name !== 'again|QB') C.w[n] *= TUNING.again;
   // Everybody's place on the public boards among the players who are in this draft: the AI learned from boards made after the deadline.
   // The ones on no board come behind them, further back when more of the listed players entered than expected.
-  const place = new Map(prospects.map((_, i) => i).filter(i => declared[i] && prospects[i].consensus_rank != null)
-    .sort((a, b) => prospects[a].consensus_rank - prospects[b].consensus_rank).map((i, k) => [i, k + 1]));
-  const more = place.size - prospects.reduce((n, p) => n + (p.consensus_rank != null ? p.p_declare : 0), 0);
+  const seat = p => (p.league != null ? p.league - 0.5 : p.consensus_rank);      // league: where you said the league has him (calls.js)
+  const place = new Map(prospects.map((_, i) => i).filter(i => declared[i] && seat(prospects[i]) != null)
+    .sort((a, b) => seat(prospects[a]) - seat(prospects[b])).map((i, k) => [i, k + 1]));
+  const more = place.size - prospects.reduce((n, p) => n + (seat(p) != null ? p.p_declare : 0), 0);
   const P = prospects.map((p, i) => playerFacts(p, { combineDone, place: place.get(i), more }));
   const T = Object.fromEntries(teamIds.map(t => [t, teamFacts(teams.teams[t], model)]));
   const nz = { ...TUNING.noise, ...(model.noise ?? {}) };

@@ -12,7 +12,7 @@ import { facts, statTiles, outcomeBar, empty, src, ring, meter } from '../ui/par
 import { keyStats, tackles } from '../ui/draft-parts.js';
 import { nextFact } from '../ui/game-parts.js';
 import { mockSection } from '../ui/mock-parts.js';
-import { enterChoice } from '../ui/calls.js';
+import { enterChoice, placeChoice } from '../ui/calls.js';
 import { moveOf, partText } from '../moves.js';
 import { store, save } from '../store.js';
 import { buildPicks } from '../draft.js';
@@ -122,14 +122,15 @@ export function view(el, D, arg) {
   rmBtn.onclick = () => removePhoto(p.id);
   const onPhoto = e => { if (e.detail?.id === String(p.id)) { sync(); timers.push(setTimeout(checkNote, 600)); } };
   const onBoard = e => { if (!e.detail || e.detail.id === p.id) sync(); };
-  // Your own call on whether he enters the draft
-  const call = () => { const box = el.querySelector('#plCall'); if (box) enterChoice(box, p); };
+  // Your own calls: whether he enters the draft, and where the league has him
+  const call = () => { const box = el.querySelector('#plCall'); if (box) enterChoice(box, p); placeChoice(el.querySelector('#plPlace'), p); };
   const onCalls = () => {
-    const at = document.activeElement?.closest?.('#plCall') ? document.activeElement.dataset.v : null;
+    const at = document.activeElement?.closest?.('#plCall') ? document.activeElement.dataset.v : null, typed = !!document.activeElement?.closest?.('#plPlace');
     el.querySelector('#plRanks').innerHTML = String(ranks(p, D));
     el.querySelector('.pl-facts').innerHTML = String(topFacts(p, D));
     call(); sync();
     if (at != null) el.querySelector(`#plCall [data-v="${at}"]`)?.focus({ preventScroll: true });
+    if (typed) el.querySelector('#clPlace').focus({ preventScroll: true });
   };
   call();
   document.addEventListener('md:calls', onCalls);
@@ -297,9 +298,10 @@ function ranks(p, D) {
       { value: pct(p.p_taken), label: 'Drafted if he declares', note: 'By the boards and the model', src: 'computed' },
       { value: entersText(p), label: 'Declares for 2027', note: p.decision ? reported(p.decision) : canStay(p) ? 'From who came back in past years' : 'No college season left', src: !p.decision ? 'estimated' : p.decision.yours ? '' : 'published' },
       { value: pct(declared), label: 'Drafted in 2027', note: 'Declares, then drafted', src: 'computed' },
-      { value: p.board_rank, label: "Draft AI's board", note: `Where the mock draft AI starts him: ${p.consensus_rank ? '80% consensus, 20% model' : 'behind everybody on the public boards, in the order of the model'}`, src: 'estimated' },
+      { value: p.league ?? p.board_rank, label: "Draft AI's board", note: p.league ? `Your call. Without it he starts at No. ${p.board_rank}` : `Where the mock draft AI starts him: ${p.consensus_rank ? '80% consensus, 20% model' : 'behind everybody on the public boards, in the order of the model'}`, src: p.league ? '' : 'estimated' },
     ])}
-    ${p.decision || canStay(p) ? h`<div class="cl-row" id="plCall"></div>` : ''}`;
+    ${p.decision || canStay(p) ? h`<div class="cl-row" id="plCall"></div>` : ''}
+    <div class="cl-row" id="plPlace"></div>`;
 }
 
 // ---------- where he could go (sims) + what players taken there became ----------

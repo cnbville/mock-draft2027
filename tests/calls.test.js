@@ -76,3 +76,20 @@ test('a draft notices a call made while it ran, and its Excel file says which ca
   assert.equal(again.changed, true);
   assert.equal(again.S.stamp, classStamp(D));
 });
+test('where you say the league has him is where the draft AI starts him', () => {
+  const top = best[0], none = best.find(p => p.consensus_rank == null && p.p_declare > 0.5), before = JSON.stringify([top, none]), stamp = classStamp(D);
+  const picks = p => { const out = []; for (let seed = 1; seed <= 10; seed++) { const S = start({ seed, allDeclare: true, trades: false }); advance(S, { until: 130 }); out.push(S.picks.find(k => k.player === at(p))?.overall ?? 200); } return out.sort((a, b) => a - b)[5]; };
+  assert.ok(picks(top) <= 8);
+  applyCalls(D, { place: { [top.id]: { no: 80, on: day }, [none.id]: { no: 5, on: day }, 1: { no: 3 }, [best[1].id]: { no: 0 }, [best[2].id]: { no: 'x' } } });
+  assert.deepEqual(mine(D).places.map(p => p.id).sort(), [top.id, none.id].sort());
+  assert.notEqual(classStamp(D), stamp);
+  assert.ok(callsText(D).includes(`${top.name}: the league has him around No. 80.`));
+  const S = start({ seed: 1, allDeclare: true });
+  assert.ok(Math.abs(S.P[at(top)].rank - 80) <= 2 && Math.abs(S.P[at(none)].rank - 5) <= 2, `${S.P[at(top)].rank} ${S.P[at(none)].rank}`);
+  assert.equal(S.P[at(top)].modelGap, 0);
+  assert.ok(picks(top) > 40, 'he falls');
+  assert.ok(picks(none) <= 32, 'he rises');
+  applyCalls(D, {});
+  assert.equal(JSON.stringify([top, none]), before);
+  assert.equal(classStamp(D), stamp);
+});

@@ -99,14 +99,15 @@ const offboard = (p, listed, rank) => !listed && p.guess == null ? flat(1) : SPE
 // The live app keeps these facts in an "ai" block (its own fields are for the page); past drafts have them flat.
 export function playerFacts(q, opts = {}) {
   const p = q.ai ? { ...q, ...q.ai } : q;
-  const listed = p.consensus_rank != null, place = opts.place ?? p.consensus_rank, onBoard = listed && place <= (p.guess == null ? BOARD : lastOf(p.group));
+  const said = p.league != null, listed = said || p.consensus_rank != null, place = opts.place ?? p.league ?? p.consensus_rank;      // league: the owner's own word on him (calls.js)
+  const onBoard = listed && place <= (said || p.guess == null ? BOARD : lastOf(p.group));
   const rank = listed ? place : Math.max(1, (p.model_rank ?? 400) + (opts.more ?? 0));
   const t = p.tests ?? {};
   const speed = t.forty != null ? probit(t.forty) : 0;
   const athletic = p.athletic != null ? probit(p.athletic) : 0;
   const hz = p.height_z ?? 0, wz = p.weight_z ?? 0;
   const sev = type => (p.flags ?? []).filter(f => f.type === type).reduce((m, f) => Math.max(m, f.severity), 0);
-  const modelGap = onBoard && p.model_rank != null ? clip(Math.log(place / p.model_rank), -2.5, 2.5) : 0;
+  const modelGap = onBoard && !said && p.model_rank != null ? clip(Math.log(place / p.model_rank), -2.5, 2.5) : 0;
   return {
     group: p.group, gi: GROUPS.indexOf(p.group), rank, talent: -Math.log(rank),
     offboard: onBoard ? null : offboard(p, listed, rank), guess: !onBoard && p.guess ? 1 : 0,
