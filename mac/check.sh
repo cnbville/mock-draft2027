@@ -36,7 +36,7 @@ wait "$DMGJOB" || { cat "$OUT/app/build.txt"; exit 1; }
 DMG="$OUT/app/Player Tracker.dmg"
 hdiutil attach "$DMG" -readonly -nobrowse -quiet -mountpoint "$OUT/dmg"
 python3 mac/check.py inside "$OUT/dmg" "$PFF" || true
-hdiutil detach -quiet "$OUT/dmg"
+hdiutil detach -quiet "$OUT/dmg" || { sleep 5; hdiutil detach -quiet -force "$OUT/dmg"; } || true     # Spotlight may still be looking into it
 if xattr "$DMG" | grep -q quarantine; then echo "It carries the quarantine mark."; fi
 ls -la "$DMG"
 shasum -a 256 "$DMG"
