@@ -64,7 +64,7 @@ out.histories = { opened: 0, trouble: [] };
 for (let i = 0; i < 15; i++) {
   const p = T.index[Math.floor(T.index.length * ((i * 0.618) % 1) ** 2)], errors = window.__errors.length;
   location.hash = `history/${p.id}`;
-  const drawn = await until(() => $('#view h2.wide')?.innerText.toLowerCase().includes(p.name.toLowerCase().slice(-6)));
+  const drawn = await until(() => $('#view :is(h1,h2).wide')?.innerText.toLowerCase().includes(p.name.toLowerCase().slice(-6)));
   if (typeof drawn === 'number' && !$('.oops') && window.__errors.length === errors) out.histories.opened++;
   else out.histories.trouble.push([p.id, drawn, window.__errors.slice(errors)]);
 }
