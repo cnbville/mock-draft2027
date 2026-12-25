@@ -150,6 +150,7 @@ function choiceRow(cls, groups, active, onPick, label) {
   el.innerHTML = String(h`${items.map(g => h`<button type="button" data-v="${g.value}" aria-pressed="${String(g.value) === String(active)}">${g.label}${g.count != null ? h`<small>${g.count}</small>` : ''}</button>`)}`);
   let value = active;
   el.set = v => { value = v; el.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === String(v)))); };
+  el.counts = by => el.querySelectorAll('button').forEach(b => { if (b.dataset.v in by) b.querySelector('small').textContent = by[b.dataset.v]; });      // {value: count}, for rows made with counts
   Object.defineProperty(el, 'value', { get: () => value });
   el.addEventListener('click', e => {
     const b = e.target.closest('button[data-v]');

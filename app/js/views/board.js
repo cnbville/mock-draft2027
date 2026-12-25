@@ -60,10 +60,11 @@ export function view(el, D) {
   ];
   const sortBy = k => SORTS.find(s => s.k === k) ?? SORTS[0];
 
-  // Columns. tier: xl = wide windows only, lg = laptop and up, md = tablet and up. The sorted column always shows.
+  // Columns. tier: xl = wide windows only, lg = laptop and up, md = tablet and up, xb = the single public boards, which make room for the
+  // simulations on a laptop. The sorted column always shows.
   const COLS = [
     { k: 'cons', label: 'Consensus', tier: 'md', v: p => p.consensus_rank ?? dash },
-    ...boards.map((b, i) => ({ k: `b${i}`, label: b.short, title: b.label, tier: 'xl', v: p => p.board_ranks?.[b.label] ?? dash })),
+    ...boards.map((b, i) => ({ k: `b${i}`, label: b.short, title: b.label, tier: 'xb', v: p => p.board_ranks?.[b.label] ?? dash })),
     { k: 'model', label: 'Model', tier: 'lg', v: p => p.model_rank ?? dash },
     { k: 'exp', label: 'Exp. pick', tier: 'md', v: p => r0(p.mid_pick) ?? dash },
     { k: 'drafted', label: 'Drafted', tier: 'lg', v: p => pct(p.p_taken) },
@@ -87,8 +88,8 @@ export function view(el, D) {
   };
   const dirOf = () => S.dir ?? sortBy(S.sort).dir;
 
-  const counts = new Map(groups.map(g => [g, P.filter(p => p.group === g).length]));
-  const posChips = chips([{ value: 'All', label: 'All', count: P.length }, ...groups.map(g => ({ value: g, label: g, count: counts.get(g) }))],
+  const countBy = some => ({ All: some.length, ...Object.fromEntries(groups.map(g => [g, some.filter(p => p.group === g).length])) }), counts = countBy(P);
+  const posChips = chips([{ value: 'All', label: 'All', count: P.length }, ...groups.map(g => ({ value: g, label: g, count: counts[g] }))],
     S.g, v => { S.g = v; update(); }, 'Position');
   posChips.classList.add('bd-chips');
   posChips.querySelectorAll('button[data-v]').forEach(b => { if (b.dataset.v !== 'All') b.title = posName(b.dataset.v); });
@@ -156,10 +157,11 @@ export function view(el, D) {
   }
 
   let list = [], shown = 0;
-  function filtered() {
+  function filtered(everyPosition = false) {
     const hit = S.q.trim() && matcher(S.q), [, , shows] = SHOW.find(([k]) => k === S.show);
-    const out = P.filter(p => (S.g === 'All' || p.group === S.g) && (S.lvl === 'All' || p.level === S.lvl) &&
+    const out = P.filter(p => (everyPosition || S.g === 'All' || p.group === S.g) && (S.lvl === 'All' || p.level === S.lvl) &&
       shows(p) && (!hit || hit(`${p.name} ${p.school}`)));
+    if (everyPosition) return out;
     const { get } = sortBy(S.sort), d = dirOf();
     return out.sort((a, b) => {
       const x = get(a), y = get(b);
@@ -185,6 +187,8 @@ export function view(el, D) {
     list = filtered();
     shown = 0;
     rowsEl.innerHTML = '';
+    rowsEl.classList.toggle('sims', !!shared.sims);
+    posChips.counts(countBy(filtered(true)));
     if (!list.length) {
       rowsEl.innerHTML = String(empty({ title: 'No players match', text: 'Try another position or level, or clear the search.', iconName: 'search',
         action: '<button type="button" class="btn small glass" id="bdClear">Clear the filters</button>' }));

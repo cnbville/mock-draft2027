@@ -1,6 +1,6 @@
 /* Big Board: mockup C glass rows with a filter bar. Scoped under .v-board. The rows reuse .prow from showtime.css. */
 
-.v-board{display:block;padding-bottom:56px}
+.v-board{display:block;padding-bottom:56px;--page:1400px}
 .v-board .bd-legend{display:flex;flex-wrap:wrap;gap:6px 18px;margin-top:2px}
 .v-board .bd-legend .src{font-size:12px}
 .v-board .bd-out{margin-top:10px;font-size:14px;color:var(--fg2)}
@@ -55,7 +55,8 @@
 .v-board .bd-rows .empty{border-radius:var(--radius-lg);background:rgba(255,255,255,.04)}
 
 /* columns by width: every column on a wide window, then fewer; the sorted column always stays */
-@media (max-width:1379px){ .v-board .bd-r .col.t-xl:not(.on){display:none} }
+@media (max-width:1499px){ .v-board .sims .col.t-xb:not(.on){display:none} }
+@media (max-width:1379px){ .v-board .bd-r .col:is(.t-xl,.t-xb):not(.on){display:none} }
 @media (max-width:1099px){ .v-board .bd-r .col.t-lg:not(.on){display:none} }
 @media (max-width:760px){
   .v-board .bd-r{grid-template-columns:40px 40px minmax(0,1fr) auto;gap:9px;padding:8px 6px 8px 4px}
