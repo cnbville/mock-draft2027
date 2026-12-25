@@ -24,8 +24,8 @@ out.data = { opensOn: location.hash, pill: $('#datapill span').textContent, clas
 
 const pro = D.prospects[0].id, four = T.index.slice(0, 4).map(p => p.id);
 for (const [name, hash] of Object.entries({
-  players: 'players', history: `history/${four[0]}`, compare: `compare/${four}`, home: 'home', board: 'board', prospect: `player/${pro}`, mock: 'mock', mine: 'mine', teams: 'teams',
-  team: 'team/DAL', standings: 'standings', about: 'about' })) {
+  players: 'players', history: `history/${four[0]}`, compare: `compare/${four}`, home: 'home', watch: 'watch', board: 'board', prospect: `player/${pro}`, mock: 'mock',
+  mine: 'mine', teams: 'teams', team: 'team/DAL', standings: 'standings', about: 'about' })) {
   const errors = window.__errors.length;
   location.hash = hash;
   const box = () => $(name === 'prospect' ? '.v-player' : '#view > section');
@@ -49,6 +49,13 @@ type('');
 $$('.tk-tabs button').find(b => /stat|leader/i.test(b.innerText))?.click();
 out.table = { drawn: await until(() => $('.tk-table tbody tr')), rows: $$('.tk-table tbody tr').length, count: count(), tabs: $$('.tk-tabs button').map(b => b.innerText) };
 await app('shot', { name: 'table' });
+
+// The latest games: the last seven days first, or a button for the newest week when nobody played. And the college schedule from the web
+location.hash = 'players/latest';
+out.latest = { drawn: await until(() => $('.tk-row') || $('[data-before]')), periods: $$('[data-k="lweek"] option').slice(0, 4).map(o => o.text), count: count(), before: $('[data-before]')?.innerText };
+if ($('[data-before]')) { $('[data-before]').click(); await until(() => $('.tk-row')); out.latest.then = count(); }
+await app('shot', { name: 'latest' });
+out.schedule = { live: !!D.college_games?.live, games: D.college_games?.games.length };
 
 // Fifteen players from everywhere in the list: every season and every game of each
 out.histories = { opened: 0, trouble: [] };

@@ -123,7 +123,7 @@ export const seasonsOf = p => [...p.fbs.map(season => ({ lg: 'fbs', season })), 
   ...p.pro.map(season => ({ lg: 'nfl', season }))].sort((a, b) => b.season - a.season || (a.lg === 'nfl' ? -1 : 1));
 
 export async function history(p, T, picks = seasonsOf(p)) {
-  const shard = String(p.id % T.meta.buckets).padStart(2, '0');
+  const n = T.meta.buckets, shard = String(((p.id % n) + n) % n).padStart(2, '0');      // as Python counts, should an id ever be negative
   const rows = await Promise.all(picks.map(async s => ({ ...s, line: (await cached(`s/${s.lg}-${s.season}/p${shard}.json`))[p.id] })));
   return rows.filter(r => r.line);
 }

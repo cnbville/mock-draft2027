@@ -1,0 +1,40 @@
+#!/bin/bash
+# Builds Player Tracker, tries it out with the PFF data on this Mac, and makes the .dmg. Run it before anybody gets a new version:
+#   mac/check.sh [folder for the results] [PFF folder]     default: a new temporary folder, and ~/Downloads/pff
+# Nothing of yours changes. The test copy works on a clone of the PFF folder (it takes no space) and keeps its data in the results folder:
+# test/result.json and a picture of every screen. mac/selftest.js says what is tested. The clone and the pictures show PFF data, so they stay on
+# this Mac. AI_MODEL=file tries a newer draft AI (the `ai` block of draft-model.json) before it goes into the real one.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+OUT="${1:-$(mktemp -d "${TMPDIR:-/tmp}/player-tracker.XXXXXX")}"
+PFF="${2:-$HOME/Downloads/pff}"
+mkdir -p "$OUT/test" "$OUT/app" "$OUT/dmg"
+OUT="$(cd "$OUT" && pwd)"
+T="$OUT/test"
+say() { printf '\n== %s (%s s)\n' "$1" "$SECONDS"; }
+
+say "The test copy"
+mac/build.sh --test "$OUT"
+[ -d "$T/pff" ] || cp -Rc "$PFF" "$T/pff"
+cp mac/selftest.js "$T/selftest.js"
+MODEL="$T/pff/tracker/data/draft-model.json"
+[ -f "$MODEL" ] || MODEL="$T/home/data/draft-model.json"
+if [ -n "${AI_MODEL:-}" ]; then python3 mac/check.py ai "$MODEL" "$AI_MODEL"; fi
+
+say "Every screen, a mock draft, simulations"
+TRACKER_HOME="$T/home" TRACKER_TEST="$T/selftest.js" "$OUT/Player Tracker Test.app/Contents/MacOS/Player Tracker Test" -folder "$T/pff" > "$T/log.txt" 2>&1 &
+APP=$!
+for _ in $(seq 900); do kill -0 "$APP" 2> /dev/null || break; sleep 1; done
+if kill "$APP" 2> /dev/null; then echo "It was still running after 15 minutes and was stopped. $T/log.txt has what it said."; fi
+python3 mac/check.py result "$T/result.json"
+
+say "The app and its .dmg"
+mac/build.sh --dmg "$OUT/app"
+DMG="$OUT/app/Player Tracker.dmg"
+hdiutil attach "$DMG" -readonly -nobrowse -quiet -mountpoint "$OUT/dmg"
+python3 mac/check.py inside "$OUT/dmg" "$PFF" || true
+hdiutil detach -quiet "$OUT/dmg"
+if xattr "$DMG" | grep -q quarantine; then echo "It carries the quarantine mark."; fi
+ls -la "$DMG"
+shasum -a 256 "$DMG"
+say "Done. Pictures and result.json: $T. The .dmg: $OUT/app"

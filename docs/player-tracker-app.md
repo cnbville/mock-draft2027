@@ -34,12 +34,15 @@ The first start takes over the older tracker in `<pff folder>/tracker`: its data
 On a Mac with Apple's command line tools (`xcode-select --install`). It runs on macOS 12 or newer, on Apple and Intel chips.
 
 ```
-mac/build.sh                  # build/Player Tracker.app
+mac/check.sh                  # builds a test copy, tries every screen on a clone of your PFF folder, makes the .dmg and looks inside it
+mac/build.sh                  # only build/Player Tracker.app
 mac/build.sh --dmg            # and build/Player Tracker.dmg (needs a Python 3.11 or newer)
 mac/build.sh --test /tmp/t    # a test copy under its own name
 TRACKER_HOME=/tmp/t/home TRACKER_TEST=/tmp/t/selftest.js "/tmp/t/Player Tracker Test.app/Contents/MacOS/Player Tracker Test" -folder /tmp/t/pff
 ```
 
-The last line runs `mac/selftest.js` (copy it to `/tmp/t` first) in the test copy: every screen, search, 15 histories, a whole mock draft with its export, and simulations. It writes `result.json` and pictures next to the script and quits. **Give it a copy of the PFF folder** (`cp -Rc` takes no space), because the first start moves the older tracker's data.
+`mac/check.sh` is the one to run before anybody gets a new version. It takes about ten minutes, changes nothing of yours, and ends with "Fine." or a list of what is wrong.
+
+The last line is what it does for the test: it runs `mac/selftest.js` (copy it to `/tmp/t` first) in the test copy: every screen, search, the latest games, 15 histories, a whole mock draft with its export, and simulations. It writes `result.json` and pictures next to the script and quits. **Give it a copy of the PFF folder** (`cp -Rc` takes no space), because the first start moves the older tracker's data.
 
 The pictures in the `.dmg` window come from `mac/dmg-window.html`. The version number is in `mac/Info.plist`.
