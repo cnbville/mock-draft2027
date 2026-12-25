@@ -6,18 +6,20 @@
 //
 // #team/ABBR: the screen is re-lit in the team's colours. Hero (logo, name, division, record, projected slot),
 // then where the team picks (slot distribution chart), its 2027 picks (from-team logos when traded), the most
-// likely first pick from the last simulation run, needs with starters (age, snaps, pay, contract) and notes,
+// likely first pick from the last simulation run and who is still there at each of its picks, needs with starters (age, snaps, pay, contract) and notes,
 // quarterback, cap (estimated), scheme, front office, draft habits, 2028 picks and the trades that moved its picks.
 // "Draft as <team>" opens the draft room with the team chosen (#mock/ABBR).
 
 import { h, raw, icon } from '../ui/dom.js';
 import { logo, teamArt, teamStyle, roomColors, playerStyle } from '../ui/art.js';
 import { face } from '../ui/face.js';
-import { posPill, src, statTiles, seg, empty, starBtn } from '../ui/parts.js';
+import { posPill, pill, src, statTiles, seg, empty, starBtn } from '../ui/parts.js';
 import { money, pct, num, int, rank, ordinal, date, dateLong, posName, plural, dash } from '../ui/fmt.js';
 import { fromPff } from '../stats.js';
 import { buildPicks, needsOf } from '../draft.js';
-import { needBar, nick } from '../ui/draft-parts.js';
+import { needBar, needWord, nick } from '../ui/draft-parts.js';
+import { bestLeft } from '../still-there.js';
+import { store } from '../store.js';
 import { loadDrafts } from '../past-drafts.js';
 import { posLabel, loadTracker } from '../tracker.js';
 import { address, newestOf } from '../team-season.js';
@@ -288,6 +290,20 @@ function likelyBlock(D, t) {
   })}</div>`;
 }
 
+// The best players who are still there when one of their picks comes up. order: board indexes, best first
+function thereBlock(D, t, overall, order) {
+  const list = bestLeft(shared.sims, order, overall), needs = new Map(needsOf(D, t).map(n => [n.g, needWord(n.x)]));
+  if (!list.length) return h`<p class="muted">Everybody on this list is gone by then.</p>`;
+  return h`<div class="rows tm-likely">${list.map(({ i, there }) => {
+    const p = D.prospects[i], need = needs.get(p.group);
+    return h`<div class="prow" style="${raw(playerStyle(p))}">
+      <span class="num small-num">${p.board_rank ?? dash}</span>${face(p, 'round')}
+      <span class="who"><a class="stretch" href="#player/${p.id}">${p.name}</a><small>${p.group} · ${p.school}${need === 'Low' || SPEC.includes(p.group) ? '' : h` ${pill(`${need} need`, need === 'High' ? 'gold' : '')}`}</small></span>
+      <span class="cols"><span class="tm-chance" data-tip="sim.there"><span class="t"><i style="width:${(there * 100).toFixed(1)}%"></i></span><b>${pct(there)}</b></span>${starBtn(p.id, p.name)}</span>
+    </div>`;
+  })}</div>`;
+}
+
 function teamPage(el, D, t) {
   const x = D.teams.teams[t];
   const a = teamArt(t);
@@ -300,6 +316,14 @@ function teamPage(el, D, t) {
   const firstText = first ? `${rank(first.overall)}${first.round > 1 ? `, round ${first.round}` : ''}` : dash;
 
   let past = null, season = null;      // season: his newest one in the player tracker
+  // Who is still there: at which of their picks, and by whose board
+  let at = first?.overall, by = 'board';
+  const boardOrder = D.prospects.map((p, i) => i).filter(i => D.prospects[i].board_rank != null).sort((a, b) => D.prospects[a].board_rank - D.prospects[b].board_rank);
+  const myOrder = () => store.get().board.map(id => D.index.get(id)).filter(i => i != null);
+  const drawThere = () => {
+    const box = el.querySelector('#tmThere');
+    if (box) box.innerHTML = String(thereBlock(D, t, at, by === 'mine' ? myOrder() : boardOrder));
+  };
   const render = () => {
     el.innerHTML = String(h`<div class="room" aria-hidden="true"><i></i><i></i><i></i></div>
     <div class="page below-top">
@@ -347,6 +371,12 @@ function teamPage(el, D, t) {
         <div class="tm-head"><h2>Most likely first pick</h2>${shared.sims ? h`<span class="note">${src('computed', `${int(shared.sims.n)} simulated drafts`)}</span>` : ''}</div>
         ${likelyBlock(D, t)}
       </section>
+      ${shared.sims?.summary.some(q => q.went?.length) && first ? h`<section class="tm-sec">
+        <div class="tm-head"><h2>Who is still there at their picks</h2><span class="note">${src('computed', `${int(shared.sims.n)} simulated drafts`)}</span></div>
+        <div class="tm-there"><div data-at></div>${myOrder().length ? h`<div data-by></div>` : ''}</div>
+        <div id="tmThere"></div>
+        <p class="note">The best players by rank, with the share of the drafts in which they are in the class and not taken yet. Who is gone in more than 9 of 10 drafts is left out.</p>
+      </section>` : ''}
 
       <div class="tm-cols wide-left">
         <section class="glass panel tm-needs-panel">
@@ -375,6 +405,9 @@ function teamPage(el, D, t) {
         ${tradeNote(D.teams)}
       </section>
     </div>`);
+    el.querySelector('[data-at]')?.replaceWith(seg(picks.slice(0, 8).map(p => ({ value: p.overall, label: `Pick ${p.overall}` })), at, v => { at = +v; drawThere(); }, 'Pick'));
+    el.querySelector('[data-by]')?.replaceWith(seg([{ value: 'board', label: 'Board rank' }, { value: 'mine', label: 'My Board' }], by, v => { by = v; drawThere(); }, 'Order'));
+    drawThere();
   };
   render();
   loadDrafts().then(got => {

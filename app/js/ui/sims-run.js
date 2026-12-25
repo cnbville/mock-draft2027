@@ -73,7 +73,7 @@ function keep(D) {
   const s = shared.sims, id = i => D.prospects[i].id;
   try {
     localStorage.setItem(KEY, JSON.stringify({ stamp: stampOf(D), n: s.n, allDeclare: s.allDeclare, trades: s.trades, day: s.day, r1: s.round1TradesPerDraft,
-      players: s.summary.filter(x => x.drafted).map(x => [id(x.i), short(x.drafted), short(x.mean), x.p10, x.p50, x.p90, short(x.r1), x.teams.map(([t, c]) => [t, short(c)])]),
+      players: s.summary.filter(x => x.drafted).map(x => [id(x.i), short(x.drafted), short(x.mean), x.p10, x.p50, x.p90, short(x.r1), x.teams.map(([t, c]) => [t, short(c)]), short(x.entered), x.went]),
       first: Object.fromEntries(Object.entries(s.firstPick).map(([t, m]) => [t, Object.entries(m).map(([i, c]) => [id(+i), c])])) }));
   } catch (e) { /* storage full or blocked: the result lasts until the app closes */ }
 }
@@ -84,7 +84,7 @@ export function restoreSims(D) {
     const s = JSON.parse(localStorage.getItem(KEY) ?? 'null'), at = id => { const i = D.index.get(id); if (i == null) throw new Error('another class'); return i; };
     if (s?.stamp !== stampOf(D)) return;
     const list = D.prospects.map((_, i) => ({ i, drafted: 0, mean: null, p10: null, p50: null, p90: null, r1: 0, teams: [] }));
-    for (const [id, drafted, mean, p10, p50, p90, r1, teams] of s.players) Object.assign(list[at(id)], { drafted, mean, p10, p50, p90, r1, teams });
+    for (const [id, drafted, mean, p10, p50, p90, r1, teams, entered, went] of s.players) Object.assign(list[at(id)], { drafted, mean, p10, p50, p90, r1, teams, entered, went });
     shared.sims = { n: s.n, summary: list, firstPick: Object.fromEntries(Object.entries(s.first).map(([t, m]) => [t, Object.fromEntries(m.map(([id, c]) => [at(id), c]))])),
       round1TradesPerDraft: s.r1, allDeclare: s.allDeclare, trades: s.trades, day: s.day };
   } catch (e) { /* damaged or from another class: run them again */ }

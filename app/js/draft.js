@@ -503,7 +503,7 @@ export function explainPick(state, k) {
 
 // Many drafts: landing ranges per prospect and likely picks per team. A tally holds the plain counts, so a long run can go in parts, on
 // several processor cores at once (ui/sims-run.js): addTally puts the parts together and summary reads the result.
-export const newTally = players => ({ n: 0, players: Array.from({ length: players }, () => ({ picks: [], teams: {} })), firstPick: {}, trades: 0 });
+export const newTally = players => ({ n: 0, players: Array.from({ length: players }, () => ({ entered: 0, picks: [], teams: {} })), firstPick: {}, trades: 0 });
 export function runDrafts({ prospects, teams, chart, model, market, n = 200, seed = 7, allDeclare = false, trades = true, onProgress, tally = newTally(prospects.length) }) {
   const count = (o, k) => { o[k] = (o[k] ?? 0) + 1; };
   for (let s = 0; s < n; s++) {
@@ -511,6 +511,7 @@ export function runDrafts({ prospects, teams, chart, model, market, n = 200, see
     advance(st, { stopAtUser: false });
     tally.n++;
     tally.trades += st.tradeLog.filter(t => t.round === 1).length;
+    st.declared.forEach((yes, i) => { if (yes) tally.players[i].entered++; });
     const seen = new Set();
     for (const p of st.picks) {
       if (p.player == null) continue;
@@ -526,16 +527,19 @@ export function addTally(to, part) {
   const add = (a, b) => { for (const [k, n] of Object.entries(b)) a[k] = (a[k] ?? 0) + n; };
   to.n += part.n;
   to.trades += part.trades;
-  part.players.forEach((x, i) => { to.players[i].picks.push(...x.picks); add(to.players[i].teams, x.teams); });
+  part.players.forEach((x, i) => { to.players[i].entered += x.entered; to.players[i].picks.push(...x.picks); add(to.players[i].teams, x.teams); });
   for (const [t, x] of Object.entries(part.firstPick)) add(to.firstPick[t] ??= {}, x);
   return to;
 }
+// went: [pick, how many drafts, pick, how many drafts, ...], for still-there.js.
 export function summary(tally) {
   const players = tally.players.map((x, i) => {
     const sorted = x.picks.slice().sort((a, b) => a - b);
     const q = f => sorted.length ? sorted[Math.min(sorted.length - 1, Math.floor(f * sorted.length))] : null;
+    const went = [];
+    for (const v of sorted) if (went.at(-2) === v) went[went.length - 1]++; else went.push(v, 1);
     return {
-      i, drafted: sorted.length / tally.n, mean: sorted.length ? sorted.reduce((a, b) => a + b, 0) / sorted.length : null,
+      i, entered: x.entered / tally.n, went, drafted: sorted.length / tally.n, mean: sorted.length ? sorted.reduce((a, b) => a + b, 0) / sorted.length : null,
       p10: q(0.1), p50: q(0.5), p90: q(0.9), r1: sorted.filter(v => v <= 32).length / tally.n,
       teams: Object.entries(x.teams).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([t, c]) => [t, c / tally.n]),
     };

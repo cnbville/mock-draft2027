@@ -246,6 +246,7 @@ const T = {
   'sim.drafted': E('Drafted', 'The share of simulated drafts where any team took him. It includes the chance that he stays in school.', 'Computed from your last simulations'),
   'sim.teams': E('Most likely teams', 'The teams that took him most often, with the share of simulated drafts for each.', 'Computed from your last simulations'),
   'sim.first': E('Chance to be their first pick', 'The share of simulated drafts where this team used its first pick on him.', 'Computed from your last simulations'),
+  'sim.there': E('Still there', 'The share of simulated drafts in which he is in the class and nobody has taken him before this pick.', 'Computed from your last simulations'),
   'sim.avg': E('Average pick', 'His average pick over the simulated drafts where he was taken.', 'Computed from your last simulations'),
   flags: E('Flags', 'Things to know from the data, such as few games played or one-year production. A flag is a question to check, not a verdict.', 'Computed'),
   'board.num': E('Rank', 'His rank in the order you chose for this list.', ''),

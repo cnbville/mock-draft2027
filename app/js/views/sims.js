@@ -192,7 +192,7 @@ export function view(el, D) {
         <div class="sm-more"></div>
       </section>
       <section class="sm-sec">
-        <div class="sm-head"><h2>Each team's most likely first pick</h2><span class="note">${src('computed', `Share of ${int(s.n)} drafts`)} In 2027 pick order. A team that trades its first pick has a smaller sample.</span></div>
+        <div class="sm-head"><h2>Each team's most likely first pick</h2><span class="note">${src('computed', `Share of ${int(s.n)} drafts`)} In 2027 pick order. A team that trades its first pick has a smaller sample. Its page also says who is still there at each of its picks.</span></div>
         <div class="sm-tgrid">${teamList.map(k => teamCard(D, s, k.owner, k))}</div>
       </section>`);
 

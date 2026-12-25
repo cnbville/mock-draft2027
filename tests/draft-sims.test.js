@@ -2,6 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as D from '../app/js/draft.js';
+import { stillThere, bestLeft } from '../app/js/still-there.js';
 import { prospects, teams, chart, model, market, draft } from './draft-data.js';
 
 test('simulations: about 257 players drafted per run, sensible first-round shape', () => {
@@ -20,4 +21,20 @@ test('simulations: about 257 players drafted per run, sensible first-round shape
   const all = {}, real = { QB: [7, 15], RB: [13, 30], WR: [28, 36], TE: [11, 22], CB: [26, 50], S: [8, 24], LB: [13, 33], K: [0, 3], P: [0, 4], LS: [0, 2] };
   for (const x of s.summary) all[prospects[x.i].group] = (all[prospects[x.i].group] ?? 0) + x.drafted;
   for (const [g, [least, most]] of Object.entries(real)) assert.ok(all[g] > 0.8 * least && all[g] < 1.3 * most, `${g} ${all[g]}`);
+});
+
+test('who is still there when a pick comes up, counted over the drafts of a run', () => {
+  const n = 12, seed = 41, opts = { prospects, teams, chart, model, market, n, seed }, s = D.summary(D.addTally(D.runDrafts({ ...opts, n: 5 }), D.runDrafts({ ...opts, n: 7, seed: seed + 5 * 7919 })));
+  // The same drafts one by one
+  const runs = Array.from({ length: n }, (_, k) => { const st = D.newDraft({ prospects, teams, chart, model, market, seed: seed + k * 7919 }); D.advance(st, { stopAtUser: false }); return st; });
+  const order = prospects.map((_, i) => i).filter(i => prospects[i].board_rank != null).sort((a, b) => prospects[a].board_rank - prospects[b].board_rank);
+  for (const at of [1, 16, 42, 121, 257]) {
+    for (const i of order.slice(0, 150)) {
+      const real = runs.filter(st => st.declared[i] && !(st.taken.get(i) < at - 1)).length / n;
+      assert.ok(Math.abs(stillThere(s, i, at) - real) < 1e-9, `${prospects[i].name} at ${at}`);
+    }
+    const list = bestLeft(s, order, at, { least: 0.3, many: 6 });
+    assert.deepEqual(list.map(x => x.i), order.filter(i => stillThere(s, i, at) >= 0.3).slice(0, 6));
+  }
+  assert.equal(stillThere({ n, summary: [{ i: 0, drafted: 1 }] }, 0, 5), null, 'a run kept by an older version');
 });

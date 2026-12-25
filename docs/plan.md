@@ -165,9 +165,10 @@ Picked by Claude in that work, confirm later:
 - Veterans for sale: players in the last year of their contract, at every position the team on the clock needs, for about the price of its pick.
 
 The night of 2026-12-25 (Raichel asked for constant improvements and new features while asleep). All of it was picked by Claude, confirm later:
-- **Tracker**: single games and latest games; one season up close with players like him; past drafts and combine results; the Experience filter with transfers; strong opponents apart; every season against the one before; two stats against each other as a chart; percentiles in color for a whole position, also from the Big Board; a page for every team's season; saved searches; notes on any player. What each does: `docs/tracker.md`.
+- **Tracker**: single games and latest games; one season up close, next to the players who were drafted, with players like him; past drafts and combine results; the Experience filter with transfers; strong opponents apart; every season against the one before; two stats against each other as a chart; percentiles in color for a whole position, also from the Big Board; a page for every team's season; saved searches; notes on any player. What each does: `docs/tracker.md`.
 - **2027 class**: who rose and who fell on the boards since October; how deep each position is next to the last ten drafts; Games to watch with who sits out his bowl; all-star invitations and reasons for missed games; paste any ranking into My Board; Excel files of My Board, the Big Board and the simulations.
-- **Mock draft**: drafts are saved while they run; class grades that count needs and trades; veteran prices by how good he is. The numbers: `docs/ai-design.md`.
+- **Mock draft**: drafts are saved while they run; go back to one of your picks and choose someone else; class grades that count needs and trades; veteran prices by how good he is. The numbers: `docs/ai-design.md`.
+- **Simulations**: a team's page says who is still there at each of its picks, by board rank or by your own board (`app/js/still-there.js`).
 - Not done, a question for Raichel: PFF tables that are not read yet (play action, screens, slot, run direction, who covered whom).
 
 ## Build status (2026-10-15)

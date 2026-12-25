@@ -104,6 +104,7 @@
 .v-teams .tm-wait{padding:20px;display:grid;gap:8px;justify-items:start;max-width:620px}
 .v-teams .tm-wait b{font-size:17px}
 .v-teams .tm-wait .btn{margin-top:6px}
+.v-teams .tm-there{display:flex;flex-wrap:wrap;gap:10px}
 .v-teams .tm-chance{display:grid;grid-template-columns:minmax(60px, 160px) 46px;align-items:center;gap:10px}
 .v-teams .tm-chance .t{height:6px;border-radius:9px;background:rgba(255,255,255,.12);overflow:hidden}
 .v-teams .tm-chance i{display:block;height:100%;border-radius:9px;background:linear-gradient(90deg, rgba(255,255,255,.55), #fff)}
