@@ -35,20 +35,31 @@ export const drafts = {
   async list() {
     try { return (await run('readonly', ['list'], s => s.getAll())).sort((a, b) => b.changed - a.changed); } catch (e) { return []; }
   },
-  // row: { id, changed, ... }. why: [[pick, text], ...], only the ones that are new.
-  save: (row, draft, why) => run('readwrite', ['list', 'drafts', 'why'], (list, all, reasons) => {
-    list.put(row, row.id);
-    all.put(draft, row.id);
-    for (const [k, text] of why) if (text) reasons.put(text, [row.id, k]);
-    const keys = list.getAll();
-    keys.onsuccess = () => { for (const old of keys.result.sort((a, b) => b.changed - a.changed).slice(KEEP)) if (old.id !== row.id) drop(old.id, list, all, reasons); };
-  }),
-  // { draft, reasons } or null
+  // row: { id, changed, ... }. why(k): what each team weighed from pick k on, [[pick, text], ...]; from: the first pick that is new.
+  // was: `changed` of the draft as this window last saved or opened it. When another window has gone on with it since, theirs stays as it is
+  // and this one becomes a draft of its own. Gives the id it was saved under.
+  async save(row, draft, why, from, was) {
+    let id = row.id;
+    await run('readwrite', ['list', 'drafts', 'why'], (list, all, reasons) => {
+      const had = list.get(id);
+      had.onsuccess = () => {
+        if (had.result && had.result.changed !== was) id = row.changed;
+        list.put({ ...row, id }, id);
+        all.put(draft, id);
+        for (const [k, text] of why(id === row.id ? from : 0)) if (text) reasons.put(text, [id, k]);
+        const rows = list.getAll();
+        rows.onsuccess = () => { for (const old of rows.result.sort((a, b) => b.changed - a.changed).slice(KEEP)) if (old.id !== id) drop(old.id, list, all, reasons); };
+      };
+    });
+    return id;
+  },
+  // { draft, reasons, changed } or null
   async get(id) {
-    const [draft, keys, texts] = await Promise.all([run('readonly', ['drafts'], s => s.get(id)), run('readonly', ['why'], s => s.getAllKeys(picksOf(id))), run('readonly', ['why'], s => s.getAll(picksOf(id)))]);
+    const [row, draft, keys, texts] = await Promise.all([run('readonly', ['list'], s => s.get(id)), run('readonly', ['drafts'], s => s.get(id)),
+      run('readonly', ['why'], s => s.getAllKeys(picksOf(id))), run('readonly', ['why'], s => s.getAll(picksOf(id)))]);
     const reasons = [];
     keys.forEach(([, k], n) => { reasons[k] = texts[n]; });
-    return draft ? { draft, reasons: Array.from(reasons) } : null;
+    return draft ? { draft, reasons: Array.from(reasons), changed: row?.changed } : null;
   },
   remove: id => run('readwrite', ['list', 'drafts', 'why'], (...s) => { drop(id, ...s); }),
 };

@@ -167,16 +167,20 @@ function start(el, D, teams, o) {
 }
 
 // ---------------------------------------------------------------- your drafts
-// The draft is saved while it runs: at once after your own pick and when you leave, else every second or two.
-let keeping = 0;
+// The draft is saved while it runs: at once after your own pick and when you leave, else every second or two. S.kept: how far that is.
+let keeping = 0, saving = Promise.resolve();
+const progress = s => [s.next, s.tradeLog.length, s.calls.length, s.callLog.length, s.offerLog.length, s.r.at(), !!s.udfa].join(' ');
 function keep(now = false) {
   if (!S?.id || !(S.next || S.tradeLog.length)) return;
   if (!now) { keeping ||= setTimeout(() => keep(true), 1500); return; }
   clearTimeout(keeping); keeping = 0;
-  const s = S, from = s.kept ?? 0, why = [];
-  for (let k = from; k < s.next; k++) why.push([k, packReason(s, s.D, k)]);
-  s.kept = s.next;
-  drafts.save(shortRow(s), pack(s, s.D, { opts: { ...opts } }), why).catch(() => { s.kept = Math.min(s.kept, from); });
+  const s = S, had = s.kept, at = progress(s);
+  if (had?.at === at) return;
+  const row = shortRow(s), n = s.next, from = had?.next ?? 0;
+  const why = k0 => Array.from({ length: n - k0 }, (_, i) => [k0 + i, packReason(s, s.D, k0 + i)]);
+  s.kept = { at, next: n, changed: row.changed };
+  const draft = pack(s, s.D, { opts: { ...opts } });
+  saving = saving.then(() => drafts.save({ ...row, id: s.id }, draft, why, from, had?.changed)).then(id => { s.id = id; }, () => { s.kept = had; });
 }
 window.addEventListener('pagehide', () => keep(true));
 document.addEventListener('visibilitychange', () => { if (document.hidden) keep(true); });
@@ -216,7 +220,7 @@ async function savedDrafts(root, el, D) {
 async function openSaved(el, D, id) {
   const saved = await drafts.get(id).catch(() => null), x = saved && unpack(D, saved.draft, saved.reasons);
   if (!x) return toast('This draft could not be opened.');
-  S = Object.assign(x.S, { id, D: x.D, kept: x.S.next, paused: false });
+  S = Object.assign(x.S, { id, D: x.D, kept: { at: progress(x.S), next: x.S.next, changed: saved.changed }, paused: false });
   opts = { allDeclare: false, trades: S.trades, pace: 'calm', ...saved.draft.opts, seed: S.seed };
   uc = null;
   Object.assign(ui, { pos: 'All', q: '', sort: 'consensus', side: '' });
@@ -284,8 +288,8 @@ function studio(el, D, offerTeam = null) {
   el.querySelector('[data-banner]').addEventListener('click', () => openCalls(0));
 
   paint();
-  if (S.calls.length) showBanner();
-  else if (userTurn()) onUserClock();
+  if (S.calls.length && S.paused) showBanner();
+  else if (!S.calls.length && userTurn()) onUserClock();
   else if (!S.paused) go(M.resumeMode);
 }
 

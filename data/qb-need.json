@@ -3,14 +3,14 @@
  "rounds": {
   "r1": {
    "weights": {
-    "slot": -1.14,
-    "level": 0.845,
-    "aging": 0.989,
-    "paid": -2.893,
-    "new_r1": -2.561,
-    "new_r23": -0.693
+    "slot": -1.149,
+    "level": 0.859,
+    "aging": 0.973,
+    "paid": -3.05,
+    "new_r1": -2.597,
+    "new_r23": -0.708
    },
-   "mean": -0.6467
+   "mean": -0.7122
   },
   "r2": {
    "weights": {
@@ -36,7 +36,7 @@
   "r1": {
    "teams": 672,
    "took_one": 63,
-   "log_loss": 0.2086,
+   "log_loss": 0.2068,
    "log_loss_same_chance_for_all": 0.3121
   },
   "kinds": [
@@ -50,7 +50,7 @@
     "kind": "his job, under 34, not better",
     "teams": 202,
     "took_one": 0.124,
-    "expected": 0.112
+    "expected": 0.114
    },
    {
     "kind": "his job, 34 or older",
@@ -62,11 +62,11 @@
     "kind": "nobody's job for sure",
     "teams": 105,
     "took_one": 0.152,
-    "expected": 0.173
+    "expected": 0.169
    },
    {
     "kind": "under 33 and paid like the face of the team",
-    "teams": 103,
+    "teams": 109,
     "took_one": 0.0,
     "expected": 0.004
    },
@@ -80,13 +80,13 @@
     "kind": "first pick 1 to 5",
     "teams": 104,
     "took_one": 0.327,
-    "expected": 0.327
+    "expected": 0.328
    },
    {
     "kind": "first pick 6 to 15",
     "teams": 200,
     "took_one": 0.095,
-    "expected": 0.092
+    "expected": 0.091
    },
    {
     "kind": "first pick 16 or later",
@@ -112,14 +112,14 @@
   "2020": {
    "r1": {
     "weights": {
-     "slot": -1.098,
-     "level": 0.895,
-     "aging": 0.903,
-     "paid": -2.818,
-     "new_r1": -2.406,
-     "new_r23": -0.592
+     "slot": -1.107,
+     "level": 0.91,
+     "aging": 0.886,
+     "paid": -2.989,
+     "new_r1": -2.444,
+     "new_r23": -0.605
     },
-    "mean": -0.6207
+    "mean": -0.6891
    },
    "r2": {
     "weights": {
@@ -144,14 +144,14 @@
   "2021": {
    "r1": {
     "weights": {
-     "slot": -1.116,
-     "level": 0.91,
-     "aging": 1.156,
-     "paid": -2.755,
-     "new_r1": -2.446,
-     "new_r23": -0.604
+     "slot": -1.124,
+     "level": 0.924,
+     "aging": 1.139,
+     "paid": -2.917,
+     "new_r1": -2.482,
+     "new_r23": -0.616
     },
-    "mean": -0.5403
+    "mean": -0.6065
    },
    "r2": {
     "weights": {
@@ -176,14 +176,14 @@
   "2022": {
    "r1": {
     "weights": {
-     "slot": -1.153,
-     "level": 0.812,
-     "aging": 0.929,
-     "paid": -2.845,
-     "new_r1": -2.483,
-     "new_r23": -0.702
+     "slot": -1.162,
+     "level": 0.827,
+     "aging": 0.912,
+     "paid": -3.016,
+     "new_r1": -2.52,
+     "new_r23": -0.719
     },
-    "mean": -0.6325
+    "mean": -0.7015
    },
    "r2": {
     "weights": {
@@ -208,14 +208,14 @@
   "2023": {
    "r1": {
     "weights": {
-     "slot": -1.099,
-     "level": 0.798,
-     "aging": 0.981,
-     "paid": -2.862,
-     "new_r1": -2.527,
-     "new_r23": -0.803
+     "slot": -1.107,
+     "level": 0.818,
+     "aging": 0.971,
+     "paid": -3.005,
+     "new_r1": -2.559,
+     "new_r23": -0.814
     },
-    "mean": -0.6569
+    "mean": -0.7085
    },
    "r2": {
     "weights": {
@@ -240,14 +240,14 @@
   "2024": {
    "r1": {
     "weights": {
-     "slot": -1.108,
-     "level": 0.848,
-     "aging": 0.998,
-     "paid": -2.771,
-     "new_r1": -2.458,
-     "new_r23": -0.687
+     "slot": -1.117,
+     "level": 0.863,
+     "aging": 0.982,
+     "paid": -2.94,
+     "new_r1": -2.494,
+     "new_r23": -0.704
     },
-    "mean": -0.5883
+    "mean": -0.6508
    },
    "r2": {
     "weights": {
@@ -272,14 +272,14 @@
   "2025": {
    "r1": {
     "weights": {
-     "slot": -1.129,
-     "level": 0.866,
-     "aging": 1.05,
-     "paid": -2.899,
-     "new_r1": -2.543,
-     "new_r23": -0.786
+     "slot": -1.126,
+     "level": 0.86,
+     "aging": 1.038,
+     "paid": -2.916,
+     "new_r1": -2.546,
+     "new_r23": -0.767
     },
-    "mean": -0.5889
+    "mean": -0.6167
    },
    "r2": {
     "weights": {
@@ -304,14 +304,14 @@
   "2026": {
    "r1": {
     "weights": {
-     "slot": -1.14,
-     "level": 0.895,
-     "aging": 0.987,
-     "paid": -2.874,
-     "new_r1": -2.553,
-     "new_r23": -0.68
+     "slot": -1.154,
+     "level": 0.907,
+     "aging": 0.977,
+     "paid": -3.035,
+     "new_r1": -2.59,
+     "new_r23": -0.718
     },
-    "mean": -0.6009
+    "mean": -0.6581
    },
    "r2": {
     "weights": {

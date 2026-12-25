@@ -19,6 +19,7 @@ WEIGHTS = DATA / "qb-need.json"
 FIRST, LAST = 2006, 2026                # drafts to learn from; the oldest rosters and stats are from 2003
 SEASONS = (1.0, 0.7, 0.4)               # how much a start counts, this season and the two before (estimated)
 PLAYS = (1.0, 0.6, 0.3)                 # the same for his play (estimated)
+FACE = ((0.13, 3), (0.16, 2), (0.20, 1))      # paid like the face of the team: this share of the cap a year, with this many seasons to go (estimated)
 PULL = 150                              # plays of a league-average passer mixed in, so a few good games don't make a star (estimated)
 ON_TEAM = ["ACT", "RES", "INA", "DEV", "PUP", "NON", "SUS", "EXE"]
 # What each round is learned from. 'slot' (the log of the team's first pick on the eve of the draft, before anyone traded up for a quarterback)
@@ -74,11 +75,12 @@ def picks():
 
 @lru_cache(maxsize=None)
 def deals(Y):
-    """Quarterbacks paid like the face of the team before draft Y: 13% of the cap or more a year, on a second contract that runs for three more
-    seasons at least. Of 100 teams with one under 33, none took another in round 1, and 25 of them picked in the top 10."""
+    """Quarterbacks paid like the face of the team before draft Y, on a second contract. The more he gets, the fewer seasons it has to run (FACE).
+    Of 109 teams with one under 33, none took another in round 1."""
     c = asof.contracts_asof(Y - 1, Y)
     c = c[c.gsis_id.notna()].drop_duplicates("gsis_id", keep="last")
-    return set(c[(c.apy_cap_pct >= 0.13) & (c.end_year >= Y + 2) & (c.year_signed != c.draft_year)].gsis_id)
+    face = np.logical_or.reduce([(c.apy_cap_pct >= share) & (c.end_year >= Y + left - 1) for share, left in FACE])
+    return set(c[face & (c.year_signed != c.draft_year)].gsis_id)
 
 
 def quarterback(roster, team, S):

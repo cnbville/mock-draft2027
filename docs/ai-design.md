@@ -33,13 +33,15 @@ How often teams took a quarterback in round 1, and what the study says for draft
 | Team | Team drafts | Took one | Expected |
 |---|---|---|---|
 | Starter keeps the job, under 34, better than average | 245 | 2.0% | 2.0% |
-| Same, not better than average | 202 | 12.4% | 11.2% |
+| Same, not better than average | 202 | 12.4% | 11.4% |
 | Starter 34 or older | 120 | 14.2% | 14.4% |
-| Nobody's job for sure | 105 | 15.2% | 17.3% |
-| Under 33 and paid like the face of the team | 103 | 0% | 0.4% |
+| Nobody's job for sure | 105 | 15.2% | 16.9% |
+| Under 33 and paid like the face of the team | 109 | 0% | 0.4% |
 | Has a round 1 pick from the last two drafts | 126 | 1.6% | 1.9% |
 
-Error (log loss) 0.209, against 0.312 with one chance for all. In test drafts of 2024 to 2026 the error per team went from 0.253 to 0.160.
+Paid like the face of the team: a second contract with 13% of the cap a year and three seasons to go, or 16% and two, or 20% and one (estimated). That covers Jalen Hurts (23% through 2028): Philadelphia took a quarterback in round 1 in 27% of 150 test drafts before, and in none now, while 8 expert mock drafts of December 2026 never had one there.
+
+Error (log loss) 0.207, against 0.312 with one chance for all. In test drafts of 2024 to 2026 the error per team went from 0.253 to 0.160.
 
 Raichel's examples in 200 test drafts of 2027 (free version, computed):
 
