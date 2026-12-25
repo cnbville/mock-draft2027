@@ -6,6 +6,7 @@
 //   history(rec)             every season of one player, newest first (see seasonLine)
 //   leaders(group, picks)    leaderboard rows for a stat group over [{lg, season}]
 //   singleGames(group, picks, days) the same with a row for every player and game
+//   teamGames(lg, season, team)  one team's games, with who played on each side of the ball
 //   latest(lgs, week)        every player's game of one week: his grade, what he did, and his grade over the season
 //   search(index, opts, teams, then) / applyFilters(rows, conds) / totals(...)  pure, tested in tests/tracker.test.js
 //   whereTest(teams, opts) / conferences(T, lgs, season)  team and conference filters, by the season he played there
@@ -156,6 +157,21 @@ export async function singleGames(T, group, picks, on = null) {
     }
   }
   return out;
+}
+
+// One team's games in a season, in order: [{w, opp, home, day, us, them, off, def}], with a line {id, pos, grade, snaps} for each player on each side of the ball
+export async function teamGames(T, lg, season, team) {
+  const games = new Map();
+  for (const side of ['off', 'def']) {
+    const at = ['grade', 'snaps'].map(k => T.meta.groups[side].game.indexOf(k) + 2);
+    for (const [w, t, opp, home, day, us, them, lines] of await cached(`s/${lg}-${season}/gm-${side}.json`)) {
+      if (t !== team) continue;
+      const key = `${day ?? ''} ${w}`;
+      if (!games.has(key)) games.set(key, { w, opp, home, day, us, them, off: [], def: [] });
+      games.get(key)[side] = lines.map(l => ({ id: l[0], pos: l[1], grade: l[at[0]], snaps: l[at[1]] ?? 0 }));
+    }
+  }
+  return [...games.values()].sort((a, b) => (a.day ?? '').localeCompare(b.day ?? '') || a.w - b.w);
 }
 
 // Football weeks run from Tuesday to Monday. PFF counts a whole bowl season as one week, so its own numbers say little then, and only count

@@ -44,6 +44,7 @@ const ROUTES = {
   players: { mod: 'players', title: 'Players', tab: 'players' },
   history: { mod: 'history', title: 'Player history', tab: 'players' },
   compare: { mod: 'compare', title: 'Side by side', tab: 'players' },
+  roster: { mod: 'roster', title: 'Team season', tab: 'players' },
   mock: { mod: 'draft', title: 'Mock Draft', tab: 'mock', foot: false },
   board: { mod: 'board', title: 'Big Board', tab: 'board' },
   mine: { mod: 'mine', title: 'My Board', tab: 'mine' },
@@ -70,7 +71,7 @@ function parse(hash = location.hash) {
   const [name, ...rest] = s.split('/');
   const arg = rest.join('/') || undefined;
   if (name === 'player' && arg) return { name, arg, key: `player/${arg}` };
-  if (!ROUTES[name] || ((name === 'team' || name === 'history') && !arg)) return { name: 'home', key: 'home' };
+  if (!ROUTES[name] || (['team', 'history', 'roster'].includes(name) && !arg)) return { name: 'home', key: 'home' };
   return { name, arg, key: arg ? `${name}/${arg}` : name };
 }
 

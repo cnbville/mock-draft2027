@@ -7,7 +7,7 @@ import { roomColors, teamArt } from '../ui/art.js';
 import { loadTracker, history, mainGroup, posLabel, totals, LEVELS } from '../tracker.js';
 import { loadDrafts, pickText } from '../past-drafts.js';
 import { loadCombine } from '../combine.js';
-import { mark, cell, teamOf, homeOf } from '../ui/tracker-parts.js';
+import { mark, cell, teamOf, homeOf, teamLink } from '../ui/tracker-parts.js';
 import { nextFact } from '../ui/game-parts.js';
 import { combineBlock } from '../ui/combine-parts.js';
 import { cmpBtn, initCompareBar } from '../ui/compare-bar.js';
@@ -77,7 +77,7 @@ function draw(el, D, T, p, seasons, offs, past, tested) {
           said ? ['2027 draft', h`<span title="${said}">${status === 'in' ? 'Enters' : 'Plays on in college'}</span>`] : '', nextFact(D, prospect)].filter(Boolean))}
         <div class="actions">${followBtn(p.id, p.name)}${cmpBtn(p.id, p.name)}${prospect ? h`<a class="btn small glass" href="#player/${prospect.id}">2027 draft page</a>` : ''}${exportBtn('glass')}<a class="btn small glass" href="#players">All players</a></div></div></header>
     <div class="page tk-hist">
-      <section><h3>Where he played</h3><ol class="tk-path">${stops.map(s => h`<li>${mark(T, s.lg, s.f, 40)}<span><b>${teamOf(T, s.lg, s.f)?.name ?? 'Unknown'}</b><small>${s.from === s.to ? s.from : `${s.from}-${s.to}`} · ${LEVELS[s.lg]}</small></span></li>`)}</ol>
+      <section><h3>Where he played</h3><ol class="tk-path">${stops.map(s => h`<li>${teamLink(T, s.lg, s.to, s.f, h`${mark(T, s.lg, s.f, 40)}<span><b>${teamOf(T, s.lg, s.f)?.name ?? 'Unknown'}</b><small>${s.from === s.to ? s.from : `${s.from}-${s.to}`} · ${LEVELS[s.lg]}</small></span>`)}</li>`)}</ol>
         ${said ? h`<p class="note">${status === 'in' ? 'He enters the 2027 draft' : 'He plays another college season and is not in the 2027 draft'}. ${said}.</p>` : ''}
         ${stars.length ? h`<p class="note">All-star games: ${stars.join(', ')}. PFF adds the all-star game to that season's totals.</p>` : ''}</section>
       ${tested ? combineBlock(tested) : ''}
@@ -89,7 +89,7 @@ function draw(el, D, T, p, seasons, offs, past, tested) {
   const drawSeasons = () => {
     const cols = T.meta.groups[group].cols;
     const rows = seasons.filter(s => s.line.s[group]);
-    const line = s => h`<tr class="${s.line.only ? 'tk-star' : ''}"><td class="l"><button type="button" class="tk-year" data-season="${s.lg}${s.season}" title="See ${s.season} up close">${s.season}</button></td><td class="l">${names(T, s)}${s.line.only ? ' (all-star game)' : ''}</td><td class="l">${LEVELS[s.lg]}</td><td class="l">${posLabel(s.line.pos)}</td><td>${s.line.g}</td>
+    const line = s => h`<tr class="${s.line.only ? 'tk-star' : ''}"><td class="l"><button type="button" class="tk-year" data-season="${s.lg}${s.season}" title="See ${s.season} up close">${s.season}</button></td><td class="l">${s.line.t.map((f, i) => h`${i ? ', ' : ''}${teamLink(T, s.lg, s.season, f, h`<b>${teamOf(T, s.lg, f)?.name ?? 'Unknown'}</b>`)}`)}${s.line.only ? ' (all-star game)' : ''}</td><td class="l">${LEVELS[s.lg]}</td><td class="l">${posLabel(s.line.pos)}</td><td>${s.line.g}</td>
       ${cols.map(([k, , , d], i) => h`<td>${cell(k, s.line.s[group][i], d)}</td>`)}</tr>`;
     const sum = (label, list) => {
       if (list.length < 2) return '';

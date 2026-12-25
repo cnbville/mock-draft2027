@@ -18,14 +18,16 @@ const D = window.__md27;
 const { loadTracker } = await import('/js/tracker.js');
 const { store } = await import('/js/store.js');
 const { photos } = await import('/js/platform.js');
+const { address, newestOf } = await import('/js/team-season.js');
 const T = await loadTracker();
 out.data = { opensOn: location.hash, pill: $('#datapill span').textContent, class: D.class_built, prospects: D.prospects.length, players: T?.index.length, seasons: T?.meta.seasons.length,
   standings: D.teams.standings?.source, folder: window.__TRACKER__.folder };
 
 const pro = D.prospects[0].id, four = T.index.slice(0, 4).map(p => p.id);
+const season = (kind, name) => { const t = newestOf(T, kind, name); return `roster/${t ? address(t) : 'none'}`; };
 for (const [name, hash] of Object.entries({
   players: 'players', history: `history/${four[0]}`, compare: `compare/${four}`, home: 'home', watch: 'watch', board: 'board', prospect: `player/${pro}`, mock: 'mock',
-  mine: 'mine', teams: 'teams', team: 'team/DAL', standings: 'standings', about: 'about' })) {
+  mine: 'mine', teams: 'teams', team: 'team/DAL', standings: 'standings', about: 'about', college: season('ncaa', 'Ohio State'), pros: season('nfl', 'Cowboys') })) {
   const errors = window.__errors.length;
   location.hash = hash;
   const box = () => $(name === 'prospect' ? '.v-player' : '#view > section');

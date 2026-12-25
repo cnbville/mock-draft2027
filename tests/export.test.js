@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { inflateRawSync } from 'node:zlib';
 import { workbook, crc32, letters } from '../app/js/xlsx.js';
-import { playersFile, statsFile, gamesFile, latestFile, historyFile, compareFile, draftsFile, combineFile, fileName } from '../app/js/export.js';
+import { playersFile, statsFile, gamesFile, latestFile, historyFile, compareFile, draftsFile, combineFile, rosterFile, fileName } from '../app/js/export.js';
 import { record } from '../app/js/tracker.js';
 
 // Opens an .xlsx again: {file path: text}. Every size, offset and checksum in the zip has to be right for this to work.
@@ -104,6 +104,17 @@ test('export: the combine as a table, and on its own sheet in a history', () => 
   assert.deepEqual(sheet.rows[2], ['40-yard dash', { v: 4.21, type: 2 }, 'seconds', 99]);
   assert.equal(sheet.rows.length, 6);
   for (const label of ['40-yard dash', 'Athletic score', 'Percentile']) assert.ok(sheets.at(-1).rows.some(r => r[0] === label), label);
+});
+test('export: a team season with its players, games and units', () => {
+  const v = { grade: 80.1, tgt: 90, rec: 60, yds: 900, yprr: 2.25 }, him = { id: 5, who: p, pos: 'WR', g: 12, snaps: 700, nth: '2nd season', from: 'from Texas', to: 'Drafted No. 5, Broncos', by: { rec: v } };
+  const line = { id: 5, pos: 'WR', grade: 91.2, snaps: 60 }, game = { w: 1, opp: 4, home: 1, day: '2025-08-30', us: 14, them: 7, best: { off: line, def: null } };
+  const [list, games, units, about] = rosterFile(T, { name: 'Ohio State', at: { lg: 'fbs', season: 2025, team: 1 }, won: '1-0', conf: [2014, 'Big Ten', 2], parts: [{ title: 'Wide receivers', list: [him] }], games: [game], units: [{ key: 'rec', value: 74.25, n: 3, of: 136 }] }, { rec: 'Receiving' });
+  const row = Object.fromEntries(headings(list).map((k, i) => [k, list.rows[0][i]]));
+  assert.deepEqual([row['Part of the team'], row.Player, row.Snaps, row.Before, row['What came next'], row['Receiving: Yards'], row['PFF player id']], ['Wide receivers', 'Al Pha', 700, 'Texas', 'Drafted No. 5, Broncos', 900, 5]);
+  assert.ok([list, games, units].every(s => s.rows.every(r => r.length === s.cols.length)));
+  assert.deepEqual(games.rows[0].slice(1), ['2025-08-30', 'Week 1', 'Home', 'Texas', 14, 7, 'Al Pha', 91.2, null, null]);
+  assert.deepEqual(units.rows, [['Receiving', 74.25, 3, 136]]);
+  for (const label of ['Team', 'What came next', 'Best on offense', 'Place']) assert.ok(about.rows.some(r => r[0] === label && r[1]), label);
 });
 test('export: a comparison is the table on screen', () => {
   const rows = [{ col: groups.rec.cols[3], game: true, dec: 2, values: [83.3333, null], pct: [91, null] }, { col: groups.rec.cols[5], dec: 2, values: [2.5, 1.33], pct: [97, null] }];

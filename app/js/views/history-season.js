@@ -8,7 +8,7 @@ import { standing, sample, isCount } from '../compare.js';
 import { alike, profile } from '../similar.js';
 import { against, strongWords } from '../splits.js';
 import { pickText } from '../past-drafts.js';
-import { mark, cell, teamOf } from '../ui/tracker-parts.js';
+import { mark, cell, teamOf, teamLink } from '../ui/tracker-parts.js';
 
 const RANKS = 10, FIRST = 8, MORE = 12, CLOSEST = 20;
 const short = name => name.replace(/ \(.*\)$/, '');
@@ -59,7 +59,7 @@ export function upClose(host, { T, D, p, past, seasons, names }) {
     stats.innerHTML = String(h`${drawn.map(c => h`<option value="${c[0]}" ${c[0] === stat ? raw('selected') : ''}>${short(c[2])}</option>`)}`);
     table.innerHTML = String(h`<table><thead><tr><th class="l">Date</th><th class="l">Week</th><th class="l">Opponent</th><th class="l">Result</th>${cols.map(c => h`<th data-tip="${group}.${c[0]}" data-tip-name="${c[2]}">${c[1]}</th>`)}</tr></thead>
       <tbody>${rows.map(([wk, , opp, home, day, us, them, st]) => h`<tr><td class="l">${day ? date(day) : ''}</td><td class="l">${weekLabel(at.lg, wk)}</td>
-        <td class="l"><span class="tk-opp">${opp ? mark(T, at.lg, opp, 24) : ''}${opp ? `${home ? 'vs' : 'at'} ${teamOf(T, at.lg, opp)?.name ?? 'Unknown'}` : 'Unknown'}</span></td><td class="l">${result(us, them)}</td>
+        <td class="l">${opp ? teamLink(T, at.lg, at.season, opp, h`${mark(T, at.lg, opp, 24)}<b>${home ? 'vs' : 'at'} ${teamOf(T, at.lg, opp)?.name ?? 'Unknown'}</b>`) : 'Unknown'}</td><td class="l">${result(us, them)}</td>
         ${cols.map(([k, , , d], i) => h`<td>${cell(k, st[group][i], d)}</td>`)}</tr>`)}</tbody></table>`);
     drawChart();
   }

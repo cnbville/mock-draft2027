@@ -7,6 +7,7 @@ import { loadTracker, search, near, leaders, applyFilters, sortRows, history, se
   singleGames, latest, whereTest, nthTest, NTH, conferences, confOf, confLabel, statOf, LEVELS, LGS, POS_LIST, START, GAME_START, lowGood } from '../tracker.js';
 import { isCount } from '../compare.js';
 import { mark, homeOf, head, span, levelText, cell, teamOf, didLine } from '../ui/tracker-parts.js';
+import { address, newestOf } from '../team-season.js';
 import { cmpBtn, initCompareBar } from '../ui/compare-bar.js';
 import { playersFile, statsFile, gamesFile, latestFile, draftsFile, combineFile, fileName } from '../export.js';
 import { loadCombine, TESTS, LOW, show } from '../combine.js';
@@ -67,6 +68,8 @@ const drafted = past => past && (p => { const k = past.of(p); return k === 'none
 const ANY = { list: '', pos: '', level: '', season: '', nth: '', school: '', conf: '', drafted: '' };
 // The next visit to Find a player looks for this name among everybody
 export const openNames = q => { Object.assign(state, { q, ...ANY }); keep(); };
+// The same for everybody who ever played for a team
+export const openTeam = (school, level) => { Object.assign(state, { q: '', ...ANY, school, level }); keep(); };
 // The next visit to Past drafts opens that year's draft
 export const openDraft = year => { Object.assign(state, { dview: '', dyear: String(year), dround: '', dpos: '', dteam: '', dcollege: '', dsort: 'no', ddir: 1 }); keep(); };
 // The same for that year's combine
@@ -126,7 +129,7 @@ function names(el, T, alive, past, board) {
       <label><span class="label">Played in</span><select class="select" data-k="season">${option('', 'Any season', state.season)}${years.map(y => option(y, y, state.season))}</select></label>
       ${nthField('nth')}${teamField('school')}${confField(T, state.level, state.season, 'conf')}${past ? draftField('drafted') : ''}
       <label><span class="label">Order</span><select class="select" data-k="order">${ORDER.map(([v, l]) => option(v, l, state.order))}</select></label>
-    </div>${bar()}<div class="tk-list"></div>`);
+    </div>${bar(h`<span data-teams></span>`)}<div class="tk-list"></div>`);
   const order = orders(board.at), says = () => ORDER.find(([v]) => v === state.order)[2];
   let shown = PAGE, timer = null, hits = [];
   // Nothing found: say where the player or team is, if the filters are what hides him
@@ -146,10 +149,13 @@ function names(el, T, alive, past, board) {
     const all = search(only ? T.index.filter(p => only.has(p.id)) : T.index, o, T.meta.teams, order[o.order]);
     return (past && o.drafted) || nth ? all.filter(p => (!nth || nth(p, lg, o.season)) && (!past || fits(past.of(p), o.drafted))) : all;
   };
+  // A whole team's name in the team field: its page is one click away
+  const teamsNamed = () => (state.school ? ['ncaa', 'nfl'].filter(k => state.level === '' || (k === 'nfl') === (state.level === 'nfl')).map(k => newestOf(T, k, state.school)).filter(Boolean) : []);
   const draw = () => {
     keep();
     hits = found(state);
     el.querySelector('[data-export]').disabled = !hits.length;
+    el.querySelector('[data-teams]').innerHTML = String(h`${teamsNamed().map(t => h`<a class="btn small ghost" href="#roster/${address(t)}">${teamOf(T, t.lg, t.team).name}, season by season</a>`)}`);
     el.querySelector('.tk-count').textContent = `${plural(hits.length, 'player')}. ${state.q ? 'The best name matches come first. Within them: ' : ''}${state.q ? says().replace(/^[A-Z](?=[a-z])/, c => c.toLowerCase()) : says()}`;
     el.querySelector('.tk-list').innerHTML = String(hits.length ? h`${hits.slice(0, shown).map(p => {
       const w = homeOf(p), no = board.at(p.id);

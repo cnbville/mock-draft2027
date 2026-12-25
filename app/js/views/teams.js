@@ -19,7 +19,8 @@ import { fromPff } from '../stats.js';
 import { buildPicks, needsOf } from '../draft.js';
 import { needBar, nick } from '../ui/draft-parts.js';
 import { loadDrafts } from '../past-drafts.js';
-import { posLabel } from '../tracker.js';
+import { posLabel, loadTracker } from '../tracker.js';
+import { address, newestOf } from '../team-season.js';
 import { shared } from './shared.js';
 import { standingsBar, wireRefresh } from './standings.js';
 
@@ -298,7 +299,7 @@ function teamPage(el, D, t) {
   const r1 = picks.filter(p => p.round === 1);
   const firstText = first ? `${rank(first.overall)}${first.round > 1 ? `, round ${first.round}` : ''}` : dash;
 
-  let past = null;
+  let past = null, season = null;      // season: his newest one in the player tracker
   const render = () => {
     el.innerHTML = String(h`<div class="room" aria-hidden="true"><i></i><i></i><i></i></div>
     <div class="page below-top">
@@ -319,6 +320,7 @@ function teamPage(el, D, t) {
           <div class="actions">
             <a class="btn primary" href="#mock/${t}">${icon('play')}Draft as the ${a.nick}</a>
             <a class="btn glass" href="#sims">${icon('dice')}Simulations</a>
+            ${season ? h`<a class="btn glass" href="#roster/${address(season)}">Players and grades ${season.season}</a>` : ''}
           </div>
         </div>
       </header>
@@ -379,6 +381,10 @@ function teamPage(el, D, t) {
     if (!(past = got) || !el.isConnected) return;
     el.querySelector('.tm-past').innerHTML = String(lastDrafts(past, t));
     el.querySelector('#tmPast').hidden = false;
+  });
+  loadTracker().catch(() => null).then(T => {
+    if (!(season = T && newestOf(T, 'nfl', a.nick)) || !el.isConnected) return;
+    el.querySelector('.tm-hero .actions').insertAdjacentHTML('beforeend', String(h`<a class="btn glass" href="#roster/${address(season)}">Players and grades ${season.season}</a>`));
   });
 
   // re-render the "most likely first pick" block when a simulation run finishes

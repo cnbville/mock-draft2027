@@ -1,7 +1,7 @@
 // What goes into the Excel files of the player tracker: every row of a list, not only the rows on screen, and a sheet that says
 // what each column means and where it comes from. Pure (tests/export.test.js); ui/export.js has the button and saves the file.
 //
-//   playersFile(T, list, facts, drafted, at) / statsFile(T, group, rows, facts, {at, per}) / gamesFile(T, group, rows, facts, {at}) / latestFile(T, rows, facts, {at, diff}) / historyFile(T, p, seasons, groups, tested) / compareFile(T, table) / draftsFile(T, rows, facts) / combineFile(T, rows, facts)
+//   playersFile(T, list, facts, drafted, at) / statsFile(T, group, rows, facts, {at, per}) / gamesFile(T, group, rows, facts, {at}) / latestFile(T, rows, facts, {at, diff}) / historyFile(T, p, seasons, groups, tested) / compareFile(T, table) / draftsFile(T, rows, facts) / combineFile(T, rows, facts) / rosterFile(T, team, units)
 //     -> [sheets] for xlsx.js workbook().   facts: [[label, text]] about the list, such as its filters
 import { find } from './ui/glossary.js';
 import { isCount } from './compare.js';
@@ -151,6 +151,22 @@ export function combineFile(T, rows, facts = []) {
     ...TESTS.map(([k, label]) => of(k, `${label}, ${UNIT[k]}`, 11, DEC[k] ?? 0)), ...TESTS.map(([k, label]) => ({ ...of('percentile', `${label}, percentile`, 11, 0) })), COL.id];
   return [{ name: 'Combine', cols, rows: rows.map(k => [k.year, k.name, posLabel(k.pos), k.college, k.round, k.no || null, k.club, k.score, ...TESTS.map(([t]) => k.v[t]), ...TESTS.map(([t]) => k.pct[t] ?? null), k.id || null]) },
     about(T, [['Players', rows.length], ...facts], cols)];
+}
+
+// One team's season. data: teamSeason() with name, at, won and parts [{title, list}]; units: the names of its units
+const MORE = [['off', 'grade'], ['def', 'grade'], ['pass', 'grade'], ['rush', 'grade'], ['rec', 'grade'], ['block', 'pb_grade'], ['block', 'rb_grade'], ['def', 'rd_grade'], ['def', 'pr_grade'], ['def', 'cov_grade'], ['pass', 'yds'], ['pass', 'td'], ['pass', 'int'], ['rush', 'att'], ['rush', 'yds'], ['rush', 'td'],
+  ['rec', 'tgt'], ['rec', 'rec'], ['rec', 'yds'], ['rec', 'td'], ['rec', 'yprr'], ['block', 'prs'], ['block', 'sk'], ['def', 'solo'], ['def', 'stop'], ['def', 'prs'], ['def', 'sk'], ['def', 'int'], ['def', 'pbu'], ['kick', 'fg_pct'], ['punt', 'net']];
+export function rosterFile(T, { name, at: { lg, season }, won, conf: c, parts, games, units }, names) {
+  const stats = MORE.map(([g, k]) => [g, k, T.meta.groups[g]?.cols.find(x => x[0] === k)]).filter(([, , x]) => x), next = find('team.next');
+  const cols = [{ label: 'Part of the team', width: 24 }, COL.player, COL.pos, COL.games, { label: 'Snaps', width: 9, type: 0, means: 'His snaps on the side of the ball he played most.', src: 'Published by PFF' }, { label: 'His season', width: 12 }, { label: 'Before', width: 24 }, { label: 'What came next', width: 32, means: next.text, src: next.src },
+    ...stats.map(([g, , x]) => ({ ...statCol(g, x), label: `${T.meta.groups[g].label}: ${x[2]}` })), COL.id];
+  const of = (key, label, width, type) => ({ label, width, type, means: find(key).text, src: find(key).src }), game = [COL.season, { label: 'Date', width: 11, type: 'date' }, { label: 'Week', width: 12 }, { label: 'Home or away', width: 11 }, { label: 'Opponent', width: 24 }, { label: 'Points', width: 8, type: 0 }, { label: 'Points against', width: 9, type: 0 },
+    of('team.best', 'Best on offense', 25), { label: 'His grade', width: 9, type: 1 }, { label: 'Best on defense', width: 25 }, { label: 'His grade', width: 9, type: 1 }], who = l => [l ? T.byId.get(l.id)?.name ?? '' : null, l?.grade ?? null];
+  const unit = [{ label: 'Unit', width: 20 }, { label: 'Average grade', width: 10, type: 1, means: 'The average PFF grade of its players, each counted by how much he played.', src: 'Computed from your PFF files' }, of('unit.place', 'Place', 8, 0), { label: 'Teams', width: 8, type: 0 }];
+  return [{ name: 'Players', cols, rows: parts.flatMap(x => x.list.map(p => [x.title, p.who.name, posLabel(p.pos), p.g, p.snaps || null, p.nth, p.from.replace(/^from /, ''), p.to, ...stats.map(([g, k]) => p.by[g]?.[k] ?? null), p.id])) },
+    { name: 'Games', cols: game, filter: false, rows: games.map(g => [season, g.day, weekLabel(lg, g.w), g.home ? 'Home' : 'Away', team(T, lg, g.opp)?.name ?? 'Unknown', g.us, g.them, ...who(g.best.off), ...who(g.best.def)]) },
+    { name: 'Units', cols: unit, filter: false, rows: units.map(u => [names[u.key], u.value, u.n, u.of]) },
+    about(T, [['Team', name], ['Season', season], ['Level', LEVELS[lg]], ['Conference', confLabel(c?.[1])], ['Record', won]], [...cols, ...game, ...unit])];
 }
 
 // The comparison on screen. table: {group, players: [{name, when, place}], rows: [{col, dec, values, pct, game}]}

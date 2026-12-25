@@ -41,6 +41,15 @@ On a player's page, under Season by season (Claude's idea, 2026-12-25): what his
 - How the match works (`app/js/similar.js`, tested): every stat counts as its distance from the average at his position in that season, so 2014 and 2026 compare. Then his grades weigh 30%, rates 26%, role 18%, workload 10%, career season 6%, conference 4% (size 6% in the NFL). Two numbers never count as more than three standard deviations apart. All of it is in `TUNING`.
 - Size is left out for college seasons on purpose: it is only known for players who reached the NFL, so it would favor them and make every list look too good.
 
+## A team's season
+One page for a college or NFL team in one season (Claude's idea, 2026-12-25), `#roster/fbs2026.194`: level, season, PFF team id. The team names on a player's history open it. It is also in the search at the top of the window, in Find a player when you type a whole team name, on an NFL team's page, and in Games to watch.
+- **How good each unit was**: the average PFF grade of its players, each counted by his plays (dropbacks, carries, routes, pass-blocking snaps, ...), and its place among all teams of that level. Teams with less than a fifth of the most plays in the files do not count. Opponents are not taken into account.
+- **Players** by position with snaps, grade and the stats of that position. Whoever played less than a tenth of the most snaps on his side of the ball stands behind a button. Under the name: his how-many-th season it was, and where he came from.
+- **The year after**: drafted, undrafted, at another school or team, still there, or back later. For the newest college season: who enters the 2027 draft and his place on the board.
+- **Games** with the result and the best grade on each side of the ball (20 snaps or more). The record is counted from these games. NFL playoff games stand apart.
+- A player traded during the season is on both teams' pages with his numbers for the whole season, because PFF's season files have one row for him.
+- Logic: `app/js/team-season.js`, screen: `app/js/views/roster.js`, tests: `tests/team-season.test.js`.
+
 ## Past drafts
 Cain asked for a "complete history" and a "secondary player data searcher" (2026-12-24). PFF's files don't say where a player was drafted, so this comes from nflverse (Claude's idea, 2026-12-25).
 - **Data**: `pipeline/draft_history.py` writes `app/data/past-drafts.json`: every pick since 2006 (and earlier ones of players who still played then) with games, seasons as the starter, Pro Bowls, All-Pro teams and career value (published by Pro Football Reference), and the birth date, size and ESPN id of 12,555 NFL players. The supplemental drafts are added by hand; the last one was in 2019 ([list](https://en.wikipedia.org/wiki/List_of_NFL_supplemental_draft_picks)).

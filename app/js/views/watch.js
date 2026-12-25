@@ -10,6 +10,7 @@ import { field, sitsOut, refreshCollege, TOP } from '../college-games.js';
 import { watchFile } from '../class-export.js';
 import { fileName } from '../export.js';
 import { loadTracker } from '../tracker.js';
+import { address, newestOf } from '../team-season.js';
 import { store } from '../store.js';
 import { tabs } from './players.js';
 
@@ -48,6 +49,9 @@ export function view(el, D, arg) {
     return { F, games, stars, later: state.list || state.pos ? [] : F.later };      // nobody knows who plays in those
   }
 
+  // The school's season in the tracker, when that is open
+  const seasons = new Map(), season = s => { if (T && !seasons.has(s)) seasons.set(s, newestOf(T, 'ncaa', s)); return seasons.get(s); };
+  const schoolName = s => (season(s) ? h`<b><a href="#roster/${address(season(s))}">${s}</a></b>` : h`<b>${s}</b>`);
   const person = (p, x) => h`<li class="${x?.out ? 'out' : ''}"><a href="#player/${p.id}"><i data-tip="board rank">${p.board_rank}</i><b>${p.name}</b><small title="${posName(p.group)}">${p.group}</small></a>${outTag(x)}</li>`;
   function card(g) {
     const key = g.game ?? g.home, all = open.has(key), day = dayOf(g), sides = g.sides ?? [0, 1].map(i => ({ players: g.players.slice(0, all ? undefined : 2 * SHOWN).filter((p, n, a) => (n < Math.ceil(a.length / 2)) === !i) }));
@@ -55,7 +59,7 @@ export function view(el, D, arg) {
     return h`<article class="gm-game surface" data-game="${key}" style="${raw(g.home ? schoolStyle(g.home) : '')}">
       <header><p class="gm-when"><b>${g.sides && state.order === 'day' ? timeOf(g) : `${dayLong(day)}${g.at || g.tbd ? `, ${timeOf(g)}` : ''}`}</b>${roundPill(g)}</p><h3>${gameName(g)}</h3>
         <p class="note">${[g.where, g.sides ? h`<span data-tip="top 100 who play">${topText(g)}</span>` : `${plural(count, 'player')} accepted the invitation`].filter(Boolean).map((x, i) => h`${i ? ' · ' : ''}${x}`)}</p></header>
-      <div class="gm-sides">${sides.map(s => h`<div>${s.school ? h`<p class="gm-school">${schoolLogo(s.school, 34)}<b>${s.school}</b><small>${s.players.length ? plural(s.players.length, 'prospect') : 'No one in the class'}</small></p>` : ''}<ol>${g.sides ? (all ? s.players : s.players.slice(0, SHOWN)).map(p => person(p, sitsOut(D, p))) : s.players.map(p => person(p))}</ol></div>`)}</div>
+      <div class="gm-sides">${sides.map(s => h`<div>${s.school ? h`<p class="gm-school">${schoolLogo(s.school, 34)}${schoolName(s.school)}<small>${s.players.length ? plural(s.players.length, 'prospect') : 'No one in the class'}</small></p>` : ''}<ol>${g.sides ? (all ? s.players : s.players.slice(0, SHOWN)).map(p => person(p, sitsOut(D, p))) : s.players.map(p => person(p))}</ol></div>`)}</div>
       ${more ? h`<button type="button" class="btn small ghost" data-all="${key}" aria-expanded="${String(all)}">${all ? 'Show fewer' : `Show all ${count}`}</button>` : ''}</article>`;
   }
 

@@ -3,6 +3,7 @@ import { h } from './dom.js';
 import { logo, schoolLogo, schoolArt, teamArt, monogram, lightPair } from './art.js';
 import { num, dash } from './fmt.js';
 import { LEVELS, posLabel, sayOf } from '../tracker.js';
+import { address, levelOf } from '../team-season.js';
 
 const isGrade = k => k === 'grade' || k.endsWith('_grade');
 const band = v => (v >= 80 ? 'g-hi' : v >= 70 ? 'g-ok' : v >= 60 ? '' : 'g-lo');
@@ -20,6 +21,8 @@ export function mark(T, lg, f, size = 30) {
   const [a, b] = lightPair(t?.c1, t?.c2);
   return h`<span class="logo school" style="--s:${size}px;--lc1:${a};--lc2:${b}" role="img" aria-label="${t?.name ?? 'Unknown team'}"><span class="mono" aria-hidden="true">${monogram(t?.name)}</span></span>`;
 }
+// A link to that team's season. An all-star team has none
+export const teamLink = (T, lg, season, f, inner) => (teamOf(T, lg, f) && !teamOf(T, lg, f).star ? h`<a class="tk-team" href="#roster/${address({ lg: levelOf(T, lg, season, f), season, team: f })}">${inner}</a>` : inner);
 // The newest place he played: NFL team if he has one, else his school
 export const homeOf = p => (p.pro.length ? { lg: 'nfl', f: p.nfl } : { lg: 'fbs', f: p.team });
 export const levelText = p => [p.fbs.length && LEVELS.fbs, p.fcs.length && LEVELS.fcs, p.pro.length && LEVELS.nfl].filter(Boolean).join(', ');
