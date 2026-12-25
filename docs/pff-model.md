@@ -51,25 +51,25 @@ It is fitted on what happened to the players on three public boards from the end
 - `p_drafted` and `exp_pick` in the data are still the model alone. The model rank and the draft AI use them. `p_taken` and `mid_pick` are what the app shows.
 
 ## The AI teams
-Weights fitted again on this model (`tools/fit_pick_model.mjs --final`), last on 2026-12-25. First on 2020, 2021 and 2023, tested on 2024-2026: -4.241 per pick, against -4.286 for board and position only. Then on all six drafts for the version that ships. What a roster needs starts from all 17 drafts since 2010 (`pipeline/needs_model.py --pff`), with the PFF grades of the starters. A team that already took a player at a position is less likely to take another (`again|<group>`).
+Weights fitted again on this model (`tools/fit_pick_model.mjs --final`), last on 2026-12-25, after four past players who were in the drafts twice were put right (`docs/ai-design.md`, "The second round"). First on 2020, 2021 and 2023, tested on 2024-2026: -4.237 per pick, against -4.278 for board and position only. Then on all six drafts for the version that ships. What a roster needs starts from all 17 drafts since 2010 (`pipeline/needs_model.py --pff`), with the PFF grades of the starters. A team that already took a player at a position is less likely to take another (`again|<group>`).
 
 Backtest with the test version, 200 simulations each (computed; real number in brackets):
 
 | | 2024 | 2025 | 2026 |
 |---|---|---|---|
-| Round 1 players hit, one sim | 25.0 | 23.6 | 24.7 |
-| Right team, one sim | 2.8 | 1.7 | 2.7 |
-| Quarterbacks in round 1 | 5.0 (6) | 2.6 (2) | 1.8 (2) |
-| Reaches of 30+ spots | 19.4 (19) | 18.6 (19) | 20.9 (24) |
-| Falls of 30+ spots | 3.5 (2) | 3.5 (5) | 3.5 (4) |
-| Trades | 33.4 (29) | 34.2 (35) | 32.0 (42) |
-| Real pick inside the 80% range, round 1 | 78% | 75% | 81% |
+| Round 1 players hit, one sim | 25.2 | 23.7 | 24.9 |
+| Right team, one sim | 3.2 | 1.7 | 2.8 |
+| Quarterbacks in round 1 | 4.9 (6) | 2.5 (2) | 1.8 (2) |
+| Reaches of 30+ spots | 21.8 (19) | 20.9 (17) | 22.3 (23) |
+| Falls of 30+ spots | 4.1 (2) | 4.4 (5) | 4.3 (3) |
+| Trades | 33.2 (29) | 33.4 (35) | 32.0 (42) |
+| Real pick inside the 80% range, round 1 | 75% | 69% | 72% |
 
 - The old AI had 24 to 27 reaches and 6 to 7 falls.
 - The ranges are a bit narrow. More noise fixes that but brings back the extra reaches (25 at 1.3 times the noise), so the setting stays and the app says so.
 - Every one of the 100 testable real trades is still accepted or countered when you offer it.
 - Calls to you: about 8 before pick 64 for one test team. It was about 30, because every team shopping its pick called.
-- **2027 by position** (240 test drafts on 2026-12-24, still with the October boards; real yearly average since 2015 in brackets): QB 14.0 (11.4), RB 17.4 (21.4), WR 32.3 (32.8), TE 14.9 (15.2), CB 30.1 (35.8), LB 21.3 (22.1), K 1.8 (1.8), P 1.8 (2.0), LS 0.6 (0.8). The offensive line gets 46 (44).
+- **2027 by position** (150 test drafts on 2026-12-25; real yearly average since 2015 in brackets): QB 13.6 (11.4), RB 16.3 (21.4), WR 29.0 (32.8), TE 14.5 (15.2), CB 28.6 (35.8), LB 25.9 (22.1), K 2.1 (1.8), P 2.2 (2.0), LS 0.8 (0.8). The offensive line gets 47 (44).
 - **Quarterbacks**: 5.0 of the 14.0 go in round 1, against 3.3 in real drafts. That comes from the class: the October boards put eight in the top 40. On the 2020 and 2023-2026 drafts the AI takes 13.2 where teams took 12.4. The boards of January and April decide it.
 
 ## Once a year, after the draft

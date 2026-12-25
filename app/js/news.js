@@ -10,8 +10,8 @@ export const NEWS = [{
     ['Mock draft', [
       ['Round 1 looks like a real one', 'How good a player is counts for more. A team without a quarterback takes him first, and a top guard hardly falls behind tight ends ranked below him.', '#mock'],
       ['Safeties go earlier', 'They count for more in round 1. The best ones can still slide a few places, as in real drafts.', '#mock'],
-      ['Fewer picks nobody understands', 'In round 1 a team no longer takes somebody from far down its own list, such as a quarterback a year after it drafted one.', '#mock'],
-      ['Good players don\'t last as long', 'Players from the first 100 of the class who are still there after pick 200: about two a draft, four before. In real drafts it is one or two.', '#mock'],
+      ['Fewer picks nobody understands', 'In round 1 a team no longer takes somebody from far down its own list, such as a quarterback a year after it drafted one. Two players at one position are rare too.', '#mock'],
+      ['Good players don\'t last as long', 'About two players from the first 100 of the class are still there after pick 200. In real drafts it is one or two.', '#mock'],
     ]],
   ],
 }, {

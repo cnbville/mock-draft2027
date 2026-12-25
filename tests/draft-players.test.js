@@ -118,6 +118,19 @@ test('who is at the top of the boards goes early, and safeties get their lift in
   assert.deepEqual(['pos|S|0', 'pos|CB|r1', 'pos|QB|r1'].map(more), [0, 0, 0]);
 });
 
+test('a team with several first-round picks hardly takes a position twice there', () => {
+  const S = draft({ seed: 1 });
+  for (const g of ['DT', 'EDGE', 'CB']) assert.ok(Math.abs(S.took[g][1][0] - S.took[g][2][0] - D.TUNING.againFirst) < 1e-9);     // round 1 against round 2
+  let several = 0, twice = 0;           // 3 of the 103 such teams since 2000 did (computed)
+  for (let seed = 1; seed < 25; seed++) {
+    const st = draft({ seed }), by = {};
+    D.advance(st, { stopAtUser: false, until: 33 });
+    for (const p of st.picks.slice(0, 32)) (by[p.owner] ??= []).push(prospects[p.player].group);
+    for (const g of Object.values(by)) if (g.length > 1) { several++; twice += new Set(g).size < g.length; }
+  }
+  assert.ok(several > 60 && twice <= 0.07 * several, `${twice} of ${several}`);
+});
+
 test('a calmer day: with the same luck nobody further down the list goes, and it changes nothing about trades', () => {
   let other = 0;
   for (let seed = 1; seed < 40; seed++) {

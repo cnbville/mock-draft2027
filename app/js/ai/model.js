@@ -55,7 +55,7 @@ export function featureNames() {
   }
   for (const r of QB_ROUNDS) out.push(`qb|${r}`);
   for (const g of GROUPS) out.push(`again|${g}`);
-  out.push('talent|r1');
+  out.push('talent|r1', 'taken|r1');
   for (const g of GROUPS) out.push(`pos|${g}|r1`);
   out.push('pos|QB|top', 'recent1|r1');
   out.push('fit|dt_heavy34', 'fit|edge_light34', 'fit|ol_heavy_gap', 'fit|ol_ath_zone', 'fit|cb_speed_man',
@@ -168,7 +168,7 @@ export function compile(model) {
   const w = new Float64Array(names.length);
   for (const [n, v] of Object.entries(model.weights ?? {})) if (n in idx) w[idx[n]] = v;
   const by = f => BUCKETS.map((_, b) => idx[`${f}|${b}`]);
-  const at = { talent: by('talent'), offboard: by('offboard'), taken: by('taken'), run: by('run'), scarce: by('scarce'), talent1: idx['talent|r1'],
+  const at = { talent: by('talent'), offboard: by('offboard'), taken: by('taken'), run: by('run'), scarce: by('scarce'), talent1: idx['talent|r1'], taken1: idx['taken|r1'],
     need: NEED_FEATURES.map(f => by(`need|${f}`)), pos: GROUPS.map(g => by(`pos|${g}`)), pos1: GROUPS.map(g => idx[`pos|${g}|r1`]), again: GROUPS.map(g => idx[`again|${g}`]) };
   return { names, idx, w, at };
 }
@@ -190,7 +190,13 @@ export function features(C, T, P, dyn, out = []) {
   put(A.run[b], dyn.run);
   put(A.scarce[b], Math.log(dyn.groupRank));
   out.push(A.pos[n][b], 1);
-  if (dyn.round === 1) { put(A.talent1, P.talent); out.push(A.pos1[n], 1); if (g === 'QB') dyn.first == null ? push('pos|QB|top', looking(T) * topOf(dyn.overall)) : dyn.taken || put(A.again[n], passedOf(dyn.overall, dyn.first)); }
+  if (dyn.round === 1) {
+    put(A.talent1, P.talent);
+    out.push(A.pos1[n], 1);
+    if (g !== 'QB') put(A.taken1, dyn.taken);
+    else if (dyn.first == null) push('pos|QB|top', looking(T) * topOf(dyn.overall));
+    else if (!dyn.taken) put(A.again[n], passedOf(dyn.overall, dyn.first));
+  }
   if (dyn.round === 1) push('recent1|r1', T.recent1[g]);
   if (g === 'QB') push(`qb|${qbRound(dyn.round)}`, T.qb[qbRound(dyn.round)]);
   const nd = T.need[g];
@@ -233,7 +239,7 @@ export function needOf(C, T, g, round) {
 // What the players a team already took at a position in this draft do to its score for another one there: [for each of them, once].
 export function tookTerms(C, g, round) {
   const w = name => C.w[C.idx[name]] ?? 0;
-  return g === 'QB' ? [QB_THIRD, w('again|QB') * QB_AGAIN[qbRound(round)] - QB_THIRD] : [w(`taken|${bucketOf(round)}`), w(`again|${g}`)];
+  return g === 'QB' ? [QB_THIRD, w('again|QB') * QB_AGAIN[qbRound(round)] - QB_THIRD] : [w(`taken|${bucketOf(round)}`) + (round === 1 ? w('taken|r1') : 0), w(`again|${g}`)];
 }
 
 // A team's needs in rounds 1 and 2, biggest first: [{ g, x }]. x: how many times as likely as an average team its roster makes it to take the

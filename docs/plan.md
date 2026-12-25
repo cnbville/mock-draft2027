@@ -183,6 +183,7 @@ Raichel tried the app on 2026-12-25 and is "pretty happy with the trading aspect
 The same day Raichel sent a draft where round 1 felt off: safeties too late, the Jets with three other players before a quarterback, a top guard behind two tight ends, a second quarterback for Las Vegas. Most of it came from one mistake: four players were in the past drafts twice, among them the third pick of 2020, so the AI had learned that a player's place on the boards says little. Fixed, and the AI learned again (version 1.2). The numbers: `docs/ai-design.md`, "The second round". Picked by Claude there, confirm later:
 - The luck of the day counts a third less in round 1, so round 1 is a bit tamer than real ones.
 - Safeties get 1.4 times the odds in round 1 and tight ends 0.74 times, on top of what the AI learned. That puts safeties between the last six drafts (hardly any in round 1) and the twelve since 2015.
+- A team hardly takes the same position twice in round 1 (3 of 103 teams have since 2000).
 
 ## Build status (2026-10-15)
 

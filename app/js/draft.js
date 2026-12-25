@@ -34,6 +34,9 @@ export const TUNING = {
   // fit's, so at 1 teams spread their picks too evenly: 7% took the same position twice with their first three (of the first 100), 50% with
   // their first six. Tuned to the drafts of 2017 to 2026: 13% and 62%.
   again: 0.75,
+  // The same position a second time in round 1, on top of that (a log, added). Of the 103 teams with two or more first-round picks since 2000, 3 did
+  // it (computed). The six drafts of the fit have too few such teams to show it: at 0 it was 4% with the free data and 6% with PFF, now 3% in both.
+  againFirst: -0.5,
   // Round 1, by position: added to the fitted weights (a log: 0.35 is 1.4 times the odds), where many more drafts than those six know better.
   // Safeties: 3 went in round 1 in the six, 17 in the twelve drafts since 2015, and the eight expert mocks for 2027 have 1.5 each. Between the two.
   // Tight ends: 12 in the twelve drafts, 1.35 a draft in tests of the six (computed; the sizes are estimated).
@@ -203,6 +206,7 @@ export function newDraft({ prospects, teams, chart, model = DEFAULT_MODEL, marke
   const declared = prospects.map(p => (allDeclare ? p.p_declare > 0 : r() < p.p_declare));      // 0: you said he stays (calls.js)
   const C = compile(model);
   for (const [name, n] of Object.entries(C.idx)) if (/^(taken|again)\|/.test(name) && name !== 'again|QB') C.w[n] *= TUNING.again;
+  C.w[C.idx['taken|r1']] += TUNING.againFirst;
   for (const [g, x] of Object.entries(TUNING.round1)) C.w[C.idx[`pos|${g}|r1`]] += x;
   // Everybody's place on the public boards among the players who are in this draft: the AI learned from boards made after the deadline.
   // The ones on no board come behind them, further back when more of the listed players entered than expected.

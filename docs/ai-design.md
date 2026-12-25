@@ -114,25 +114,26 @@ Raichel exported a draft (seed 4394, playing Detroit) and wrote: safeties go too
 | With the mistake | 3.3 times | 2.1 | 1.4 | 1.2 |
 | Now | 4.9 times | 3.3 | 2.6 | 2.3 |
 
-Raichel's examples in 400 test drafts of 2027 (free version, computed):
+Raichel's examples in 400 test drafts of 2027 (computed; Raichel's own app is the version with the PFF files):
 
-| | Version 1.1 | Now |
-|---|---|---|
-| The Jets' first pick is a quarterback | 94% | 98% |
-| The Jets have none after round 1 | 4.8% | 1.5% |
-| A guard or center from the first 20 is still there at 28, a draft | 0.41 | 0.17 |
-| The same after two tight ends ranked behind him went | 0.21 | 0.04 |
-| A running back in the first 12 | 31% | 25% |
-| Safeties in round 1, a draft | 0.7 | 0.8 |
-| Players from the first 20 still there at 29, a draft | 1.5 | 0.8 |
-| Picks 25 or more places ahead of the board in round 1, a draft | 1.3 | 0.8 |
-| Las Vegas takes a quarterback in round 1 | never | never |
+| | Free, version 1.1 | Free, now | With PFF, 1.1 | With PFF, now |
+|---|---|---|---|---|
+| The Jets' first pick is a quarterback | 94% | 98% | 95% | 95% |
+| The Jets have none after round 1 | 4.8% | 1.0% | 3.5% | 3.3% |
+| A guard or center from the first 20 is still there at 28, a draft | 0.41 | 0.18 | 0.29 | 0.21 |
+| The same after two tight ends ranked behind him went | 0.21 | 0.06 | 0.18 | 0.10 |
+| A running back in the first 12 | 31% | 25% | 18% | 14% |
+| Safeties in round 1, a draft | 0.7 | 0.8 | 1.0 | 1.2 |
+| Players from the first 20 still there at 29, a draft | 1.5 | 0.9 | 1.0 | 0.8 |
+| Picks 25 or more places ahead of the board in round 1, a draft | 1.3 | 0.8 | 1.0 | 0.8 |
+| Las Vegas takes a quarterback in round 1 | never | never | never | never |
 
 In Raichel's draft Las Vegas had Darian Mensah 12th on its list with a chance of 0.6%, and the luck of the day did the rest. With less luck in round 1 a player like that is behind the limit of `dayReach` and not in the talk any more.
 
 What was set after the new fit:
 - **The luck of the day in round 1**: 0.7 of what the fit says. The drafts of 2020 to 2026, each played with weights that never saw it, are foretold as well as with 1: 24.4 first-rounders right (24.3), 3.1 with the right team (2.9). Picks 25 or more places ahead of the board: 1.3 a draft (1.6), in real drafts 2.6. So round 1 is a bit tamer than the real one, as Raichel wants it. In rounds 2 and 3 the noise is back at 1 (it was halved): with the right weights the big reaches are as many as in real drafts by themselves.
-- **Safeties and tight ends in round 1** (`TUNING.round1`): safeties get 1.4 times the odds, tight ends 0.74 times. Of the drafts since 2015 the twelve had 17 safeties in round 1, but the six behind the weights only 3. The eight expert mocks for 2027 have 1.5 each. The AI is between them now: 1.1 a draft in tests of the six, 0.8 for 2027. Real teams do let high safeties slide (the ten best of those six drafts went at 1.4 times the pick of the test drafts), so some still last longer than their place.
+- **Safeties and tight ends in round 1** (`TUNING.round1`): safeties get 1.4 times the odds, tight ends 0.74 times. Of the drafts since 2015 the twelve had 17 safeties in round 1, but the six behind the weights only 3. The eight expert mocks for 2027 have 1.5 each. The AI is between them now: 1.1 a draft in tests of the six, 0.8 for 2027 (1.2 with PFF). Real teams do let high safeties slide (the ten best of those six drafts went at 1.4 times the pick of the test drafts), so some still last longer than their place.
+- **The same position twice in round 1** (`TUNING.againFirst`): the Jets took two defensive tackles in 10% of the drafts with PFF, because both of theirs are out of contract. Of the 103 teams with two or more first-round picks since 2000 only three took a position twice (the Jets of 2000, the Rams of 2001, Atlanta in 2025), 3%. In test drafts it was 6% with PFF and 4% without, now 3% in both. The six drafts behind the weights have too few such teams to show it.
 - **Trades** (`dealRate`, `dealTop`, `overconfidence`) and **players from behind the board** (`DEEP`, `SPECIALIST`): set again so that the counts below hold.
 
 Does a position go too early or too late? The players from the first 40 of the boards of 2020, 2021 and 2023 to 2026, in test drafts against the real pick (1 = as real, above 1 = later than real, computed, 40 test drafts each):
@@ -143,7 +144,7 @@ Does a position go too early or too late? The players from the first 40 of the b
 
 Only the safeties are clearly off, on purpose (the others are within one or two standard errors).
 
-Picked by Claude, confirm later: the 0.7, the lift for safeties and the cut for tight ends.
+Picked by Claude, confirm later: the 0.7, the lift for safeties, the cut for tight ends and the rule for a second player at a position in round 1.
 
 ## Behind the short boards
 The weights come from public boards of 300 names. In fall and winter the boards list 150, so from about pick 120 the teams choose among players only this app ranks (2026-12-24):

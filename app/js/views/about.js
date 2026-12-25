@@ -26,6 +26,7 @@ const PLAIN = {
   'noise.scale': 'Noise: overall size against the fitted model',
   'noise.day': 'Noise on the day, by round (1 = as the fitted model has it)',
   again: 'How much what a team already took at a position counts against another player there (1 = as fitted)',
+  againFirst: 'Round 1: how much less a team wants a second player at the same position (a log: -0.5 is 0.6 times as likely, on top of the line above)',
   'round1.S': 'Round 1: how much safeties get on top of the fitted weights (a log: 0.35 is 1.4 times as likely)',
   'round1.TE': 'Round 1: the same for tight ends (-0.3 is 0.74 times as likely)',
   'plan.window': 'A team weighs its next pick too when it is at most this many picks away',

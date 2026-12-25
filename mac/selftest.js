@@ -18,6 +18,7 @@ const D = window.__md27;
 const { loadTracker } = await import('/js/tracker.js');
 const { store } = await import('/js/store.js');
 const { photos } = await import('/js/platform.js');
+const { shared } = await import('/js/views/shared.js');
 const { address, newestOf } = await import('/js/team-season.js');
 const T = await loadTracker();
 out.data = { opensOn: location.hash, pill: $('#datapill span').textContent, class: D.class_built, prospects: D.prospects.length, players: T?.index.length, seasons: T?.meta.seasons.length,
@@ -151,7 +152,7 @@ location.hash = 'sims';
 await until(() => $('#smGo'));
 $$('.sm-ctl button').find(b => b.innerText.trim() === '200')?.click();
 $('#smGo').click();
-out.simulations = { cores: navigator.hardwareConcurrency, took: await until(() => $('.sm-out .prow'), 180000), tiles: $('.sm-out').innerText.slice(0, 160),
+out.simulations = { cores: navigator.hardwareConcurrency, took: await until(() => !shared.running && $('.sm-out .prow'), 180000), tiles: $('.sm-out').innerText.slice(0, 160),
   players: $$('.sm-out .prow').length, onPage, kept: localStorage.getItem('md27.sims')?.length };
 console.warn = warn;
 await app('shot', { name: 'sims' });

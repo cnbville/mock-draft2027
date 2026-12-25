@@ -175,15 +175,16 @@ test('a team with three first-round picks hardly buys a fourth', () => {
   assert.deepEqual([0, 1, 2, 3, 4, 5].map(n => (hold(S, n), moreFirsts(S, team, at, next))), [1, 1, 1, by[1][1], by[2][1], by[2][1]]);
   assert.equal(moreFirsts(S, team, 2, 4), 1);                                         // moving up within round 1
   assert.equal(moreFirsts(S, team, next, next + 20), 1);                              // and in round 2
-  // What it would pay for a pick late in round 1, with two and with three already made there
+  // What it would pay for a pick late in round 1, with two and with three already made there. Not where the most anybody pays (maxOverpay) holds it down.
   let two = 0, three = 0;
   for (let seed = 1; seed < 13; seed++) {
     const st = draft({ seed });
     D.advance(st, { stopAtUser: false, until: at });
     const j = st.picks.findIndex((p, k) => k > first.at(-1) && p.owner === team);
     if (j < 0 || j - at > 40) continue;
-    hold(st, 2); two += buyerMax(st, team, at, j)?.max ?? 0;
-    hold(st, 3); three += buyerMax(st, team, at, j)?.max ?? 0;
+    hold(st, 2); const a = buyerMax(st, team, at, j);
+    if (!a || a.max >= a.gap * st.tuning.maxOverpay) continue;
+    hold(st, 3); two += a.max; three += buyerMax(st, team, at, j)?.max ?? 0;
   }
   assert.ok(two > 0 && three <= by[1][1] * two + 1e-6, `${two} with two, ${three} with three`);
 });

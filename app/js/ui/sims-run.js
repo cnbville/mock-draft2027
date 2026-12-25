@@ -1,9 +1,10 @@
 // Runs many mock drafts in the background, a few at a time on several processor cores, and publishes the result in shared.sims, so the
 // player pages, the Big Board and the team pages see it too. Where web workers don't load, the drafts run on the page itself, in slices.
 //   runSims(D, opts)   one run at a time. stopSims() ends it early: the drafts done by then are the result, unless they are too few
-//   restoreSims(D)     the last result, kept on this computer while the class, the boards and the draft order are the ones it ran on
+//   restoreSims(D)     the last result, kept on this computer while the class, the boards, the draft order and the app's version are the ones it ran on
 import { newTally, runDrafts, addTally, summary } from '../draft.js';
 import { classStamp } from '../draft-save.js';
+import { NEWS } from '../news.js';
 import { shared } from '../views/shared.js';
 
 const PART = 5;                 // drafts a worker does at a time
@@ -65,7 +66,8 @@ async function onPage(data, n, part, halt) {
 }
 
 const today = () => { const d = new Date(); return [d.getFullYear(), d.getMonth() + 1, d.getDate()].map(x => String(x).padStart(2, '0')).join('-'); };
-const stampOf = D => `${classStamp(D)} ${D.teams.order.join(' ')}`;
+// A new version of the app drafts in another way, so the drafts of the one before no longer count
+const stampOf = D => `${classStamp(D)} ${D.teams.order.join(' ')} ${NEWS[0].id}`;
 const short = x => (x == null ? null : +x.toPrecision(4));
 
 // Players by id, so the file does not depend on their order
