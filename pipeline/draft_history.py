@@ -25,14 +25,15 @@ SUPPLEMENTAL = [(2006, 3, "CIN", "Ahmad Brooks"), (2007, 4, "LAC", "Paul Oliver"
 # Their position names in PFF's letters, for the picks PFF's files don't know
 POS = {"RB": "HB", "OT": "T", "OG": "G", "OL": "G", "DE": "ED", "DT": "DI", "NT": "DI", "DL": "DI", "OLB": "LB", "ILB": "LB", "DB": "CB", "SAF": "S", "FS": "S"}
 COLLEGE = {"Boston Col.": "Boston College", "Texas-El Paso": "UTEP", "Ala-Birmingham": "UAB", "Texas-San Antonio": "UTSA", "La-Monroe": "UL Monroe",
-           "S.F. Austin": "Stephen F. Austin", "Cal Poly-San Luis Obispo": "Cal Poly", "SE Missouri St.": "Southeast Missouri State"}
+           "S.F. Austin": "Stephen F. Austin", "Cal Poly-San Luis Obispo": "Cal Poly", "SE Missouri St.": "Southeast Missouri State",
+           "Sam Houston St.": "Sam Houston", "Nicholls St.": "Nicholls", "Grambling St.": "Grambling"}
 
 
 def main():
     whole = lambda v: None if pd.isna(v) else int(float(v))
     text = lambda v: v if isinstance(v, str) else ""
-    people = pd.read_csv(RAW / "players.csv", low_memory=False)
-    people = people[people.pff_id.notna()].copy()
+    everybody = pd.read_csv(RAW / "players.csv", low_memory=False)
+    people = everybody[everybody.pff_id.notna()].copy()
     people["pff_id"] = people.pff_id.astype(float).astype(int)
     # Those who could be in the files: in the league since its first season there
     people = people[(people.last_season.fillna(0) >= FIRST) | (people.rookie_season.fillna(0) >= FIRST)]
@@ -54,10 +55,10 @@ def main():
         if p[0] == max(d.season) and not any(q[12] for q in picks if q[0] == p[0]):
             p[9] = p[12] = None
     for year, rnd, team, name in SUPPLEMENTAL:
-        r = people[(people.display_name == name) & (people.rookie_season == year)]
+        r = everybody[(everybody.display_name == name) & (everybody.rookie_season == year)]
         if len(r):
-            r = r.iloc[0]
-            picks.append([year, rnd, 0, team, int(r.pff_id), name, POS.get(r.position, r.position), college(r.college_name), None, None, None, None, None, whole(r.last_season)])
+            r = r.sort_values("pff_id").iloc[0]
+            picks.append([year, rnd, 0, team, whole(r.pff_id) or 0, name, POS.get(r.position, r.position), college(r.college_name), None, None, None, None, None, whole(r.last_season)])
     picks.sort(key=lambda p: (p[0], p[2] or 999, p[1]))
 
     who = {int(r.pff_id): [text(r.birth_date), whole(r.height), whole(r.weight), whole(r.espn_id)] for r in people.itertuples()}
