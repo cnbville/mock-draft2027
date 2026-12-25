@@ -19,6 +19,7 @@ import { exportBtn, save } from '../ui/export.js';
 import { saveBtn, savedRow } from '../ui/saved-searches.js';
 import { drawScatter } from '../ui/scatter.js';
 import { TABS as SAVED } from '../searches.js';
+import { newsCard } from '../ui/news-card.js';
 import { norm } from '../names.js';
 import { store } from '../store.js';
 import { tracker } from '../platform.js';
@@ -123,7 +124,7 @@ export function view(el, D, arg) {
     el.innerHTML = String(h`<div class="page below-top">
       <div class="screen-head"><p class="label">Player tracker</p><h1 class="screen-title">Players</h1>
         <p class="lede">${int(college)} college players since ${Math.min(...ys(['fbs', 'fcs']))}, and every NFL player since ${Math.min(...ys(['nfl']))}.${newest ? ` Games through ${dateLong(newest)}.` : ''}</p>
-        <p class="note">${src('published', 'Grades and stats: PFF, from your files')}</p><pff-update></pff-update></div>
+        <p class="note">${src('published', 'Grades and stats: PFF, from your files')}</p><pff-update></pff-update></div>${newsCard(D, T)}
       <div class="tk-tabs"></div><div class="tk-saved" hidden></div><div class="tk-body"></div></div>`);
     el.querySelector('.tk-tabs').append(tabs(tab));
     initCompareBar(T);

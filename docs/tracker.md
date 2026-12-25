@@ -84,7 +84,7 @@ One page for a college or NFL team in one season (Claude's idea, 2026-12-25), `#
 - Logic: `app/js/team-season.js`, screen: `app/js/views/roster.js`, tests: `tests/team-season.test.js`.
 
 ## Past drafts
-Cain asked for a "complete history" and a "secondary player data searcher" (2026-12-24). PFF's files don't say where a player was drafted, so this comes from nflverse (Claude's idea, 2026-12-25).
+Raichel asked for a "complete history" and a "secondary player data searcher" (2026-12-24). PFF's files don't say where a player was drafted, so this comes from nflverse (Claude's idea, 2026-12-25).
 - **Data**: `pipeline/draft_history.py` writes `app/data/past-drafts.json`: every pick since 2006 (and earlier ones of players who still played then) with games, seasons as the starter, Pro Bowls, All-Pro teams and career value (published by Pro Football Reference), and the birth date, size and ESPN id of 12,555 NFL players. The supplemental drafts are added by hand; the last one was in 2019 ([list](https://en.wikipedia.org/wiki/List_of_NFL_supplemental_draft_picks)).
 - **Join**: by PFF's id. 151 picks since 2006 have none in nflverse, 46 of them in 2026. The app finds those by name and year (`join` in `app/js/past-drafts.js`). "Undrafted" is only said when the league's list knows him and no unmatched pick of his year has his last name.
 - **Where it shows**: the "Past drafts" tab (by year, round, position, team and college, with his last college grade next to his latest NFL grade), a "Drafted" filter in both searches, the top of a player's page (pick, age, size, photo), links from the similar past prospects, and the last three drafts on a team's page.

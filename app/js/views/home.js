@@ -10,7 +10,7 @@
 // (2027 order, each tile opens the draft room with that team chosen: #mock/ABBR), Best at each position,
 // Who can still go back to school, and The model's sleepers. Every player item opens #player/ID.
 
-import { h, raw, icon, on, reduceMotion } from '../ui/dom.js';
+import { h, raw, icon, on, frag, reduceMotion } from '../ui/dom.js';
 import { face } from '../ui/face.js';
 import { schoolArt, accentStyle } from '../ui/art.js';
 import { posName, className, classShort, canStay, reported, ht, wt, firstLast, pct, int, POS_ORDER } from '../ui/fmt.js';
@@ -25,6 +25,8 @@ import { field, refreshCollege, TOP } from '../college-games.js';
 import { movers, sinceText } from '../moves.js';
 import { depthOf } from '../depth.js';
 import { openSorted } from './board.js';
+import { newsCard } from '../ui/news-card.js';
+import { loadTracker } from '../tracker.js';
 
 const SLIDES = 5;          // top N of the consensus board in the hero
 const SHELF_MAX = 12;
@@ -135,6 +137,7 @@ export function view(el, D) {
       </div>
     </section>
     <div class="hm-shelves">
+      <div id="hm-news-slot" class="wrap"></div>
       <div id="hm-mine-slot">${mineShelf()}</div>
       ${shelfX({ title: 'Top 10 on the consensus board', note: src('computed', `Our average of the public boards: ${boardNames}`), link: { href: '#board', label: 'Big Board' }, items: topTen.map(p => ranked(p, p.consensus_rank)), cls: 'hm-top10' })}
       <div id="hm-watch-slot">${watchShelf()}</div>
@@ -248,6 +251,7 @@ export function view(el, D) {
   const slot = el.querySelector('#hm-mine-slot');
   const onBoard = () => { slot.innerHTML = String(mineShelf()); };
   document.addEventListener('md:board', onBoard);
+  loadTracker().catch(() => null).then(T => { if (!T) el.querySelector('#hm-news-slot')?.replaceChildren(frag(newsCard(D, T))); });   // with PFF data Players says it
   const watch = el.querySelector('#hm-watch-slot'), onCollege = e => { if (e.detail.news) watch.innerHTML = String(watchShelf()); };
   document.addEventListener('md:college', onCollege);
   refreshCollege(D);
