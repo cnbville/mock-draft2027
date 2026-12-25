@@ -206,12 +206,14 @@ export function view(el, D, arg) {
   };
   const notes = book.querySelector('#plNote'), saved = book.querySelector('#plSaved');
   let noteT = null;
-  const saveNote = () => { clearTimeout(noteT); store.setNote(p.id, notes.value); saved.textContent = notes.value.trim() ? 'Saved' : ''; };
+  const saveNote = () => { clearTimeout(noteT); noteT = null; store.setNote(p.id, notes.value); saved.textContent = notes.value.trim() ? 'Saved' : ''; };
+  const again = () => { if (!noteT) notes.value = store.get().notes[p.id] ?? ''; }, leave = () => { if (noteT) saveNote(); };      // written in another window
+  window.addEventListener('storage', again); window.addEventListener('pagehide', leave);
   notes.addEventListener('input', () => { saved.textContent = 'Saving…'; clearTimeout(noteT); noteT = setTimeout(saveNote, 500); });
   notes.addEventListener('change', saveNote);
 
   return () => {
-    if (noteT) saveNote();
+    leave(); window.removeEventListener('storage', again); window.removeEventListener('pagehide', leave);
     if (combT) { clearTimeout(combT); comb.querySelectorAll('[data-test]').forEach(i => { if (i === document.activeElement) saveTest(i); }); }
     timers.forEach(clearTimeout);
     document.removeEventListener('md:photo', onPhoto);

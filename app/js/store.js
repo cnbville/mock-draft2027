@@ -4,7 +4,7 @@ import { tracker } from './platform.js';
 
 const KEY = 'mockdraft2027.v1';
 
-const empty = () => ({ board: [], tiers: {}, notes: {}, pffNotes: {}, grades: {}, combine: {}, reports: {}, flags: {}, standings: {}, settings: {}, follow: [], searches: [], away: [], names: {} });
+const empty = () => ({ board: [], tiers: {}, notes: {}, pffNotes: {}, noteOf: {}, grades: {}, combine: {}, reports: {}, flags: {}, standings: {}, settings: {}, follow: [], searches: [], away: [], names: {} });
 
 // Saved data in the shape the pages count on. A part that isn't what it should be starts empty; damaged() names those parts.
 const isMap = x => x != null && typeof x === 'object' && !Array.isArray(x);
@@ -15,6 +15,7 @@ function clean(d) {
   out.board = ids(out.board);
   out.follow = ids(out.follow);
   out.away = out.away.filter(x => isMap(x) && Number.isInteger(x.id));
+  out.noteOf = Object.fromEntries(Object.entries(out.noteOf).filter(x => x.map(Number).every(Number.isInteger)));
   out.searches = out.searches.filter(x => isMap(x) && typeof x.name === 'string' && typeof x.tab === 'string' && isMap(x.with));
   return out;
 }
@@ -28,14 +29,19 @@ let data = load();
 let players = null;   // the class on screen: Map of id -> prospect
 let pffOf = new Map(), classOf = new Map();   // with the tracker's data: prospect id -> PFF id, and back
 
-// Notes on players of the tracker stand under their PFF id. One in the class has a single note, that of his notebook, and a copy here:
-// it stays with him when he leaves the class, and a player you noted earlier brings his note along when he comes into it.
+// Notes on players of the tracker stand under their PFF id. One in the class has a single note, that of his notebook, and a copy here. noteOf keeps
+// who is who (prospect id -> PFF id), so both stay the same after he left the class, and a player you noted earlier brings his note along into it.
 const filled = t => String(t ?? '').trim() !== '';
 const copyNote = (id, text) => { if (filled(text)) data.pffNotes[id] = text; else delete data.pffNotes[id]; };
 function joinNotes() {
-  const before = JSON.stringify([data.notes, data.pffNotes]);
-  for (const [p, id] of pffOf) if (data.notes[p] != null) copyNote(id, data.notes[p]); else if (filled(data.pffNotes[id])) data.notes[p] = data.pffNotes[id];
-  if (JSON.stringify([data.notes, data.pffNotes]) !== before) save();
+  const before = JSON.stringify([data.notes, data.pffNotes, data.noteOf]);
+  for (const [p, id] of pffOf) {
+    const was = data.noteOf[p];
+    if (was && was !== id && data.pffNotes[was] === data.notes[p]) delete data.pffNotes[was];      // an update found out that he is somebody else
+    if (data.notes[p] != null) copyNote(id, data.notes[p]); else if (filled(data.pffNotes[id])) data.notes[p] = data.pffNotes[id];
+    if (data.notes[p] != null) data.noteOf[p] = id;
+  }
+  if (JSON.stringify([data.notes, data.pffNotes, data.noteOf]) !== before) save();
 }
 
 // The class can change with every data update. A player on your board who isn't in it steps aside, with the place he had,
@@ -68,6 +74,16 @@ export function save() {
   copying = setTimeout(() => tracker.call('board', { text: JSON.stringify(data) }).catch(console.error), 500);
 }
 
+// Another window or tab saved something: its copy is the newest one, and what is saved here next must not undo it. The pages hold on to the object
+globalThis.addEventListener?.('storage', e => {
+  if (e.key !== KEY || !e.newValue) return;
+  let d;
+  try { d = clean(JSON.parse(e.newValue)); } catch (err) { return; }
+  for (const k of Object.keys(data)) delete data[k];
+  Object.assign(data, d);
+  document.dispatchEvent(new CustomEvent('md:board'));
+});
+
 export const store = {
   get: () => data,
   setClass(byId) { players = byId; sync(); },
@@ -88,12 +104,20 @@ export const store = {
     numberTiers(); save();
   },
   setTier(id, tier) { if (tier) data.tiers[id] = tier; else delete data.tiers[id]; numberTiers(); save(); },
-  setNote(id, text) { data.notes[id] = text; if (pffOf.has(id)) copyNote(pffOf.get(id), text); save(); },
+  setNote(id, text) {
+    const pff = pffOf.get(+id) ?? data.noteOf[id];
+    data.notes[id] = text;
+    if (pff) { data.noteOf[id] = pff; copyNote(pff, text); }
+    save();
+  },
   // The same for anybody in the tracker, by PFF id
   noteOn: id => String(data.pffNotes[id] ?? '').trim(),
-  setNoteOn(id, text) { if (classOf.has(id)) store.setNote(classOf.get(id), text); else { copyNote(id, text); save(); } },
+  setNoteOn(id, text) {
+    const p = classOf.get(id) ?? Object.keys(data.noteOf).find(k => data.noteOf[k] === id);
+    if (p != null) store.setNote(p, text); else { copyNote(id, text); save(); }
+  },
   noted: () => new Set(Object.keys(data.pffNotes).map(Number)),
-  noteCount() { const copies = Object.values(data.pffNotes); return copies.length + Object.entries(data.notes).filter(([p, t]) => filled(t) && !pffOf.has(+p) && !copies.includes(t)).length; },
+  noteCount: () => Object.keys(data.pffNotes).length + Object.entries(data.notes).filter(([p, t]) => filled(t) && !data.noteOf[p]).length,
   setGrade(id, trait, v) { (data.grades[id] ??= {})[trait] = v; if (v === '' || v == null) delete data.grades[id][trait]; save(); },
   setCombine(id, test, v) { (data.combine[id] ??= {})[test] = v; if (v === '' || v == null) delete data.combine[id][test]; save(); },
   addReport(id, r) { (data.reports[id] ??= []).push(r); save(); },

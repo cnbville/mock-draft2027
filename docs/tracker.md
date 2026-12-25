@@ -49,11 +49,18 @@ On a player's page, under Season by season (Claude's idea, 2026-12-25): what his
 - How the match works (`app/js/similar.js`, tested): every stat counts as its distance from the average at his position in that season, so 2014 and 2026 compare. Then his grades weigh 30%, rates 26%, role 18%, workload 10%, career season 6%, conference 4% (size 6% in the NFL). Two numbers never count as more than three standard deviations apart. All of it is in `TUNING`.
 - Size is left out for college seasons on purpose: it is only known for players who reached the NFL, so it would favor them and make every list look too good.
 
+## Chart
+"Chart" next to "Table" in Search by stats (Claude's idea, 2026-12-25): the players of the table as dots, one stat across and one up.
+- It starts with how much he played across and what the table is sorted by up. Any two stats can be picked. It works for totals, per game, single games and against last season.
+- The 2027 class is blue. "Marked in blue" switches to My Board, the players you follow or those with a note. The names go to whoever is furthest ahead of the middle in both stats together, the marked ones first, as long as no name covers another. The dashed lines are the medians (computed).
+- Click a dot to open the player. On a phone the first tap shows him, the second one opens him. At most 1,500 dots, the first ones of the table.
+- A saved search keeps the chart too. Logic: `app/js/scatter.js` (tested), the drawing: `app/js/ui/scatter.js`.
+
 ## Saved searches
 In Find a player and Search by stats, "Save this search" keeps the filters and the order under a name (Claude's idea, 2026-12-25). The saved ones stand above the filters, and the one on screen is marked. A search saved on the newest season always looks at the newest season. They are kept with your board, so Export and Import in My Board carry them. Logic: `app/js/searches.js`, the row of buttons: `app/js/ui/saved-searches.js`.
 
 ## Notes on any player
-"My note" on a player's history, for anybody in the files (Claude's idea, 2026-12-25). It is saved while you write. "Show: With my note" lists everyone you wrote about, the note stands under his name there and in Following, and the Excel files carry it. A player of the 2027 class has one note: the one in his notebook on the draft page. A copy stands under his PFF id (`pffNotes` in `app/js/store.js`), so it stays with him when he leaves the class, and a player you noted earlier brings his note along when he comes into it.
+"My note" on a player's history, for anybody in the files (Claude's idea, 2026-12-25). It is saved while you write. "Show: With my note" lists everyone you wrote about, the note stands under his name there and in Following, and the Excel files carry it. A player of the 2027 class has one note: the one in his notebook on the draft page. A copy stands under his PFF id (`pffNotes` in `app/js/store.js`), and `noteOf` remembers who is who. So it stays with him when he leaves the class, and a player you noted earlier brings his note along when he comes into it. With two windows open, each one takes over what the other saves.
 
 ## A team's season
 One page for a college or NFL team in one season (Claude's idea, 2026-12-25), `#roster/fbs2026.194`: level, season, PFF team id. The team names on a player's history open it. It is also in the search at the top of the window, in Find a player when you type a whole team name, on an NFL team's page, and in Games to watch.

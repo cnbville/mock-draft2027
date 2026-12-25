@@ -118,8 +118,27 @@
 .tk-chart .usual{stroke:var(--fg2);stroke-dasharray:5 5}
 .tk-chart .end{fill:var(--fg);font-size:14px;font-weight:700}
 .tk-chart .top{fill:var(--fg);font-size:12px;font-weight:700}
-.tk-chart .cmp-tip > small{color:var(--fg2);font-size:12.5px}
-.tk-chart .cmp-tip span small{color:var(--fg2);font-weight:500}
+.tk-chart .cmp-tip > small,.sc-plot .cmp-tip > small{color:var(--fg2);font-size:12.5px}
+.tk-chart .cmp-tip span small,.sc-plot .cmp-tip span small{color:var(--fg2);font-weight:500}
+.sc-top{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,250px));gap:12px 16px;margin:16px 2px 18px}
+.sc-top label{display:grid;gap:6px;min-width:0}
+.sc-top .select{width:100%}
+.sc-key{display:flex;flex-wrap:wrap;gap:6px 22px;margin:0 2px 12px;color:var(--fg2);font-size:13px}
+.sc-key span{display:inline-flex;align-items:center;gap:8px}
+.sc-key i{width:10px;height:10px;border-radius:50%;background:var(--fg3)}
+.sc-key i.on{background:#338ced}
+.sc-key i.mid{width:18px;height:0;border-radius:0;border-top:1.5px dashed var(--fg2);background:none}
+.sc-plot{position:relative}
+.sc-plot svg{display:block;max-width:100%;touch-action:pan-y}
+.sc-plot .grid{stroke:var(--hair)}
+.sc-plot .mid{stroke:var(--fg2);stroke-dasharray:5 5;opacity:.75}
+.sc-plot .ax{fill:var(--fg3);font-size:11.5px}
+.sc-plot .axt{fill:var(--fg2);font-size:12.5px;font-weight:600}
+.sc-plot circle{fill:color-mix(in oklab, var(--fg3) 62%, var(--ground));stroke:var(--ground)}
+.sc-plot circle.on{fill:#338ced;stroke-width:1.5}
+.sc-plot .hit{fill:none;stroke:var(--fg);stroke-width:2}
+.sc-plot .who{fill:var(--fg2);font-size:12px;paint-order:stroke;stroke:var(--ground);stroke-width:3px;stroke-linejoin:round;pointer-events:none}
+.sc-plot .who.on{fill:var(--fg);font-weight:700}
 .tk-split:not(:empty){margin-top:24px}
 .tk-split h4{display:inline-block;margin-bottom:8px}
 .tk-like h3{margin-bottom:6px}

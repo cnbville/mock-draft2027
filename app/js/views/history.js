@@ -110,10 +110,10 @@ function draw(el, D, T, p, seasons, offs, past, tested) {
   const note = el.querySelector('#tkNote'), kept = el.querySelector('.tk-kept');
   let timer = null;
   const keepNote = () => { clearTimeout(timer); timer = null; store.setNoteOn(p.id, note.value); kept.textContent = note.value.trim() ? 'Saved' : ''; };
-  // Back from his notebook, which opens above this page: the note may have changed there
-  const again = () => { if (!timer) note.value = store.noteOn(p.id); };
-  window.addEventListener('hashchange', again);
-  offs.push(on(el, 'input', '#tkNote', () => { kept.textContent = 'Saving…'; clearTimeout(timer); timer = setTimeout(keepNote, 500); }), on(el, 'change', '#tkNote', keepNote), () => { window.removeEventListener('hashchange', again); if (timer) keepNote(); });
+  // Back from his notebook, which opens above this page, or from another window: the note may have changed there
+  const again = () => { if (!timer) note.value = store.noteOn(p.id); }, leave = () => { if (timer) keepNote(); };
+  for (const [what, f] of [['hashchange', again], ['storage', again], ['pagehide', leave]]) { window.addEventListener(what, f); offs.push(() => window.removeEventListener(what, f)); }
+  offs.push(on(el, 'input', '#tkNote', () => { kept.textContent = 'Saving…'; clearTimeout(timer); timer = setTimeout(keepNote, 500); }), on(el, 'change', '#tkNote', keepNote), leave);
   initCompareBar(T);
   drawSeasons(); close.group(group);
 }

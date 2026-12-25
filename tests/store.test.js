@@ -81,3 +81,32 @@ test('notes: a note stays with him when he leaves the class, and comes along whe
   assert.deepEqual([store.noteOn(503), store.get().notes[3]], ['', '']);
   store.setLinks({}); store.reset();
 });
+test('notes: changed on his history while he is out of the class, the newer text stays', () => {
+  for (const first of ['October', '']) {              // also after his notebook was cleared
+    store.reset();
+    store.setLinks({ 1: 501 });
+    store.setNote(1, first);
+    store.setLinks({});
+    store.setNoteOn(501, 'December');
+    assert.equal(store.noteCount(), 1, 'still one note');
+    const file = store.exportJSON();
+    store.reset(); store.importJSON(file);
+    store.setLinks({ 1: 501 });
+    assert.deepEqual([store.noteOn(501), store.get().notes[1]], ['December', 'December']);
+    store.setLinks({});
+    store.setNoteOn(501, '');
+    store.setLinks({ 1: 501 });
+    assert.deepEqual([store.noteOn(501), store.get().notes[1], store.noteCount()], ['', '', 0], 'cleared there');
+  }
+  store.setLinks({}); store.reset();
+});
+test('notes: an update that finds out who he really is moves the note', () => {
+  store.reset();
+  store.setLinks({ 1: 501, 2: 502 });
+  store.setNote(1, 'Long arms');
+  store.setLinks({ 1: 777, 2: 502 });
+  assert.deepEqual([store.noteOn(777), store.noteOn(501), store.noteCount()], ['Long arms', '', 1]);
+  store.importJSON(JSON.stringify({ app: 'mock-draft2027', notes: { 2: 'Quick feet' }, noteOf: { 2: 'x', y: 3 } }));
+  assert.deepEqual([store.noteOn(502), store.get().noteOf], ['Quick feet', { 2: 502 }], 'an older or damaged file');
+  store.setLinks({}); store.reset();
+});

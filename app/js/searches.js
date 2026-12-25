@@ -3,14 +3,15 @@
 //
 //   snapshot(T, tab, state)    the filters as they are saved. The newest season is saved as that, so after the next update the search looks at the new one
 //   restore(T, tab, filters)   the filters to put back, without what this version or these files don't know. null when nothing is left to search by
-//   same(T, tab, state, filters)   are these the filters on screen?
+//   same(T, tab, state, filters)   are these the filters on screen? Table or chart makes no difference
 //   nameFor(facts)             a name to start from, out of what the Excel file says about the filters: [[label, value]]
 import { LGS } from './tracker.js';
 
 export const NEWEST = 'newest';
 const BLANK = {
   names: { q: '', list: '', pos: '', level: '', season: '', nth: '', school: '', conf: '', drafted: '', order: 'board' },
-  stats: { group: '', slist: '', lgs: 'fbs', years: '', snth: '', spos: '', sschool: '', sconf: '', sdrafted: '', week: '', unit: 'all', conds: [], sort: '', dir: -1 },
+  stats: { group: '', slist: '', lgs: 'fbs', years: '', snth: '', spos: '', sschool: '', sconf: '', sdrafted: '', week: '', unit: 'all', conds: [], sort: '', dir: -1,
+    view: '', cx: '', cy: '', cmark: 'class' },
 };
 export const TABS = Object.keys(BLANK);
 const YEAR = { names: 'season', stats: 'years' };
@@ -33,13 +34,14 @@ export function restore(T, tab, filters) {
     if (!keys.includes(out.sort)) return null;
     out.conds = (Array.isArray(out.conds) ? out.conds : []).filter(c => keys.includes(c?.key) && ['min', 'max'].includes(c.op)).map(cond);
     out.dir = out.dir > 0 ? 1 : -1;
+    for (const k of ['cx', 'cy']) if (!keys.includes(out[k])) out[k] = '';
   }
   if (out[year] === NEWEST) out[year] = String(newest(T, tab, out));
   return out;
 }
 
 export function same(T, tab, state, filters) {
-  const [a, b] = [snapshot(T, tab, state), filters].map(f => JSON.stringify(restore(T, tab, f)));
+  const [a, b] = [snapshot(T, tab, state), filters].map(f => { const got = restore(T, tab, f); return JSON.stringify(got && { ...got, view: 0, cx: 0, cy: 0, cmark: 0 }); });
   return a === b && a !== 'null';
 }
 

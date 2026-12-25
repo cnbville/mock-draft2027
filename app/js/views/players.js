@@ -16,6 +16,7 @@ import { loadDrafts, collegeGrades, fits, pickText, DRAFTED } from '../past-draf
 import { logo, schoolLogo, teamArt } from '../ui/art.js';
 import { exportBtn, save } from '../ui/export.js';
 import { saveBtn, savedRow } from '../ui/saved-searches.js';
+import { drawScatter } from '../ui/scatter.js';
 import { TABS as SAVED } from '../searches.js';
 import { norm } from '../names.js';
 import { store } from '../store.js';
@@ -24,6 +25,7 @@ import { tracker } from '../platform.js';
 const PAGE = 60;
 const state = { q: '', list: '', pos: '', level: 'college', season: '', nth: '', school: '', conf: '', drafted: '', order: 'board',
   group: 'rec', slist: '', lgs: 'fbs', years: '', snth: '', spos: '', sschool: '', sconf: '', sdrafted: '', week: '', conds: null, sort: null, dir: -1, unit: 'all', other: null,
+  view: '', cx: '', cy: '', cmark: 'class',
   llist: 'class', llgs: 'college', lweek: '', lpos: '', lsort: 'grade',
   dview: '', dyear: '', dround: '', dpos: '', dteam: '', dcollege: '', dsort: 'no', ddir: 1 };
 // The filters live as long as the tab, so a reload keeps them
@@ -192,8 +194,8 @@ function stats(el, T, alive, past, board, saved) {
   const reset = () => { const s = (single() ? GAME_START : START)[state.group]; state.conds = [{ key: s.min[0], op: 'min', value: s.min[1] }]; state.sort = s.sort; state.dir = lowGood(state.group, s.sort) ? 1 : -1; };
   if (!state.conds) reset();
   if (state.years === '') state.years = String(yearsFor()[0]);
-  el.innerHTML = String(h`<div class="surface tk-filters"></div><div class="surface tk-conds"></div>${bar(h`<div data-per></div>${saveBtn()}`)}<div class="tbl tk-table"></div>`);
-  const [filters, conds, top, table] = el.children, count = top.firstElementChild, out = top.lastElementChild;
+  el.innerHTML = String(h`<div class="surface tk-filters"></div><div class="surface tk-conds"></div>${bar(h`<div data-per></div><div data-view></div>${saveBtn()}`)}<div class="tbl tk-table"></div><div class="sc" hidden><div class="sc-top"></div><div class="sc-box"></div></div>`);
+  const [filters, conds, top, table, figure] = el.children, [axesRow, plot] = figure.children, count = top.firstElementChild, out = top.lastElementChild;
   // Single games have their own stat filters and order: a season's 300 snaps say nothing about one game
   top.querySelector('[data-per]').append(seg([{ value: 'all', label: 'Totals' }, { value: 'per', label: 'Per game' }, { value: 'game', label: 'Single games' }, { value: 'diff', label: 'Against last season' }], state.unit, v => {
     const was = single(), turned = diff() !== (v === 'diff'), now = { conds: state.conds, sort: state.sort, dir: state.dir };
@@ -204,11 +206,19 @@ function stats(el, T, alive, past, board, saved) {
     if (!state.conds) reset();
     drawFilters(); drawConds(); load();
   }, 'Season totals, per game, single games or against the season before'));
+  top.querySelector('[data-view]').append(seg([{ value: '', label: 'Table' }, { value: 'chart', label: 'Chart' }], state.view, v => { state.view = v; draw(); }, 'Table or chart'));
   const offs = [];
   let rows = [], hits = [], shown = PAGE, run = 0, timer = null;
   const cols = () => { const { cols: all, game } = T.meta.groups[state.group]; return single() ? game.map(k => all.find(c => c[0] === k)) : all; };
   const counts = k => !single() && isCount(cols().find(c => c[0] === k)), per = k => state.unit === 'per' && counts(k);
   const season = () => (state.years === 'all' ? '' : state.years);
+  // The two stats of the chart: how much he played across, what the table is sorted by up, until others are picked
+  const axes = () => {
+    const keys = cols().map(c => c[0]), s = (single() ? GAME_START : START)[state.group], x = keys.includes(state.cx) ? state.cx : s.min[0];
+    return [x, keys.includes(state.cy) ? state.cy : [state.sort, s.sort, ...keys].find(k => k !== x && keys.includes(k))];
+  };
+  const axis = k => { const [, , name, dec] = cols().find(c => c[0] === k), each = per(k) || (diff() && counts(k));
+    return { name: `${name}${each ? ' per game' : ''}`, dec: each ? 1 : dec, low: lowGood(state.group, k), of: r => (diff() ? r.v[k] : statOf(r, k, per(k))) }; };
   const picked = () => T.meta.seasons.filter(s => LGS[state.lgs].includes(s.lg) && (state.years === 'all' || s.season === +state.years));
   // The weeks of the seasons chosen, the newest first, with their days once the games are there
   const weekOptions = () => {
@@ -249,7 +259,10 @@ function stats(el, T, alive, past, board, saved) {
     const pass = diff() ? passing(pool, state.conds, state.spos, cols()) : applyFilters(pool, state.conds, state.spos);
     hits = sortRows(single() && best !== state.sort ? sortRows(pass, best) : pass, state.sort, state.dir, per(state.sort));      // three sacks each: the better grade first
     out.disabled = !hits.length;
-    count.textContent = `${plural(hits.length, single() ? 'single game' : 'player season')}${diff() ? ', each against the season before' : ''}. Click a column to sort by it.`;
+    const chart = state.view === 'chart' && hits.length > 0;
+    count.textContent = `${plural(hits.length, single() ? 'single game' : 'player season')}${diff() ? ', each against the season before' : ''}.${chart ? '' : ' Click a column to sort by it.'}`;
+    table.hidden = chart; figure.hidden = !chart;
+    if (chart) { drawChart(); return; }
     table.innerHTML = String(hits.length ? h`<table><thead><tr><th class="l">Player</th>${single() ? h`<th class="l">Game</th>` : h`<th ${diff() ? h`data-tip="against last season"` : ''}>${diff() ? 'Seasons' : 'Season'}</th><th>G</th>`}${cols().map(([k, s, n]) =>
       h`<th data-tip="${state.group}.${k}" data-tip-name="${n}${per(k) || (diff() && counts(k)) ? ' per game' : ''}" aria-sort="${k === state.sort ? (state.dir < 0 ? 'descending' : 'ascending') : 'none'}"><button type="button" data-sort="${k}">${s}${k === state.sort ? (state.dir < 0 ? ' ▼' : ' ▲') : ''}</button></th>`)}</tr></thead><tbody>
       ${hits.slice(0, shown).map((r, i) => {
@@ -259,6 +272,14 @@ function stats(el, T, alive, past, board, saved) {
             return h`<td class="${on ? 'on' : ''}">${diff() ? changeCell(state.group, c, valueOf(r.was, c), valueOf(r.now, c), on) : cell(k, statOf(r, k, per(k)), per(k) ? 1 : d)}</td>`; })}</tr>`;
       })}</tbody></table>${hits.length > shown ? h`<button type="button" class="btn small ghost tk-more" data-more>Show more</button>` : ''}`
       : empty(single() ? { title: 'No game matches', text: 'Loosen a stat filter, or pick another week or season.', iconName: 'search' } : { title: 'No player season matches', text: diff() && !rows.length ? 'Your files have no season before this one. Pick a later season.' : 'Loosen a stat filter or pick another season.', iconName: 'search' }));
+  };
+  const drawChart = () => {
+    const [x, y] = axes(), on = state.cmark && board.on(state.cmark), stats = (key, label, now) => h`<label><span class="label">${label}</span><select class="select" data-ax="${key}">${cols().map(c => option(c[0], c[2], now))}</select></label>`;
+    axesRow.innerHTML = String(h`${stats('cy', 'Up', y)}${stats('cx', 'Across', x)}<label><span class="label">Marked in blue</span><select class="select" data-ax="cmark">${[...LISTS.slice(1), ['', 'Nobody']].map(([v, l]) => option(v, l, state.cmark))}</select></label>`);
+    drawScatter(plot, { rows: hits, x: axis(x), y: axis(y), change: diff(), mark: r => !!on && on.has(r.id), marked: on ? LISTS.find(([v]) => v === state.cmark)[1] : '',
+      name: r => `${T.byId.get(r.id)?.name ?? 'Unknown'}${state.years === 'all' ? ` ’${String(r.season).slice(2)}` : ''}`,
+      about: r => `${posLabel(r.pos)} · ${teamOf(T, r.lg, r.team)?.name ?? 'Unknown'} · ${single() ? `${r.opp ? `${r.home ? 'vs' : 'at'} ${teamOf(T, r.lg, r.opp)?.name ?? 'Unknown'}, ` : ''}${r.day ? `${date(r.day)}, ${r.day.slice(0, 4)}` : `${r.season}, ${weekLabel(r.lg, r.w)}`}` : diff() ? `${r.season - 1} to ${r.season}` : r.season}`,
+      open: r => { location.hash = `#history/${r.id}`; } });
   };
   const load = async () => {
     const my = ++run;
@@ -281,7 +302,7 @@ function stats(el, T, alive, past, board, saved) {
   offs.push(on(top, 'click', '[data-savesearch]', () => saved.ask(about())), on(filters, 'input', '[data-k]', (e, x) => {
     const k = x.dataset.k;
     state[k] = x.value;
-    if (k === 'group') { state.other = null; reset(); drawConds(); }
+    if (k === 'group') { Object.assign(state, { other: null, cx: '', cy: '' }); reset(); drawConds(); }
     if (k === 'lgs') refresh('years', yearOptions());
     if (k === 'lgs' || k === 'years') refresh('sconf', confOptions(T, state.lgs, season(), 'sconf'));
     if (['group', 'lgs', 'years'].includes(k)) load(); else { shown = PAGE; clearTimeout(timer); timer = setTimeout(draw, 90); }
@@ -297,9 +318,17 @@ function stats(el, T, alive, past, board, saved) {
     const k = b.dataset.sort;
     state.dir = k === state.sort ? -state.dir : lowGood(state.group, k) ? 1 : -1;
     state.sort = k; draw();
-  }), on(table, 'click', '[data-more]', () => { const from = shown; shown += PAGE; draw(); firstNew(el, from); }));
+  }), on(table, 'click', '[data-more]', () => { const from = shown; shown += PAGE; draw(); firstNew(el, from); }), on(axesRow, 'change', '[data-ax]', (e, x) => {
+    const k = x.dataset.ax, [cx, cy] = axes();
+    if (k === 'cx' && x.value === cy) state.cy = cx; else if (k === 'cy' && x.value === cx) state.cx = cy;      // the same stat twice: they change places
+    state[k] = x.value; draw();
+    axesRow.querySelector(`[data-ax="${k}"]`).focus();
+  }));
+  let wide = 0;
+  const sees = new ResizeObserver(() => { if (!figure.hidden && plot.clientWidth && Math.abs(plot.clientWidth - wide) > 2) { const first = !wide; wide = plot.clientWidth; if (!first) drawChart(); } });
+  sees.observe(plot);
   drawFilters(); drawConds(); load();
-  return () => { run++; clearTimeout(timer); offs.forEach(f => f()); };
+  return () => { run++; clearTimeout(timer); sees.disconnect(); offs.forEach(f => f()); };
 }
 
 // ---------- latest games ----------

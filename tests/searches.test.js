@@ -7,7 +7,8 @@ const col = k => [k, k, k, 0];
 const groups = { rec: { label: 'Receiving', cols: ['grade', 'tgt', 'yds', 'slot_pct'].map(col), game: ['grade', 'tgt', 'yds'] }, st: { label: 'Special teams', cols: ['grade'].map(col), game: [] } };
 const at = (...years) => ({ meta: { groups, seasons: years.flatMap(season => [{ lg: 'fbs', season }, { lg: 'nfl', season: season - 1 }]) } });
 const T = at(2026, 2025), later = at(2027, 2026, 2025);
-const stats = o => ({ q: 'left over', group: 'rec', slist: 'class', lgs: 'fbs', years: '2026', snth: '3', spos: 'WR', sschool: '', sconf: '', sdrafted: '', week: '4', unit: 'diff', conds: [{ key: 'tgt', op: 'min', value: '40', per: false, when: 'both' }, { key: 'yds', op: 'max', value: '' }], sort: 'grade', dir: -1, other: { conds: [] }, ...o });
+const stats = o => ({ q: 'left over', group: 'rec', slist: 'class', lgs: 'fbs', years: '2026', snth: '3', spos: 'WR', sschool: '', sconf: '', sdrafted: '', week: '4', unit: 'diff', conds: [{ key: 'tgt', op: 'min', value: '40', per: false, when: 'both' }, { key: 'yds', op: 'max', value: '' }], sort: 'grade', dir: -1, other: { conds: [] },
+  view: '', cx: '', cy: '', cmark: 'class', ...o });
 
 test('saved search: the filters come back as they were, and nothing else is kept', () => {
   const kept = snapshot(T, 'stats', stats());
@@ -42,6 +43,16 @@ test('saved search: marked while its filters are on screen', () => {
   assert.ok(same(T, 'stats', stats({ week: '9', conds: [{ key: 'tgt', op: 'min', value: '40', per: false, when: 'both' }] }), kept));
   for (const change of [{ dir: 1 }, { years: '2025' }, { spos: 'TE' }, { conds: [] }, { unit: 'all' }]) assert.ok(!same(T, 'stats', stats(change), kept), JSON.stringify(change));
   assert.ok(!same(T, 'stats', stats({ group: 'gone' }), { ...kept, group: 'gone' }));
+});
+
+test('saved search: a chart comes back as one, and its filters are the same as in the table', () => {
+  const kept = snapshot(T, 'stats', stats({ view: 'chart', cx: 'tgt', cy: 'slot_pct', cmark: 'mine' }));
+  assert.deepEqual((({ view, cx, cy, cmark }) => [view, cx, cy, cmark])(restore(T, 'stats', kept)), ['chart', 'tgt', 'slot_pct', 'mine']);
+  assert.ok(same(T, 'stats', stats(), kept));
+  assert.ok(!same(T, 'stats', stats({ spos: 'TE' }), kept));
+  assert.equal(restore(T, 'stats', { ...kept, unit: 'game' }).cy, '', 'single games have no such stat');
+  const { view, cx, cy, cmark, ...older } = kept;
+  assert.deepEqual((r => [r.view, r.cx, r.cmark])(restore(T, 'stats', older)), ['', '', 'class']);
 });
 
 test('saved search: a name out of the filters', () => {

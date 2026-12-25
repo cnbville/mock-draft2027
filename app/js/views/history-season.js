@@ -7,12 +7,12 @@ import { leaders, weekLabel, result, posLabel, confOf, LEVELS } from '../tracker
 import { standing, sample, isCount } from '../compare.js';
 import { alike, profile } from '../similar.js';
 import { against, strongWords } from '../splits.js';
+import { nice } from '../scatter.js';
 import { pickText } from '../past-drafts.js';
 import { mark, cell, teamOf, teamLink } from '../ui/tracker-parts.js';
 
 const RANKS = 10, FIRST = 8, MORE = 12, CLOSEST = 20;
 const short = name => name.replace(/ \(.*\)$/, '');
-const nice = v => { const p = 10 ** Math.floor(Math.log10(v || 1)), f = v / p; return (f <= 1 ? 1 : f <= 2 ? 2 : f <= 5 ? 5 : 10) * p; };
 const mean = list => list.reduce((a, b) => a + b, 0) / list.length;
 
 // host gets the two sections. pick(season, group) shows one; on(name) is called when he chooses another season in the list
