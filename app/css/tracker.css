@@ -1,6 +1,18 @@
 /* Player tracker: Players (.v-players) and one player's history (.v-history). Shared pieces come from showtime.css. */
 .v-players,.v-history{display:block;padding-bottom:40px}
 .tk-tabs{margin:0 0 16px}
+.tk-saved{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:0 2px 12px}
+.tk-saved[hidden]{display:none}
+.tk-saved .label{margin-right:6px}
+.tk-mine{display:inline-flex;align-items:center;max-width:100%;border:1px solid var(--hair);border-radius:var(--radius-full);color:var(--fg2);font-size:13px;font-weight:600}
+.tk-mine:hover{color:var(--fg);border-color:var(--edge);background:var(--fill-1)}
+.tk-mine.on{background:var(--fg);color:var(--on-fg);border-color:var(--fg)}
+.tk-mine button{min-height:32px;padding:0 4px 0 14px;border:0;background:none;color:inherit;font:inherit;cursor:pointer;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tk-mine [data-gone]{flex:none;padding:0 11px 0 7px;opacity:.7}
+.tk-mine [data-gone]:hover{opacity:1}
+.tk-mine svg{display:block;width:12px;height:12px}
+.tk-save{display:grid;gap:14px}
+.tk-save label{display:grid;gap:6px}
 .tk-filters{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px;padding:16px;border-radius:var(--radius-lg)}
 .tk-filters label{display:grid;gap:6px;min-width:0}
 .tk-filters .tk-q{grid-column:span 2}
@@ -11,6 +23,9 @@
 .tk-cond .input{width:84px}
 .tk-bar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 16px;margin:14px 2px 10px}
 .tk-bar [data-teams]{display:flex;flex-wrap:wrap;gap:8px;margin-left:auto}
+.tk-bar [data-teams]:empty{display:none}
+.tk-bar [data-savesearch]{margin-left:auto}
+.tk-bar [data-teams]:not(:empty) + [data-savesearch]{margin-left:0}
 .tk-bar>div{min-width:0;max-width:100%}
 .tk-list{display:grid;gap:4px}
 .tk-more{margin:12px auto;display:flex}

@@ -1,10 +1,10 @@
-// Your board, notes, grades, combine entries and standings edits. Saved in this browser, and exportable to a file. The Player Tracker
+// Your board, notes, grades, combine entries, standings edits and saved searches. Saved in this browser, and exportable to a file. The Player Tracker
 // app also keeps a copy on disk, used when the page's own storage is empty.
 import { tracker } from './platform.js';
 
 const KEY = 'mockdraft2027.v1';
 
-const empty = () => ({ board: [], tiers: {}, notes: {}, grades: {}, combine: {}, reports: {}, flags: {}, standings: {}, settings: {}, follow: [], away: [], names: {} });
+const empty = () => ({ board: [], tiers: {}, notes: {}, grades: {}, combine: {}, reports: {}, flags: {}, standings: {}, settings: {}, follow: [], searches: [], away: [], names: {} });
 
 // Saved data in the shape the pages count on. A part that isn't what it should be starts empty; damaged() names those parts.
 const isMap = x => x != null && typeof x === 'object' && !Array.isArray(x);
@@ -15,6 +15,7 @@ function clean(d) {
   out.board = ids(out.board);
   out.follow = ids(out.follow);
   out.away = out.away.filter(x => isMap(x) && Number.isInteger(x.id));
+  out.searches = out.searches.filter(x => isMap(x) && typeof x.name === 'string' && typeof x.tab === 'string' && isMap(x.with));
   return out;
 }
 // Tiers without a name of their own count up from the top of the board, also when a new one starts between two others.
@@ -87,6 +88,7 @@ export const store = {
   // Players you follow in the tracker, by PFF id
   follows: id => data.follow.includes(id),
   toggleFollow(id) { data.follow = data.follow.includes(id) ? data.follow.filter(x => x !== id) : [id, ...data.follow]; save(); },
+  setSearches(list) { data.searches = list; save(); },      // searches.js
   setting(k, v) { if (v === undefined) return data.settings[k]; data.settings[k] = v; save(); },
   exportJSON: () => JSON.stringify({ app: 'mock-draft2027', saved: new Date().toISOString(), ...data }, null, 1),
   importJSON(text) {
