@@ -19,6 +19,8 @@ import { fromPff } from '../stats.js';
 import { buildPicks, needsOf } from '../draft.js';
 import { needBar, needWord, nick } from '../ui/draft-parts.js';
 import { bestLeft } from '../still-there.js';
+import { mocksOf } from '../mocks.js';
+import { mockDates, mockLinks } from '../ui/mock-parts.js';
 import { store } from '../store.js';
 import { loadDrafts } from '../past-drafts.js';
 import { posLabel, loadTracker } from '../tracker.js';
@@ -290,18 +292,33 @@ function likelyBlock(D, t) {
   })}</div>`;
 }
 
-// The best players who are still there when one of their picks comes up. order: board indexes, best first
+// Whom the experts' mock drafts give them in round 1
+function expertsBlock(D, t) {
+  const of = D.mocks.sources.length;
+  return h`<div class="rows tm-likely">${mocksOf(D, t).map(({ p, n }, k) => h`<div class="prow" style="${raw(playerStyle(p))}">
+      <span class="num small-num" aria-hidden="true">${k + 1}</span>${face(p, 'round')}
+      <span class="who"><a class="stretch" href="#player/${p.id}">${p.name}</a><small>${p.group} · ${p.school} · Board ${rank(p.board_rank)}</small></span>
+      <span class="cols"><span class="tm-chance" data-tip="mock.team"><span class="t"><i style="width:${(n / of * 100).toFixed(1)}%"></i></span><b>${n} of ${of}</b></span>${starBtn(p.id, p.name)}</span>
+    </div>`)}</div>`;
+}
+
+// The best players who are still there when one of their picks comes up: first those who often are, then better ones who fall that far now and
+// then. Only by rank, the second kind would fill the list at every late pick. order: board indexes, best first
+const OFTEN = 0.4;
 function thereBlock(D, t, overall, order) {
-  const list = bestLeft(shared.sims, order, overall), needs = new Map(needsOf(D, t).map(n => [n.g, needWord(n.x)]));
-  if (!list.length) return h`<p class="muted">Everybody on this list is gone by then.</p>`;
-  return h`<div class="rows tm-likely">${list.map(({ i, there }) => {
+  const needs = new Map(needsOf(D, t).map(n => [n.g, needWord(n.x)]));
+  const rows = list => h`<div class="rows tm-likely">${list.map(({ i, there }) => {
     const p = D.prospects[i], need = needs.get(p.group);
     return h`<div class="prow" style="${raw(playerStyle(p))}">
       <span class="num small-num">${p.board_rank ?? dash}</span>${face(p, 'round')}
-      <span class="who"><a class="stretch" href="#player/${p.id}">${p.name}</a><small>${p.group} · ${p.school}${need === 'Low' || SPEC.includes(p.group) ? '' : h` ${pill(`${need} need`, need === 'High' ? 'gold' : '')}`}</small></span>
+      <span class="who"><a class="stretch" href="#player/${p.id}">${p.name}</a><small>${p.group} ${need === 'Low' || SPEC.includes(p.group) ? '·' : pill(`${need} need`, need === 'High' ? 'gold' : '')} ${p.school}</small></span>
       <span class="cols"><span class="tm-chance" data-tip="sim.there"><span class="t"><i style="width:${(there * 100).toFixed(1)}%"></i></span><b>${pct(there)}</b></span>${starBtn(p.id, p.name)}</span>
     </div>`;
   })}</div>`;
+  const often = bestLeft(shared.sims, order, overall, { least: OFTEN, many: 8 }), last = often.at(-1)?.i;
+  const luck = bestLeft(shared.sims, last == null ? order : order.slice(0, order.indexOf(last)), overall, { under: OFTEN, many: 4 });
+  if (!often.length && !luck.length) return h`<p class="muted">Everybody on this list is gone by then.</p>`;
+  return h`${often.length ? h`<h3>Often still there</h3>${rows(often)}` : ''}${luck.length ? h`<h3>With some luck</h3>${rows(luck)}` : ''}`;
 }
 
 function teamPage(el, D, t) {
@@ -371,11 +388,16 @@ function teamPage(el, D, t) {
         <div class="tm-head"><h2>Most likely first pick</h2>${shared.sims ? h`<span class="note">${src('computed', `${int(shared.sims.n)} simulated drafts`)}</span>` : ''}</div>
         ${likelyBlock(D, t)}
       </section>
+      ${mocksOf(D, t).length ? h`<section class="tm-sec">
+        <div class="tm-head"><h2>Who the experts give them</h2><span class="note">${mockDates(D)}</span></div>
+        ${expertsBlock(D, t)}
+        ${mockLinks(D)}
+      </section>` : ''}
       ${shared.sims?.summary.some(q => q.went?.length) && first ? h`<section class="tm-sec">
         <div class="tm-head"><h2>Who is still there at their picks</h2><span class="note">${src('computed', `${int(shared.sims.n)} simulated drafts`)}</span></div>
         <div class="tm-there"><div data-at></div>${myOrder().length ? h`<div data-by></div>` : ''}</div>
         <div id="tmThere"></div>
-        <p class="note">The best players by rank, with the share of the drafts in which they are in the class and not taken yet. Who is gone in more than 9 of 10 drafts is left out.</p>
+        <p class="note">The best players by rank, with the share of the drafts in which they are in the class and not taken yet. Often: at least 4 of 10 drafts. With some luck: 1 to 4 of 10.</p>
       </section>` : ''}
 
       <div class="tm-cols wide-left">

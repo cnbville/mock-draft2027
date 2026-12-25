@@ -45,6 +45,8 @@
 .v-player .pl-mid b{position:absolute;bottom:22px;left:50%;transform:translateX(-50%);font-stretch:68%;font-weight:800;font-size:20px;font-variant-numeric:tabular-nums}
 .v-player .pl-rounds{position:relative;height:18px;margin-top:8px;font-size:11px;color:var(--fg3);font-weight:700}
 .v-player .pl-rounds span{position:absolute;transform:translateX(-50%)}
+.v-player .pl-mocks{grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);gap:14px 28px}
+.v-player .pl-mocks .mk-links,.v-player .pl-mocks > p{grid-column:1 / -1}
 .v-player .pl-teams{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
 .v-player .pl-teams .label{width:100%}
 .v-player .pl-team{display:inline-flex;align-items:center;gap:8px;padding:5px 12px 5px 5px;border-radius:var(--radius-full);background:rgba(255,255,255,.07);font-size:14px;transition:background .18s}

@@ -11,6 +11,7 @@ import { posName, posPlural, className, canStay, reported, GAME, ht, wt, pct, nu
 import { facts, statTiles, outcomeBar, empty, src, ring, meter } from '../ui/parts.js';
 import { keyStats, tackles } from '../ui/draft-parts.js';
 import { nextFact } from '../ui/game-parts.js';
+import { mockSection } from '../ui/mock-parts.js';
 import { moveOf, partText } from '../moves.js';
 import { store, save } from '../store.js';
 import { buildPicks } from '../draft.js';
@@ -70,6 +71,7 @@ export function view(el, D, arg) {
     <div class="sh-body">
       <section aria-labelledby="plRanksH"><h3 id="plRanksH">Where he ranks</h3><div id="plRanks">${ranks(p, D)}</div></section>
       <div class="pl-two" id="plProj">${projection(p, D)}</div>
+      ${mockSection(D, p)}
       <div class="pl-two">
         <section aria-labelledby="plLastH">${lastSeason(p)}</section>
         <section aria-labelledby="plSizeH" id="plSize">${sizeBlock(p, D)}</section>

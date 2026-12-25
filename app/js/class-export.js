@@ -11,11 +11,14 @@ import { GAME, posName, posPlural, reported, dateLong, localDay, clock } from '.
 import { sitsOut } from './college-games.js';
 import { moveOf } from './moves.js';
 import { depthOf } from './depth.js';
+import { mockOf } from './mocks.js';
 
 const pc = x => (x == null ? null : Math.round(100 * x));
 const num = v => (v === '' || v == null ? null : +v);
 const average = g => { const v = Object.values(g ?? {}).map(num).filter(x => x != null); return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null; };
 const of = (key, label, width, type) => ({ label, width, type, means: find(key).text, src: find(key).src });
+// The experts' mock drafts, in every list of players
+const mockCols = D => (D.mocks?.sources?.length ? [[of('mock.in', `Expert mock drafts, of ${D.mocks.sources.length}`, 10, 0), p => mockOf(D, p).n], [of('mock.avg', 'Experts, average pick', 9, 1), p => mockOf(D, p).avg]] : []);
 
 export function classFile(D, list, facts = [], mine = null) {
   const boards = D.meta.boards ?? [], at = new Map(list.map((p, i) => [p.id, i + 1]));
@@ -33,7 +36,7 @@ export function classFile(D, list, facts = [], mine = null) {
     [of('board rank', 'Board', 8, 0), p => p.board_rank], [of('consensus', 'Consensus', 10, 0), p => p.consensus_rank],
     ...boards.map(b => [{ label: b.label, width: 13, type: 0, means: `His rank on this public board, ${b.date}. Empty when it does not list him.`, src: `Published by ${b.label}` }, p => p.board_ranks?.[b.label]]),
     ...past, ...(past.length ? [[{ label: 'Rise or fall', width: 9, type: 2, means: 'How often his rank halved from the older list to the newer one, on average over the boards: 1 from 100 to 50 or from 10 to 5, -1 the other way round. A board he fell off counts as the place after its last one.', src: 'Computed from the ranks' }, p => moveOf(D, p)?.up]] : []),
-    [of('model rank', 'Model rank', 8, 0), p => p.model_rank], [of('expected pick', 'Expected pick', 9, 0), p => Math.round(p.mid_pick)],
+    ...mockCols(D), [of('model rank', 'Model rank', 8, 0), p => p.model_rank], [of('expected pick', 'Expected pick', 9, 0), p => Math.round(p.mid_pick)],
     [of('drafted if he declares', 'Drafted if he declares, %', 11, 0), p => pc(p.p_taken)], [of('declares for 2027', 'Declares, %', 9, 0), p => pc(p.p_declare)],
     [{ label: 'Said by', width: 30, means: 'Who reported that he enters the draft. Empty when the chance is an estimate.' }, p => (p.decision ? reported(p.decision) : null)],
     [of('all-star game', 'All-star game', 12), p => GAME[p.invite]],
@@ -50,13 +53,13 @@ export function classFile(D, list, facts = [], mine = null) {
 }
 
 export function simsFile(D, s) {
-  const team = t => D.teams.teams[t]?.name ?? t, P = i => D.prospects[i];
-  const cols = [{ label: 'Player', width: 24 }, { label: 'Position', width: 9 }, { label: 'School', width: 20 }, of('board rank', 'Board', 8, 0), of('consensus', 'Consensus', 10, 0),
+  const team = t => D.teams.teams[t]?.name ?? t, P = i => D.prospects[i], experts = mockCols(D);
+  const cols = [{ label: 'Player', width: 24 }, { label: 'Position', width: 9 }, { label: 'School', width: 20 }, of('board rank', 'Board', 8, 0), of('consensus', 'Consensus', 10, 0), ...experts.map(([c]) => c),
     { label: 'Average pick', width: 9, type: 1, means: 'The middle of all his picks, counting only the drafts in which he was taken.' }, { label: 'Middle pick', width: 9, type: 0, means: 'Half of his picks came earlier, half later.' },
     { label: 'Earliest tenth', width: 9, type: 0, means: 'In one draft of ten he went at this pick or earlier.' }, { label: 'Latest tenth', width: 9, type: 0, means: 'In one draft of ten he went at this pick or later.' },
     { label: 'Round 1, %', width: 9, type: 1, means: 'How many of the drafts had him in round 1.' }, { label: 'Drafted, %', width: 9, type: 1, means: 'How many of the drafts had him taken at all. It counts the drafts in which he stayed in college.' },
     ...[1, 2, 3].flatMap(n => [{ label: `Team ${n}`, width: 22, ...(n > 1 ? {} : { means: 'The teams that took him most often, with how many of all drafts it was.' }) }, { label: `Team ${n}, %`, width: 8, type: 1 }])];
-  const rows = s.summary.filter(x => x.mean != null).sort((a, b) => a.mean - b.mean).map(x => { const p = P(x.i); return [p.name, p.group, p.school, p.board_rank, p.consensus_rank, x.mean, x.p50, x.p10, x.p90, 100 * x.r1, 100 * x.drafted,
+  const rows = s.summary.filter(x => x.mean != null).sort((a, b) => a.mean - b.mean).map(x => { const p = P(x.i); return [p.name, p.group, p.school, p.board_rank, p.consensus_rank, ...experts.map(([, v]) => v(p)), x.mean, x.p50, x.p10, x.p90, 100 * x.r1, 100 * x.drafted,
     ...[0, 1, 2].flatMap(n => (x.teams[n] ? [team(x.teams[n][0]), 100 * x.teams[n][1]] : [null, null]))]; });
   const firsts = Object.entries(s.firstPick).flatMap(([t, m]) => Object.entries(m).sort((a, b) => b[1] - a[1]).slice(0, 10).map(([i, c], n) => [team(t), n + 1, P(+i).name, P(+i).group, P(+i).school, 100 * c / s.n]))
     .sort((a, b) => a[0].localeCompare(b[0]) || a[1] - b[1]);

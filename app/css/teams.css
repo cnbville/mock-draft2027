@@ -29,7 +29,7 @@
 .v-teams .tm-tl{display:inline-flex;align-items:center;gap:10px;font-weight:700}
 .v-teams .tm-tl:hover span{text-decoration:underline;text-underline-offset:3px}
 
-.v-teams .tm-sec{margin-top:38px;display:grid;gap:14px}
+.v-teams .tm-sec{margin-top:38px;display:grid;grid-template-columns:minmax(0,1fr);gap:14px}
 .v-teams .tm-alltrades details{padding:0;overflow:hidden}
 .v-teams .tm-alltrades summary{list-style:none;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:18px 20px;cursor:pointer}
 .v-teams .tm-alltrades summary::-webkit-details-marker{display:none}
@@ -105,6 +105,8 @@
 .v-teams .tm-wait b{font-size:17px}
 .v-teams .tm-wait .btn{margin-top:6px}
 .v-teams .tm-there{display:flex;flex-wrap:wrap;gap:10px}
+.v-teams #tmThere{display:grid;grid-template-columns:minmax(0,1fr);gap:10px}
+.v-teams #tmThere h3{font-size:16px;margin-top:4px}
 .v-teams .tm-chance{display:grid;grid-template-columns:minmax(60px, 160px) 46px;align-items:center;gap:10px}
 .v-teams .tm-chance .t{height:6px;border-radius:9px;background:rgba(255,255,255,.12);overflow:hidden}
 .v-teams .tm-chance i{display:block;height:100%;border-radius:9px;background:linear-gradient(90deg, rgba(255,255,255,.55), #fff)}

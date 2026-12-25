@@ -8,6 +8,7 @@ import { label, assetValue } from './ai/market.js';
 import { PARTS } from './ai/why.js';
 import { POS_ORDER, dateLong } from './ui/fmt.js';
 import { find } from './ui/glossary.js';
+import { mockOf } from './mocks.js';
 
 const HOW = { ai: 'AI', user: 'You', 'user-auto': 'AI, for you' };
 const pc = x => (x == null ? null : 100 * x);
@@ -17,6 +18,7 @@ const total = p => PARTS.reduce((a, [k]) => a + p[k], 0);
 const TOTAL = { label: 'Score', width: 9, type: 2, means: 'All the parts together. The team takes the player with the highest score. Only the differences between players at the same pick mean something.' };
 const PLACE = { label: 'Place in this class', width: 9, type: 0, means: 'His place on the shared board among the players who entered this draft: the public boards first, then the app\'s own order.' };
 const BOARDS = { label: 'Public boards', width: 9, type: 0, means: 'His rank on the public boards together. Empty when no board lists him.' };
+const EXPERTS = { label: 'Experts, average pick', width: 9, type: 1, means: 'His average pick in the expert mock drafts that have him in round 1. Empty when none does. Published, the AI does not use it.' };
 const MODEL = { label: 'Model rank', width: 9, type: 0, means: 'His rank in the draft model, without the boards.' };
 const LIST = { label: 'Place on the team\'s list', width: 10, type: 0, means: 'How high the team on the clock had him before the day\'s draw. 1 is its first choice.' };
 const CHANCE = { label: 'Chance, %', width: 9, type: 1, means: 'How often this team would take him in this spot if the pick were made again and again. A low number means the pick was mostly luck.' };
@@ -32,12 +34,12 @@ export function draftFile(D, S, opts = {}) {
 
   const picks = { name: 'Picks', freeze: 4, cols: [...AT, ...WHO, { label: 'Your note', width: 34, means: 'Empty. Write down here what feels off.' },
     { label: 'Pick came from', width: 20 }, { label: 'Picked by', width: 13, means: '"AI, for you" is a pick the AI made for your team.' }, PLACE,
-    { label: 'Later than his place', width: 9, type: 0, means: 'The pick minus his place in this class. Below 0 he went earlier than that, a reach.' }, BOARDS, MODEL, LIST, CHANCE,
+    { label: 'Later than his place', width: 9, type: 0, means: 'The pick minus his place in this class. Below 0 he went earlier than that, a reach.' }, BOARDS, EXPERTS, MODEL, LIST, CHANCE,
     { label: 'Why', width: 40, means: 'What stood out, in words, as on the screen.' }, ...partCols, TOTAL],
   rows: made.map(({ p, k }) => {
     const x = S.record?.[k]?.list.find(o => o.i === p.player);
     return [...at(k), ...who(p.player), null, p.original !== p.owner ? team(p.original) : null, p.target === p.player ? 'AI, moved up for him' : HOW[p.how] ?? p.how, rank.get(p.player), p.overall - rank.get(p.player),
-      P(p.player).consensus_rank, P(p.player).model_rank, x?.place, pc(x?.chance), explainPick(S, k).join(', '), ...(x ? [...partCells(x.parts), total(x.parts)] : [])];
+      P(p.player).consensus_rank, mockOf(D, P(p.player))?.avg, P(p.player).model_rank, x?.place, pc(x?.chance), explainPick(S, k).join(', '), ...(x ? [...partCells(x.parts), total(x.parts)] : [])];
   }) };
 
   const weighed = { name: 'What they weighed', freeze: 5, cols: [...AT, LIST, WHO[0], WHO[1], { label: 'Taken', width: 8 }, PLACE, CHANCE, ...partCols, TOTAL],
@@ -66,9 +68,9 @@ export function draftFile(D, S, opts = {}) {
   }) };
 
   const pickOf = new Map(made.map(({ p }) => [p.player, p]));
-  const players = { name: 'Class', cols: [...WHO, { label: 'College season', width: 9, type: 0, means: 'His class year: 3 is a junior, 4 a senior.' }, PLACE, BOARDS, MODEL, { label: 'Expected pick', width: 9, type: 0, means: 'From the public boards and the draft model together, as on his page.' },
+  const players = { name: 'Class', cols: [...WHO, { label: 'College season', width: 9, type: 0, means: 'His class year: 3 is a junior, 4 a senior.' }, PLACE, BOARDS, EXPERTS, MODEL, { label: 'Expected pick', width: 9, type: 0, means: 'From the public boards and the draft model together, as on his page.' },
     { label: 'Chance to be drafted, %', width: 10, type: 0, means: 'As on his page.' }, { label: 'Entered this draft', width: 9 }, { label: 'Drafted at', width: 9, type: 0 }, { label: 'By', width: 24 }],
-  rows: S.ordered.map(i => { const p = P(i), k = pickOf.get(i); return [...who(i), p.class_year, rank.get(i), p.consensus_rank, p.model_rank, p.mid_pick, pc(p.p_taken), S.declared[i] ? 'Yes' : 'No', k?.overall, k ? team(k.owner) : null]; }) };
+  rows: S.ordered.map(i => { const p = P(i), k = pickOf.get(i); return [...who(i), p.class_year, rank.get(i), p.consensus_rank, mockOf(D, p)?.avg, p.model_rank, p.mid_pick, pc(p.p_taken), S.declared[i] ? 'Yes' : 'No', k?.overall, k ? team(k.owner) : null]; }) };
 
   const out = [picks, weighed, trades, ...(talks.length ? [calls] : []), teams, players], seen = new Set(), explained = [];
   for (const c of out.flatMap(s => s.cols)) if (c.means && !seen.has(c.name ?? c.label)) { seen.add(c.name ?? c.label); explained.push([c.name ?? c.label, c.means]); }

@@ -564,3 +564,21 @@ html.locked .toasts{bottom:auto;top:calc(env(safe-area-inset-top,0px) + 20px)}
   .btn.danger{background:rgba(255,69,58,.22)}
   .flag{background:rgba(255,214,10,.16)}
 }
+
+/* ---------- expert mock drafts (ui/mock-parts.js): the player page, team pages and Simulations ---------- */
+.mk-links{line-height:1.7}
+.mk-two{display:grid;grid-template-columns:repeat(2, minmax(0,1fr));gap:14px}
+.mk-gap{padding:18px;display:grid;gap:10px;align-content:start}
+.mk-gap h3{font-size:17px;font-weight:800;font-stretch:110%}
+.mk-gap ol{list-style:none;display:grid;gap:4px}
+.mk-gap li a,.mk-cols{display:grid;grid-template-columns:38px minmax(0,1fr) 78px 78px;align-items:center;gap:10px;padding:6px 8px}
+.mk-cols{padding-block:0;font-size:12px;color:var(--fg2);text-align:right}
+.mk-cols span:first-child{grid-column:3}
+.mk-gap li a{border-radius:var(--radius-sm);background:rgba(0,0,0,.2);transition:background .2s}
+.mk-gap li a:hover{background:rgba(255,255,255,.08)}
+.mk-gap .face{width:38px;height:38px;background:linear-gradient(160deg, var(--accent), color-mix(in oklab, var(--accent) 30%, #000))}
+.mk-gap li a > span:not(.face, .mk-who){text-align:right}
+.mk-gap li b{display:block;font-size:15px;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mk-gap li small{display:block;font-size:12px;color:var(--fg2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media (max-width:900px){.mk-two{grid-template-columns:minmax(0,1fr)}}
+@media (max-width:480px){.mk-gap{padding:14px 10px} .mk-gap li a,.mk-cols{grid-template-columns:34px minmax(0,1fr) 58px 66px;gap:8px;padding-inline:4px} .mk-gap .face{width:34px;height:34px}}

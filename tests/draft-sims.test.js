@@ -35,6 +35,7 @@ test('who is still there when a pick comes up, counted over the drafts of a run'
     }
     const list = bestLeft(s, order, at, { least: 0.3, many: 6 });
     assert.deepEqual(list.map(x => x.i), order.filter(i => stillThere(s, i, at) >= 0.3).slice(0, 6));
+    assert.deepEqual(bestLeft(s, order, at, { under: 0.3, many: 5 }).map(x => x.i), order.filter(i => stillThere(s, i, at) >= 0.1 && stillThere(s, i, at) < 0.3).slice(0, 5));
   }
   assert.equal(stillThere({ n, summary: [{ i: 0, drafted: 1 }] }, 0, 5), null, 'a run kept by an older version');
 });

@@ -17,6 +17,7 @@ import { matcher } from '../names.js';
 import { shared } from './shared.js';
 import { runSims, stopSims } from '../ui/sims-run.js';
 import { exportBtn, save } from '../ui/export.js';
+import { mockGaps } from '../ui/mock-parts.js';
 import { fileName } from '../export.js';
 import { simsFile } from '../class-export.js';
 
@@ -191,6 +192,7 @@ export function view(el, D) {
         <div class="rows sm-rows"></div>
         <div class="sm-more"></div>
       </section>
+      ${mockGaps(D, s)}
       <section class="sm-sec">
         <div class="sm-head"><h2>Each team's most likely first pick</h2><span class="note">${src('computed', `Share of ${int(s.n)} drafts`)} In 2027 pick order. A team that trades its first pick has a smaller sample. Its page also says who is still there at each of its picks.</span></div>
         <div class="sm-tgrid">${teamList.map(k => teamCard(D, s, k.owner, k))}</div>

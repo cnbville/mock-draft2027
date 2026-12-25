@@ -26,6 +26,7 @@ A front-office draft room for the real 2027 NFL draft. Owner: Raichel (GitHub `c
 - `data/decisions-2027.csv`: who declared (`in`) and who stays in college (`out`), each with its source. Rebuild after a change (`run_all.py`), then `tracker/class-2027.json.gz` carries it to the tracker.
 - `data/research/allstar.csv` (who accepted the Senior Bowl or Shrine Bowl, counts as declared) and `data/missed-games-2026.csv` (why a player missed games): copied by hand, each line with its source.
 - `data/bowl-out-2026.csv` (who sits out his bowl game): copied by hand, each line with its source. `python3 pipeline/college_games.py` puts it in the app for the Games to watch screen (`js/college-games.js`, `js/views/watch.js`).
+- `raw/mocks/*.txt` (not in git, one list per file): expert mock drafts read by hand. `python3 pipeline/mocks.py` puts them together in `app/data/mocks.json`. How: `docs/data.md`.
 - `tests/`: `npm test` (engine) and `python3 -m unittest discover tests` (data).
 
 ## Commands
