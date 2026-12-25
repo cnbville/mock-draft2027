@@ -109,7 +109,7 @@ def main():
     p = project(teams, games)
     order = p["order"]
     owner, moves = asof.pick_moves(DRAFT_YEAR)
-    asof.settle_swaps(owner, DRAFT_YEAR, order)
+    asof.settle_swaps(owner, DRAFT_YEAR, p["rounds"])
     checked, comp = asof.hand_list("comp-picks-2027.csv")
     c = contracts_now()
     hb = habits()
@@ -121,7 +121,7 @@ def main():
                      "cap_space_2027_est": float(CAP_2027_ESTIMATE - commit.get(t, 0))}
     picks = []
     for rnd in range(1, 8):
-        for i, t in enumerate(order):
+        for i, t in enumerate(p["rounds"][rnd - 1]):       # tied teams take turns
             picks.append({"round": rnd, "slot": i + 1, "original": t, "owner": owner[(t, rnd)]})
     out = {"source": "nflverse games, rosters, snap counts, season stats, contracts (OverTheCap) and trades; standings as of the "
                      "latest game in the data, projected by simulation (computed, estimated weights)",

@@ -3,8 +3,8 @@
 // built into teams.json, whichever is newer. Records you enter on the Standings page replace a team's own.
 // The projection (pipeline/nfl.py runs this same code for teams.json): a rating from point margins, the rest of the
 // season and the playoffs simulated, then the published order rules (non-playoff teams by record, playoff teams by how
-// far they went, ties by strength of schedule: the weaker schedule picks first). Once playoff games are known, who is
-// in, who meets whom and who lost come from them.
+// far they went, ties by strength of schedule: the weaker schedule picks first, and from round 2 on tied teams take turns).
+// Once playoff games are known, who is in, who meets whom and who lost come from them.
 import { rng } from './draft.js';
 
 export const GAMES_URL = 'https://raw.githubusercontent.com/nflverse/nfldata/master/data/games.csv';
@@ -146,6 +146,7 @@ export function project({ games, teams, season, manual = {}, sims = SIMS, seed =
 
   const R = rng(seed);
   const slots = Object.fromEntries(T.map(t => [t, []])), winSum = Object.fromEntries(T.map(t => [t, 0]));
+  const later = [2, 3, 4, 5, 6, 7].map(round => ({ round, sum: Object.fromEntries(T.map(t => [t, 0])) }));
   for (let s = 0; s < sims; s++) {
     const w = { ...base };
     for (const k of open) {
@@ -202,6 +203,12 @@ export function project({ games, teams, season, manual = {}, sims = SIMS, seed =
     const key = (a, b) => w[a] - w[b] || sos[a] - sos[b] || tb[a] - tb[b];
     const order = [...T.filter(t => out[t] == null).sort(key), ...T.filter(t => out[t] != null).sort((a, b) => out[a] - out[b] || key(a, b))];
     order.forEach((t, i) => slots[t].push(i + 1));
+    // Teams with the same record that went equally far take turns: the first of them in round 1 is the last of them in round 2, and so on.
+    for (let a = 0, b; a < order.length; a = b) {
+      for (b = a + 1; b < order.length && (out[order[b]] ?? 0) === (out[order[a]] ?? 0) && w[order[b]] === w[order[a]];) b++;
+      const n = b - a;
+      for (const { round, sum } of later) for (let i = 0; i < n; i++) sum[order[a + i]] += a + (i + 6 * n - (round - 1)) % n;
+    }
     for (const t of T) winSum[t] += w[t];
   }
 
@@ -216,7 +223,8 @@ export function project({ games, teams, season, manual = {}, sims = SIMS, seed =
       record: `${r.w}-${r.l}${r.t ? `-${r.t}` : ''}`, games_played: r.w + r.l + r.t, manual: !!man[t] };
   }
   const days = games.filter(g => g.s === season && played(g)).map(g => g.day).sort();
-  return { order: T.slice().sort((a, b) => proj[a].slot_mean - proj[b].slot_mean), teams: proj, sims,
+  const order = T.slice().sort((a, b) => proj[a].slot_mean - proj[b].slot_mean);
+  return { order, rounds: [order, ...later.map(({ sum }) => T.slice().sort((a, b) => sum[a] - sum[b]))], teams: proj, sims,      // rounds: the order of each round
     asOf: days[days.length - 1] ?? null, done: open.length === 0, manual: Object.keys(man), stale };
 }
 
@@ -246,13 +254,11 @@ export function applyProjection(T, p, info = {}) {
     const owner = new Map(T.picks.map(x => [`${x.original}|${x.round}`, x.owner]));
     // The better of two picks (the Jets get the earlier of Dallas's and Green Bay's firsts): settled by the new order.
     for (const s of T.swaps ?? []) {
-      const [first, second] = s.picks.slice().sort((a, b) => p.order.indexOf(a) - p.order.indexOf(b));
+      const order = p.rounds[s.round - 1], [first, second] = s.picks.slice().sort((a, b) => order.indexOf(a) - order.indexOf(b));
       owner.set(`${first}|${s.round}`, s.better).set(`${second}|${s.round}`, s.other);
     }
     T.picks = [];
-    for (let r = 1; r <= 7; r++) {
-      p.order.forEach((t, i) => T.picks.push({ round: r, slot: i + 1, original: t, owner: owner.get(`${t}|${r}`) ?? t }));
-    }
+    p.rounds.forEach((order, r) => order.forEach((t, i) => T.picks.push({ round: r + 1, slot: i + 1, original: t, owner: owner.get(`${t}|${r + 1}`) ?? t })));
   }
   if (p.asOf) T.as_of = p.asOf;
   T.sims = p.sims;

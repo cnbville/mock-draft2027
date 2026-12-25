@@ -74,7 +74,7 @@ export function view(el, D) {
       <div class="actions st-actions"><button type="button" class="btn primary" data-save>Save and update the order</button>
         <button type="button" class="btn ghost" data-clear-all ${Object.keys(mine).length ? '' : 'disabled'}>Clear all my entries</button></div>
       <section class="surface st-order"><h2 class="wide">Projected first round</h2>
-        <p class="note">${src('computed', `${int(T.sims)} simulations of the rest of the season and the playoffs`)}</p>
+        <p class="note">${src('computed', `${int(T.sims)} simulations of the rest of the season and the playoffs`)} From round 2 on, teams with the same record take turns: the one that picks first of them in round 1 picks last of them in round 2.</p>
         <ol>${T.order.map((t, i) => h`<li><span class="cond tnum st-n">${i + 1}</span>${logo(t, 30)}
           <span class="st-name"><b>${T.teams[t].name}</b><small>${T.teams[t].record}${T.teams[t].record_manual ? ' (yours)' : ''} · ${T.teams[t].proj_wins} proj. wins · picks ${T.teams[t].slot_p10}–${T.teams[t].slot_p90}</small></span>${moved(t)}</li>`)}</ol>
       </section></div>`);

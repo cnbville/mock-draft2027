@@ -1,10 +1,10 @@
 // One season up close, on a player's history (views/history.js): where he ranks at his position, a chart of his games over the table with them,
-// the strong opponents apart (js/splits.js), the players who were drafted (js/tiers.js), and the past seasons that look most like it (js/similar.js).
+// the strong opponents apart (js/splits.js), his best numbers among all seasons in the files (js/compare.js ever), the players who were drafted (js/tiers.js), and the past seasons that look most like it (js/similar.js).
 import { h, raw, on } from '../ui/dom.js';
-import { src } from '../ui/parts.js';
+import { src, statTiles } from '../ui/parts.js';
 import { date, num, ordinal, plural, dash } from '../ui/fmt.js';
 import { leaders, weekLabel, result, posLabel, confOf, LEVELS } from '../tracker.js';
-import { standing, sample, isCount } from '../compare.js';
+import { standing, sample, ever, isCount } from '../compare.js';
 import { alike, profile } from '../similar.js';
 import { against, strongWords } from '../splits.js';
 import { tiers } from '../tiers.js';
@@ -24,7 +24,7 @@ export function upClose(host, { T, D, p, past, seasons, names }) {
       <select class="select" id="tkYear" aria-label="Season">${list.map((s, i) => h`<option value="${i}" ${s === at ? raw('selected') : ''}>${s.season} · ${s.line.only ? 'All-star game' : LEVELS[s.lg]} · ${names(T, s)}</option>`)}</select></div>
       <div class="tk-ranks"></div><div class="tk-ghead tk-gtop"><h4>Game by game</h4><select class="select" id="tkStat" aria-label="Stat in the chart"></select></div>
       <div class="tk-chart k1"></div><div class="tbl" id="tkGames"></div><div class="tk-split"></div></section>
-    <section class="tk-tiers"></section><section class="tk-like"></section>`);
+    <section class="tk-ever"></section><section class="tk-tiers"></section><section class="tk-like"></section>`);
   const box = s => host.querySelector(s), year = box('#tkYear'), stats = box('#tkStat'), chart = box('.tk-chart');
   const spec = () => T.meta.groups[group], colOf = k => spec().cols.find(c => c[0] === k), valueOf = (s, k) => s.line.s[group]?.[spec().cols.findIndex(c => c[0] === k)] ?? null;
 
@@ -113,6 +113,13 @@ export function upClose(host, { T, D, p, past, seasons, names }) {
     svg.addEventListener('pointerleave', () => { tip.hidden = true; bars.forEach(b => b.classList.remove('on')); });
   }
 
+  // ---------- among all seasons in the files ----------
+  function drawEver(rows, me) {
+    const got = ever(rows, me, group, spec().cols), list = got?.list.filter(x => x.rank <= x.n / 10).slice(0, 6) ?? [], el = box('.tk-ever');
+    el.innerHTML = !list.length ? '' : String(h`<h3>Since ${got.from}</h3><p class="tk-says">His best numbers of ${at.season} among all ${num(got.n)} ${LEVELS[at.lg]} seasons at ${posLabel(at.line.pos)} with enough plays, ${got.from} to ${got.to}. ${src('computed', 'Ranked')}</p>
+      ${statTiles(list.map(({ c, rank, n, tied }) => ({ value: ordinal(rank), label: short(c[2]), note: h`${num(valueOf(at, c[0]), c[3])}${tied ? `, with ${tied} ${tied === 1 ? 'other' : 'others'}` : ''} · of ${num(n)}`, tip: `${group}.${c[0]}`, tipName: c[2] })))}`);
+  }
+
   // ---------- next to players who were drafted ----------
   function drawTiers(rows, me, made, gone) {
     const round = r => { const q = T.byId.get(r.id), k = q && past.of(q); return !q ? null : k === 'none' ? 0 : k ? k.round : !q.pro.length && gone(q) ? 0 : null; };
@@ -134,14 +141,16 @@ export function upClose(host, { T, D, p, past, seasons, names }) {
   // ---------- players like him ----------
   async function findLike(my) {
     const el = box('.tk-like'), near = box('.tk-tiers'), made = profile(group, at.line.pos), nfl = at.lg === 'nfl', v = at.line.s[group];
-    el.innerHTML = near.innerHTML = ''; like = null; shown = FIRST;
+    el.innerHTML = near.innerHTML = box('.tk-ever').innerHTML = ''; like = null; shown = FIRST;
     if (!made || !v || at.line.only) return;
     el.innerHTML = String(h`<h3>Players like him</h3><p class="muted">Going through every season…</p>`);
     const all = T.meta.seasons.filter(s => s.lg === at.lg).map(s => ({ lg: s.lg, season: s.season })), [rows, ...others] = await Promise.all([group, ...made.also].map(g => leaders(T, g, all, at.line.pos)));
     if (my !== run) return;
     const key = r => `${r.lg}${r.season}.${r.id}`, more = others.map(list => new Map(list.map(r => [key(r), r.v])));
     for (const r of rows) r.x = Object.fromEntries(made.also.map((g, i) => [g, more[i].get(key(r))]));
-    const me = rows.find(r => r.id === p.id && r.season === at.season), need = me && sample(rows.filter(r => r.season === at.season), group);
+    const me = rows.find(r => r.id === p.id && r.season === at.season);
+    if (me) drawEver(rows, me);
+    const need = me && sample(rows.filter(r => r.season === at.season), group);
     if (!me || me.v[need.key] < need.min) {
       el.innerHTML = String(h`<h3>Players like him</h3><p class="muted">He has too few plays in ${at.season} for a fair comparison. It takes ${need ? `${need.min} ${colOf(need.key)[2].toLowerCase()}` : 'more'}.${list.length > 1 ? ' Choose another season above.' : ''}</p>`);
       return;
@@ -189,7 +198,7 @@ export function upClose(host, { T, D, p, past, seasons, names }) {
   function wait(my) {
     sees?.disconnect();
     const el = box('.tk-like');
-    box('.tk-tiers').innerHTML = '';
+    box('.tk-tiers').innerHTML = box('.tk-ever').innerHTML = '';
     el.innerHTML = '<div class="tk-hold"></div>';
     if (!('IntersectionObserver' in window)) { findLike(my).catch(console.error); return; }
     sees = new IntersectionObserver(es => { if (es.some(e => e.isIntersecting)) { sees.disconnect(); if (my === run) findLike(my).catch(e => { console.error(e); el.innerHTML = ''; }); } }, { rootMargin: '300px 0px' });

@@ -480,10 +480,10 @@ def hand_list(name):
 SWAPS = {2027: [{"round": 1, "picks": ["DAL", "GB"], "better": "NYJ", "other": "DAL"}]}
 
 
-def settle_swaps(owner, season, order):
-    """Writes who gets which pick of a swap into `owner`, for a draft order."""
+def settle_swaps(owner, season, rounds):
+    """Writes who gets which pick of a swap into `owner`. rounds: the order of each round, the first round first."""
     for s in SWAPS.get(season, []):
-        first, second = sorted(s["picks"], key=order.index)
+        first, second = sorted(s["picks"], key=rounds[s["round"] - 1].index)
         owner[(first, s["round"])], owner[(second, s["round"])] = s["better"], s["other"]
 
 

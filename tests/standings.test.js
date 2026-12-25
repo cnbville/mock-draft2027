@@ -122,6 +122,18 @@ test('once the playoffs are played, the order is the real one: last season', () 
   for (const t of real) assert.equal(set.teams[t].slot_dist.slice(0, 18).reduce((a, b) => a + b, 0), 0, t);
 });
 
+test('teams with the same record take turns from round 2 on: last season', () => {
+  const p = S.project({ games: teams.games.filter(g => g.s === season - 1), teams: teams.teams, season: season - 1, sims: 200 });
+  // Published (Wikipedia): who owned picks 33 to 96 of the 2026 draft before any trade
+  assert.deepEqual(p.rounds[1], 'NYJ ARI TEN LV NYG WAS CLE KC CIN NO MIA DAL BAL TB IND ATL MIN DET CAR GB PIT PHI LAC JAX CHI SF HOU BUF LA DEN NE SEA'.split(' '));
+  assert.deepEqual(p.rounds[2], 'ARI TEN LV NYJ NYG CLE WAS CIN NO KC MIA DAL TB IND ATL BAL DET MIN CAR GB PIT LAC PHI JAX CHI HOU BUF SF LA DEN NE SEA'.split(' '));
+  assert.deepEqual(p.rounds[4].slice(0, 4), p.order.slice(0, 4));                  // four teams with three wins: back where they started
+  const T = structuredClone(teams);
+  S.applyProjection(T, p, {});
+  assert.deepEqual(T.picks.filter(x => x.round === 2).map(x => x.original), p.rounds[1]);
+  for (const o of p.rounds) assert.equal(new Set(o).size, 32);
+});
+
 test('a failed live fetch falls back to the built-in games', async () => {
   const realFetch = globalThis.fetch;
   globalThis.fetch = async () => { throw new Error('offline'); };

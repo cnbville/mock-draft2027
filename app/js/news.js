@@ -8,7 +8,7 @@ export const NEWS = [{
   id: '2026-12-25',
   groups: [
     ['Players', [
-      ['One season up close', 'On a player\'s page: where he ranks at his position, every game in a chart, his numbers next to those of drafted players, and the past seasons most like his.', '#history/{player}', 'pff'],
+      ['One season up close', 'On a player\'s page: where he ranks that year and since 2014, every game in a chart, his numbers next to those of drafted players, and the past seasons most like his.', '#history/{player}', 'pff'],
       ['Past drafts and combines', 'Every pick since 2006 with his career and his PFF grades, and every combine since 2000.', '#players/drafts', 'pff'],
       ['Latest games', 'Who played well in the last seven days: the 2027 class, My Board, the players you follow, or everybody.', '#players/latest', 'pff'],
       ['More ways to search by stats', 'Single games, this season against last season, percentiles in color, and two stats against each other in a chart.', '#players/stats', 'pff'],

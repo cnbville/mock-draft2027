@@ -36,7 +36,7 @@ export function ordinal(n) {
   if (bad(n)) return dash;
   const k = Math.round(n), t = k % 100;
   const s = t >= 11 && t <= 13 ? 'th' : ({ 1: 'st', 2: 'nd', 3: 'rd' }[k % 10] ?? 'th');
-  return `${k}${s}`;
+  return `${k.toLocaleString('en-US')}${s}`;
 }
 export const rank = n => bad(n) || !n ? dash : `No. ${Math.round(n)}`;
 export const plural = (n, word, many = `${word}s`) => `${num(n)} ${Math.round(n) === 1 ? word : many}`;

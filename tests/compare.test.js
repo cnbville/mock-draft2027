@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { parse, format, pickLine, perGame, standing, ranker, sample, best, isRole, isCount, unmarked } from '../app/js/compare.js';
+import { parse, format, pickLine, perGame, standing, ranker, sample, best, ever, isRole, isCount, unmarked } from '../app/js/compare.js';
 
 // Made-up players. Columns as in meta.json: [key, short, name, decimals]
 const cols = [['grade', '', '', 1], ['tgt', '', '', 0], ['yds', '', '', 0], ['drop', '', '', 0], ['yprr', '', '', 2], ['drop_pct', '', '', 1]];
@@ -44,6 +44,18 @@ test('percentiles: his position, real samples only, and low is good for the drop
   assert.equal(mid.pct.yds, 51); assert.equal(mid.pct.grade, undefined);   // 70 a game, half of them have less
   assert.equal(standing(rows, { id: 1, pos: 'TE', g: 10, v: [1, 1, 1, 1, 1] }, 'rec', cols), null);
   assert.equal(sample([{ v: { tgt: 400 } }], 'rec').min, 40);
+});
+test('since the first season: everybody next to the busiest of his own year, low is good for the drop rate, ties count as one place', () => {
+  const at = (season, n, k) => Array.from({ length: n }, (_, i) => ({ ...row(season * 100 + i, 500 + i * 10 + k, i % 20 + k), season }));
+  const me = { ...row(7, 1200, 0), season: 2026 }, all = [...at(2024, 40, 0), ...at(2025, 40, 1), ...at(2026, 40, 2), { ...row(8, 4000, 1, 8), season: 2025 }, { ...row(9, 9000, 0, 90, 'TE'), season: 2025 }, me];
+  const got = ever(all, me, 'rec', cols), of = k => got.list.find(x => x.c[0] === k);
+  assert.deepEqual([got.n, got.from, got.to], [121, 2024, 2026]);      // not the one with 8 targets, not the tight end
+  assert.deepEqual([of('yds').rank, of('yds').n, of('yds').tied], [1, 121, 0]);
+  assert.deepEqual([of('drop_pct').rank, of('drop_pct').tied], [1, 2]);
+  assert.equal(of('tgt'), undefined);                                  // says how much he was used, not how well he played
+  assert.ok(got.list.every((x, i) => !i || got.list[i - 1].rank / got.list[i - 1].n <= x.rank / x.n));
+  assert.equal(ever(all, { ...me }, 'rec', cols), null);               // too few plays, or not one of them
+  assert.equal(ever(all.filter(r => r.season === 2026), me, 'rec', cols), null);
 });
 test('percentiles for a whole table are the same as one by one', () => {
   // Two seasons, two positions, ties, missing numbers, players below the sample, and one group too small to rank

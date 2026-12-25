@@ -96,6 +96,20 @@ export function ranker(rows, group, cols, per = false) {
   };
 }
 
+// Where one season stands among all seasons at his position in the files: { n, from, to, list: [{ c, rank, n, tied }] }, his best places first.
+// rows: the stat group's leaders of all those seasons, me one of them. Everybody needs enough plays for his own year.
+export function ever(rows, me, group, cols) {
+  const years = new Map();
+  for (const r of rows) if (r.pos === me.pos) years.set(r.season, [...(years.get(r.season) ?? []), r]);
+  const pool = [...years.values()].flatMap(list => { const { key, min } = sample(list, group); return list.filter(r => r.v[key] >= min); });
+  if (!pool.includes(me) || pool.length < 100 || years.size < 3) return null;
+  const list = cols.filter(c => me.v[c[0]] != null && !unmarked(group, c)).map(c => {
+    const all = pool.map(r => r.v[c[0]]).filter(x => x != null), mine = me.v[c[0]], low = lowGood(group, c[0]);
+    return { c, n: all.length, rank: 1 + all.filter(x => (low ? x < mine : x > mine)).length, tied: all.filter(x => x === mine).length - 1 };
+  }).filter(x => x.n >= 100 && x.tied < x.n / 50).sort((a, b) => a.rank / a.n - b.rank / b.n);
+  return { n: pool.length, from: Math.min(...years.keys()), to: Math.max(...years.keys()), list };
+}
+
 // Which players have the best value of a stat (their places in the list). Nobody when it only shows a role or playing time,
 // when fewer than two have it, or when all are level. A rate or grade from a small sample can't be the best.
 export function best(values, group, col, enough = []) {
