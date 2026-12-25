@@ -15,6 +15,7 @@ test('AI trades: the buyer pays about the market price in every round and takes 
       if (t.round >= 4) late++;
       // Real draft-day trades 2011-2025 sat between 0.91 and 1.14 of the market chart (10-90%); a few go further.
       if (!t.withPlayer) assert.ok(t.price > 0.75 && t.price < 1.7, `trade at ${t.at} priced ${t.price}`);
+      if (!t.withPlayer) assert.ok(t.gave.length > 1, `${t.seller} moved down for nothing at ${t.at}`);
       const pick = st.picks[t.at];
       assert.equal(pick.owner, t.buyer);
       if (pick.target != null) { assert.equal(pick.player, pick.target); checked++; }
@@ -115,6 +116,7 @@ test('calls: AI teams call you to move up or back, and accepting one makes the t
         seen++;
         const c = st.calls[0];
         assert.ok(c.userGives.length && c.userGets.length && c.note);
+        assert.ok((c.kind === 'buy' ? c.userGets : c.userGives).length > 1, 'who moves up adds something');
         const owner = st.picks[c.userGets.find(x => typeof x === 'number')]?.owner;
         if (D.acceptCall(st, c)) {
           accepted++;

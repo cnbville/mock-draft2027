@@ -63,6 +63,7 @@ Heldt and Pierre go later than before because the December boards have them late
 Reading whole test drafts showed more that was off, all fixed the same day:
 - **Pick 1 changed hands** in about half of the drafts. It never has since 2011. How often a deal gets done in round 1 now depends on the pick (`TUNING.trades.dealTop`).
 - **Trades moved one to three spots.** Real ones go further, so teams don't call for next to nothing (`effort`) and value the right to choose more (`overconfidence`).
+- **Moving down for nothing**: pick 249 for pick 239 and nothing on top, in 0.7 trades a draft. That is 2 of the 476 real trades without players since 2011. Who moves up now always adds something.
 - **Two quarterbacks in round 1** went to one team in 28% of the 2027 drafts. None of the 91 teams that took one there since 1994 took another before round 4 (`QB_AGAIN` in `app/js/ai/model.js`).
 - **One veteran** (tight end AJ Barner) was traded in 19% of the drafts. The team on the clock now picks among all positions it needs.
 - **Passing on the quarterbacks at 4 and taking one at 10** happened to the Jets in 10% of the 2027 drafts, now in 1%. Since 2006, 15 teams passed on a quarterback with their first pick and picked again by No. 18. None took one there, where their need alone said 2.9. From 19 on a pass means nothing: 7 took one, their need said 5.1 (computed). So a team holds back until about pick 19 (`topPull` in `app/js/ai/model.js`, the size is estimated).

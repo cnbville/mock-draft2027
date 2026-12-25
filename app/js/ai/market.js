@@ -337,6 +337,7 @@ export function nextPick(state, team, after, skip = []) {
 // year's picks can't make it work (or when the payer's GM spends future picks freely, or `freeFuture`), and the team moving down
 // hands back a later pick only when that is what makes it fit. Each extra pick also counts against a package
 // (assetFuss, a share of the price), so simple deals win. `give` is how much either side gives a little (TUNING.trades.slack).
+// `least` is how many extras there have to be: nobody moves down for nothing. One pick for one other pick is 2 of the 476 real trades without players since 2011.
 export function findPackage(state, opts) {
   const { payer, payerAssets, payeeAssets = [] } = opts;
   const freeFuture = opts.freeFuture || (state.teams.teams[payer]?.front_office?.profile?.future_tilt ?? 0) < -0.1;
@@ -350,7 +351,7 @@ export function findPackage(state, opts) {
   return null;
 }
 
-function searchPackage(state, { payer, payee, need, cap = Infinity, target = null, payerAssets, payeeAssets = [], max = 3, backOnly = false, give = state.tuning.slack ?? 0 }) {
+function searchPackage(state, { payer, payee, need, cap = Infinity, target = null, payerAssets, payeeAssets = [], max = 3, least = 0, backOnly = false, give = state.tuning.slack ?? 0 }) {
   const tr = state.tuning;
   const A = payerAssets.map(a => ({ a, toPayee: assetValue(state, payee, a), toPayer: assetValue(state, payer, a) }));
   const B = [null, ...payeeAssets.map(a => ({ a, toPayee: assetValue(state, payee, a), toPayer: assetValue(state, payer, a) }))];
@@ -369,7 +370,7 @@ function searchPackage(state, { payer, payee, need, cap = Infinity, target = nul
       if (!best || score < best.score) best = { score, extras: set.map(x => x.a), back: g ? [g.a] : [], toPayee: ee, toPayer: er };
     }
   };
-  consider([]);
+  if (!least) consider([]);
   for (let x = 0; x < A.length; x++) {
     consider([A[x]]);
     if (max < 2) continue;

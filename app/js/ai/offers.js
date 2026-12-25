@@ -205,7 +205,7 @@ export function makeCalls(state) {
       // Their opening offer: about the market price, never above their most.
       const need = Math.min(c.bm.max, c.gap * (1 + tr.margin));
       const pkg = findPackage(state, { payer: c.b, payee: '_market', need: need * 0.98, cap: c.bm.max,
-        payerAssets: spareAssets(state, c.b, c.j), payeeAssets: giveBacks(state, user, c.j) });
+        payerAssets: spareAssets(state, c.b, c.j), payeeAssets: giveBacks(state, user, c.j), least: 1 });
       if (!pkg) continue;
       calls.push({ id: `${k}-${c.b}`, kind: 'buy', team: c.b, user, at: k, target: c.bm.target,
         userGives: [k, ...pkg.back], userGets: [c.j, ...pkg.extras],
@@ -221,7 +221,7 @@ export function makeCalls(state) {
       const near = 2 * (1 - (j - k) / (W + 1)), top = round === 1 ? onLine(tr.dealTop, pk.overall) : 1;      // the first picks are hardly ever for sale
       if (state.r() >= tr.shopRate[round - 1] * near * top * propensity(state, s, 'down')) continue;
       const pkg = findPackage(state, { payer: user, payee: s, need: sa.ask, payerAssets: spareAssets(state, user, j),
-        payeeAssets: giveBacks(state, s, j), give: tr.openBelow[round - 1] });
+        payeeAssets: giveBacks(state, s, j), give: tr.openBelow[round - 1], least: 1 });
       if (!pkg) continue;
       calls.push({ id: `${k}-${s}`, kind: 'sell', team: s, user, at: k,
         userGives: [j, ...pkg.extras], userGets: [k, ...pkg.back],

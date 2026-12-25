@@ -104,7 +104,7 @@ export function tryMarket(state) {
     const target = d.sa.ask + state.r() * tr.split * d.room;
     const pkg = findPackage(state, {
       payer: d.b, payee: s, need: d.sa.ask, cap: d.bm.max, target,
-      payerAssets: spareAssets(state, d.b, d.j), payeeAssets: giveBacks(state, s, d.j), freeFuture: state.r() < tr.futureShare,
+      payerAssets: spareAssets(state, d.b, d.j), payeeAssets: giveBacks(state, s, d.j), freeFuture: state.r() < tr.futureShare, least: 1,
       give: tr.slack * (round === 1 ? onLine(tr.slackTop, pk.overall) : 1),
     });
     if (!pkg) continue;
