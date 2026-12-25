@@ -10,6 +10,9 @@ const isGrade = k => k === 'grade' || k.endsWith('_grade');
 const band = v => (v >= 80 ? 'g-hi' : v >= 70 ? 'g-ok' : v >= 60 ? '' : 'g-lo');
 export const cell = (key, v, dec) => (v == null ? h`<span class="nil">${dash}</span>` : isGrade(key) ? h`<b class="${band(v)}">${num(v, dec)}</b>` : num(v, dec));
 
+// The color of a percentile: blue above the middle, orange below it, stronger towards both ends
+export const tint = n => `rgba(${n >= 50 ? '51,140,237' : '226,130,52'},${(Math.abs(n - 50) / 50 * 0.6).toFixed(2)})`;
+
 // A change from one season to the next, with both numbers under it. Counting stats come per game. mark: green when it got better, red when worse,
 // and neither for stats that only show a role
 export function changeCell(group, c, was, now, mark = false) {

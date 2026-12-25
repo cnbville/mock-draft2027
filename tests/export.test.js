@@ -78,6 +78,16 @@ test('export: per game and the 2027 board, as on the screen', () => {
   assert.equal(players.rows[0][headings(players).indexOf('2027 board')], null);
   assert.equal(players.rows[0].length, players.cols.length);
 });
+test('export: percentiles stand next to the stats that have one', () => {
+  const rows = [{ id: 5, team: 4, pos: 'WR', g: 12, season: 2026, lg: 'fbs', v: { grade: 80.1, tgt: 90, rec: 60, yds: 900, routes: 400, yprr: 2.25 } }], rank = few => () => ({ few, of: c => (c[0] === 'yprr' ? 97 : 50) });
+  const [list, about] = statsFile(T, 'rec', rows, [], { rank: rank(false) }), row = Object.fromEntries(headings(list).map((k, i) => [k, list.rows[0][i]]));
+  assert.deepEqual([row['Yards per route run'], row['Yards per route run, percentile'], row['Yards, percentile'], row['PFF player id']], [2.25, 97, 50, 5]);
+  assert.ok(!headings(list).includes('Targets, percentile'), 'targets are his role');
+  assert.equal(list.rows[0].length, list.cols.length);
+  assert.ok(about.rows.some(r => r[0] === 'Percentile' && /Computed/.test(r[2])));
+  assert.equal(statsFile(T, 'rec', rows, [], { rank: rank(true) })[0].rows[0][headings(list).indexOf('Yards, percentile')], null, 'too few plays');
+  assert.equal(statsFile(T, 'rec', rows, [], { rank: () => null })[0].rows[0].length, list.cols.length);
+});
 test('export: single games, and the games of a week', () => {
   const game = { id: 5, team: 4, pos: 'WR', season: 2026, lg: 'fbs', w: 13, opp: 1, home: 0, day: '2026-11-28', us: 14, them: 21 };
   const [list, about] = gamesFile(T, 'rec', [{ ...game, v: { grade: 80.1, yds: 120 } }], [], { at: () => 14 }), row = Object.fromEntries(headings(list).map((k, i) => [k, list.rows[0][i]]));

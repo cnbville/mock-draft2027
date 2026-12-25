@@ -64,6 +64,38 @@ export function standing(rows, { id, pos, g, v }, group, cols, per = false) {
   return { n: pool.length, key, min, pct };
 }
 
+// The same percentiles for a whole table, for the colors in Search by stats. rows: all of leaders() for the levels and seasons in it.
+// -> r => null when too few at his position played enough, or {n, min, key, few, of(col)}. few: he has too few plays himself. of(col): 1 to 99 or null
+export function ranker(rows, group, cols, per = false) {
+  const year = r => `${r.lg}${r.season}`, years = new Map(), pools = new Map();
+  for (const r of rows) { const k = year(r); if (years.has(k)) years.get(k).push(r); else years.set(k, [r]); }
+  const samples = new Map([...years].map(([k, list]) => [k, sample(list, group)]));
+  const value = (r, c) => (r.v[c[0]] == null ? null : per && isCount(c) ? r.v[c[0]] / r.g : r.v[c[0]]);
+  const poolOf = r => {
+    const name = `${year(r)}.${r.pos}`;
+    if (!pools.has(name)) {
+      const { key, min } = samples.get(year(r)), list = years.get(year(r)).filter(x => x.pos === r.pos && x.v[key] >= min);
+      pools.set(name, list.length < 20 ? null : { key, min, list, ids: new Set(list.map(x => x.id)), sorted: new Map() });
+    }
+    return pools.get(name);
+  };
+  // How many of a sorted list are smaller than x, or with equal ones too
+  const under = (a, x, equal) => { let lo = 0, hi = a.length; while (lo < hi) { const m = (lo + hi) >> 1; if (a[m] < x || (equal && a[m] === x)) lo = m + 1; else hi = m; } return lo; };
+  return r => {
+    const P = poolOf(r);
+    if (!P) return null;
+    const of = c => {
+      const mine = value(r, c);
+      if (mine == null || unmarked(group, c)) return null;
+      if (!P.sorted.has(c[0])) P.sorted.set(c[0], P.list.map(x => value(x, c)).filter(x => x != null).sort((a, b) => a - b));
+      const all = P.sorted.get(c[0]), self = P.ids.has(r.id) ? 1 : 0, n = all.length - self, less = under(all, mine), same = under(all, mine, true) - less - self;
+      if (n < 19) return null;
+      return Math.max(1, Math.min(99, Math.round(((lowGood(group, c[0]) ? n - less - same : less) + same / 2) / n * 100)));
+    };
+    return { n: P.list.length, key: P.key, min: P.min, few: !(r.v[P.key] >= P.min), of };
+  };
+}
+
 // Which players have the best value of a stat (their places in the list). Nobody when it only shows a role or playing time,
 // when fewer than two have it, or when all are level. A rate or grade from a small sample can't be the best.
 export function best(values, group, col, enough = []) {

@@ -45,7 +45,7 @@ export function same(T, tab, state, filters) {
   return a === b && a !== 'null';
 }
 
-const LONG = 60, NOT = new Set(['Numbers', 'Order', 'Sorted by']);
+const LONG = 60, NOT = new Set(['Numbers', 'Order', 'Sorted by', 'View']);
 export function nameFor(facts) {
   let name = '';
   for (const [label, v] of facts) {

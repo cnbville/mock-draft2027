@@ -8,7 +8,7 @@
 //   passing(rows, conds, pos, cols)  the stat filters of tracker.js applyFilters(), with when: which season a filter looks at, one of WHEN
 //   whenOf(cond, cols)             what it looks at when nothing was chosen: playing time and other counts in both seasons, a rate or a grade in the newer one
 import { isCount } from './compare.js';
-import { leaders, applyFilters, statOf } from './tracker.js';
+import { leaders, applyFilters, statOf, plays } from './tracker.js';
 
 export const WHEN = [['both', 'in both seasons'], ['now', 'in the newer season'], ['was', 'in the season before'], ['change', 'as a change']];
 export const whenOf = (cond, cols) => cond.when ?? (isCount(cols.find(c => c[0] === cond.key)) ? 'both' : 'now');
@@ -33,7 +33,7 @@ export async function againstLast(T, group, picks) {
 
 const SIDE = { both: ['now', 'was'], now: ['now'], was: ['was'], change: [null] };
 export function passing(rows, conds, pos, cols) {
-  let left = pos ? rows.filter(r => r.pos === pos) : rows;
+  let left = pos ? rows.filter(r => plays(r.pos, pos)) : rows;
   for (const c of conds) for (const side of SIDE[whenOf(c, cols)]) { const ok = new Set(applyFilters(side ? left.map(r => r[side]) : left, [c])); left = left.filter(r => ok.has(side ? r[side] : r)); }
   return left;
 }

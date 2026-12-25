@@ -49,6 +49,14 @@ On a player's page, under Season by season (Claude's idea, 2026-12-25): what his
 - How the match works (`app/js/similar.js`, tested): every stat counts as its distance from the average at his position in that season, so 2014 and 2026 compare. Then his grades weigh 30%, rates 26%, role 18%, workload 10%, career season 6%, conference 4% (size 6% in the NFL). Two numbers never count as more than three standard deviations apart. All of it is in `TUNING`.
 - Size is left out for college seasons on purpose: it is only known for players who reached the NFL, so it would favor them and make every list look too good.
 
+## Percentiles
+"Percentiles" next to "Table" in Search by stats (Claude's idea, 2026-12-25): the same table with every number in color, for a whole position at once.
+- Blue is better than the middle, orange is worse, and the small number is the percentile (computed). It is the one of Side by side and "Where he ranks": against everybody at his position, at his level, in that season, who played enough (`ranker` in `app/js/compare.js`, tested to give the same numbers). Players with too few plays stay without color.
+- How much he played comes first, then the overall grade and the stats that say most at the position (`profile` in `app/js/similar.js`). Columns that only show a role are left out.
+- It works for totals and per game. The Excel file gets a percentile next to every stat.
+- **From the Big Board**: with one position picked, "PFF numbers of the edge rushers" opens that part of the 2027 class here.
+- The position filter also has IOL, guards and centers together.
+
 ## Chart
 "Chart" next to "Table" in Search by stats (Claude's idea, 2026-12-25): the players of the table as dots, one stat across and one up.
 - It starts with how much he played across and what the table is sorted by up. Any two stats can be picked. It works for totals, per game, single games and against last season.

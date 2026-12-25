@@ -18,7 +18,9 @@ export const LEVELS = { fbs: 'FBS', fcs: 'FCS', nfl: 'NFL' };
 // PFF position -> the label the rest of the app uses
 export const POS = { HB: 'RB', ED: 'EDGE', DI: 'DT', T: 'OT', G: 'OG', C: 'OC' };
 export const posLabel = p => POS[p] ?? p ?? '';
-export const POS_LIST = ['QB', 'HB', 'FB', 'WR', 'TE', 'T', 'G', 'C', 'ED', 'DI', 'LB', 'CB', 'S', 'K', 'P', 'LS'];
+export const POS_LIST = ['QB', 'HB', 'FB', 'WR', 'TE', 'T', 'IOL', 'G', 'C', 'ED', 'DI', 'LB', 'CB', 'S', 'K', 'P', 'LS'];
+// Does he play the position of a filter? IOL is guards and centers together, as on the board
+export const plays = (pos, want) => !want || pos === want || (want === 'IOL' && (pos === 'G' || pos === 'C'));
 const MAIN_GROUP = { QB: 'pass', HB: 'rush', FB: 'block', WR: 'rec', TE: 'rec', T: 'block', G: 'block', C: 'block', K: 'kick', P: 'punt', LS: 'st',
   ED: 'def', DI: 'def', LB: 'def', CB: 'def', S: 'def' };
 export const mainGroup = pos => MAIN_GROUP[pos] ?? 'st';
@@ -286,7 +288,7 @@ export function search(index, { q = '', pos = '', level = '', season = '', schoo
   const year = +season || 0, whole = toks.join(' '), lgs = LGS[level], there = whereTest(teams, { school, conf });
   const played = p => lgs.some(lg => p[lg === 'nfl' ? 'pro' : lg].some(y => (!year || y === year) && (!there || teamsIn(p, lg, y).some(f => there(lg, f, y)))));
   for (const p of index) {
-    if (pos && p.pos !== pos) continue;
+    if (!plays(p.pos, pos)) continue;
     if ((level || year || there) && !played(p)) continue;
     let sc = 0;
     if (toks.length) {
@@ -312,7 +314,7 @@ export const statOf = (r, key, per = false) => (per && r.v[key] != null ? (r.g ?
 // conds: [{key, op: 'min'|'max', value, per}] - a blank value is ignored; a player without the stat never passes. per: the value is per game
 export function applyFilters(rows, conds, pos = '') {
   const cs = conds.filter(c => c.value !== '' && c.value != null && !Number.isNaN(+c.value));
-  return rows.filter(r => (!pos || r.pos === pos) && cs.every(c => { const v = statOf(r, c.key, c.per); return v != null && (c.op === 'max' ? v <= +c.value : v >= +c.value); }));
+  return rows.filter(r => plays(r.pos, pos) && cs.every(c => { const v = statOf(r, c.key, c.per); return v != null && (c.op === 'max' ? v <= +c.value : v >= +c.value); }));
 }
 
 export function sortRows(rows, key, dir = -1, per = false) {

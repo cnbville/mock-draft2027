@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { parse, format, pickLine, perGame, standing, sample, best, isRole, isCount, unmarked } from '../app/js/compare.js';
+import { parse, format, pickLine, perGame, standing, ranker, sample, best, isRole, isCount, unmarked } from '../app/js/compare.js';
 
 // Made-up players. Columns as in meta.json: [key, short, name, decimals]
 const cols = [['grade', '', '', 1], ['tgt', '', '', 0], ['yds', '', '', 0], ['drop', '', '', 0], ['yprr', '', '', 2], ['drop_pct', '', '', 1]];
@@ -44,6 +44,26 @@ test('percentiles: his position, real samples only, and low is good for the drop
   assert.equal(mid.pct.yds, 51); assert.equal(mid.pct.grade, undefined);   // 70 a game, half of them have less
   assert.equal(standing(rows, { id: 1, pos: 'TE', g: 10, v: [1, 1, 1, 1, 1] }, 'rec', cols), null);
   assert.equal(sample([{ v: { tgt: 400 } }], 'rec').min, 40);
+});
+test('percentiles for a whole table are the same as one by one', () => {
+  // Two seasons, two positions, ties, missing numbers, players below the sample, and one group too small to rank
+  let seed = 7; const rnd = n => { seed = (seed * 48271) % 2147483647; return seed % n; };
+  const many = Array.from({ length: 400 }, (_, i) => ({ id: i, lg: i % 3 ? 'fbs' : 'fcs', season: 2025 + (i >> 1) % 2, pos: i < 12 ? 'FB' : i % 5 ? 'WR' : 'TE', g: 1 + rnd(12),
+    v: { grade: rnd(9) ? 40 + rnd(500) / 10 : null, tgt: rnd(120), yds: rnd(1300), drop: rnd(9), yprr: rnd(40) / 10, drop_pct: rnd(3) ? rnd(200) / 10 : null } }));
+  for (const per of [false, true]) {
+    const of = ranker(many, 'rec', cols, per);
+    let seen = 0, few = 0;
+    for (const r of many) {
+      const st = standing(many.filter(x => x.lg === r.lg && x.season === r.season), { id: r.id, pos: r.pos, g: r.g, v: cols.map(c => r.v[c[0]]) }, 'rec', cols, per), got = of(r);
+      assert.equal(got == null, st == null);
+      if (!got) continue;
+      assert.deepEqual([got.n, got.key, got.min], [st.n, st.key, st.min]);
+      assert.deepEqual(Object.fromEntries(cols.map(c => [c[0], got.of(c)]).filter(([, v]) => v != null)), st.pct);
+      assert.equal(got.few, r.v.tgt < got.min);
+      seen++; few += got.few;
+    }
+    assert.ok(seen > 300 && few > 20);
+  }
 });
 test('best: high or low by stat, no role stats, and no rate from a small sample', () => {
   assert.deepEqual(best([700, 1200, null], 'rec', cols[2]), [1]);

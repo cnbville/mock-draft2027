@@ -23,6 +23,8 @@ import { exportBtn, save } from '../ui/export.js';
 import { fileName } from '../export.js';
 import { classFile } from '../class-export.js';
 import { moveOf, moveText, spanText, sinceText } from '../moves.js';
+import { loadTracker } from '../tracker.js';
+import { openClass } from './players.js';
 
 const KEY = 'md27.board';          // sessionStorage: filters and sort, kept for this session only
 const FIRST = 60, MORE = 120;      // rows in the first paint, then per batch
@@ -140,6 +142,7 @@ export function view(el, D) {
         <span id="bdSimInfo" class="src computed"></span>
         <button type="button" class="btn small glass" id="bdRun">${icon('refresh')}Run 200 mock drafts</button>
         ${exportBtn('glass')}
+        <button type="button" class="btn small glass" id="bdNums" hidden></button>
       </div>
     </div>
     <div class="rows bd-rows" id="bdRows"></div>
@@ -226,9 +229,17 @@ export function view(el, D) {
     dirBtn.setAttribute('aria-label', `Order: ${dirText(s, d)}. Press to reverse.`);
   }
 
+  // With the tracker: one position's PFF numbers next to each other
+  const nums = el.querySelector('#bdNums');
+  let hasPff = false, live = true;
+  const syncNums = () => { nums.hidden = !hasPff || S.g === 'All'; if (!nums.hidden) nums.innerHTML = String(h`${icon('compare')}PFF numbers of the ${posPlural(S.g).toLowerCase()}`); };
+  loadTracker().catch(() => null).then(T => { if (live && T) { hasPff = true; syncNums(); } });
+  nums.addEventListener('click', () => { openClass(S.g); location.hash = '#players/stats'; });
+
   function update() {
     saveState(S);
     syncDir();
+    syncNums();
     draw();
     // Scrolled down in the old list: start at the top of the new one, right under the filter bar.
     const bar = el.querySelector('.bd-bar'), from = el.querySelector('.bd-meta'), gap = from.getBoundingClientRect().top - bar.getBoundingClientRect().bottom;
@@ -285,6 +296,7 @@ export function view(el, D) {
 
   return () => {
     io?.disconnect();
+    live = false;
     offClear(); offExport();
     shared.listeners.delete(listener);
   };

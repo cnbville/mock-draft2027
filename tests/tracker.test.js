@@ -105,6 +105,8 @@ test('record: first and last season span every level', () => {
 test('stat filters: missing stats never pass, blank filters are ignored', () => {
   const rows = [{ id: 1, pos: 'WR', v: { tgt: 50, yprr: 2 } }, { id: 2, pos: 'TE', v: { tgt: 80, yprr: null } }, { id: 3, pos: 'WR', v: { tgt: 0, yprr: 9 } }];
   assert.deepEqual(applyFilters(rows, [{ key: 'tgt', op: 'min', value: '40' }]).map(r => r.id), [1, 2]);
+  const line = ['G', 'C', 'T', 'ED'].map((pos, id) => ({ id, pos, v: {} }));
+  assert.deepEqual(['IOL', 'C', ''].map(pos => applyFilters(line, [], pos).map(r => r.pos).join()), ['G,C', 'C', 'G,C,T,ED'], 'IOL is guards and centers');
   assert.deepEqual(applyFilters(rows, [{ key: 'yprr', op: 'max', value: 3 }, { key: 'tgt', op: 'min', value: '' }]).map(r => r.id), [1]);
   assert.deepEqual(sortRows(rows, 'yprr', 1).map(r => r.id), [1, 3, 2]);
   assert.deepEqual(sortRows(rows, 'yprr', -1).map(r => r.id), [3, 1, 2]);
