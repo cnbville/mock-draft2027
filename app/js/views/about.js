@@ -162,7 +162,7 @@ export function view(el, D) {
       <div class="grid2">
         <div class="surface panel ab-prose"><h3>Picking</h3><ul>
           <li>The team on the clock scores every player. The score mixes talent (the public boards), position, the team's needs (pay, snaps, age, expiring deals, depth, recent picks), scheme fit and the general manager's own draft history.</li>
-          <li>Starters count when they are hurt. A star on injured reserve still fills his spot.</li>
+          <li>Starters count when they are hurt. A star on injured reserve still fills his spot.${ai?.weights?.['need|level|0'] ? ' How good they are counts too, by the PFF grades in your files.' : ''}</li>
           <li>Quarterback needs come from every draft since 2006: how well the starter plays, his age, his contract, and how lately the team drafted one. A team with a good or newly drafted quarterback almost never takes another in round 1. ${src('computed')}</li>
           <li>A team with two early picks close together first takes the player who won't last until the second. ${src('estimated')}</li>
           <li>${finalYears ? `The weights come from real drafts (${finalYears}). They were tested first: weights from ${trainYears} alone were scored on drafts they never saw (${testYears}).`

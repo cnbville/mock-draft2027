@@ -165,6 +165,13 @@ def contracts_asof(S, Y):
     return c
 
 
+@lru_cache(maxsize=None)
+def pff_ids():
+    """{gsis_id: PFF id}, from nflverse. Every starter since 2014 has one."""
+    p = pd.read_csv(RAW / "players.csv", usecols=["gsis_id", "pff_id"], low_memory=False).dropna()
+    return dict(zip(p.gsis_id, p.pff_id.astype(int)))
+
+
 def group_of(pos, weight, height, sacks_pg):
     g = POS.get(pos, None)
     if g == "OL":
@@ -291,7 +298,7 @@ def need_features(Y, S=None, roster_file=None):
                          "snap_prev": snap_prev, "old": old, "exp_now": exp_now, "exp_next": exp_next,
                          "depth": depth, "open": open_, "invest": float(inv.get((t, g), 0)),
                          "odds": Q.odds(qb[t], Y) if g == "QB" else None,
-                         "starters": [{"name": p.full_name, "age": None if pd.isna(p.age) else round(float(p.age), 1),
+                         "starters": [{"name": p.full_name, "pff": pff_ids().get(p.gsis_id), "age": None if pd.isna(p.age) else round(float(p.age), 1),
                                        "snap_share": round(float(p.share), 2), **({"hurt": True} if p.hurt else {}),
                                        "apy": None if pd.isna(p.apy) else round(float(p.apy), 2),
                                        "contract_end": None if pd.isna(p.end_year) else int(p.end_year),

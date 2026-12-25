@@ -21,6 +21,7 @@ import asof
 import build_app as BA
 import common as C
 import model as M
+import nfl_level          # from tracker/, which build_app puts on the path
 from players import DRAFT_POS
 
 OUT = C.BUILD / "drafts"
@@ -379,7 +380,7 @@ def picks(Y):
     return out, len(tr.trade_id.unique()) if len(tr) else 0
 
 
-def build(Y, fresh=False, out_dir=OUT):
+def build(Y, fresh=False, out_dir=OUT, pff=None):
     chart = json.loads((C.APP_DATA / "value_chart.json").read_text())
     vpick = BA.value_of_pick(chart)
     # The model's view of the class only changes when the college data or the model does: kept between runs.
@@ -394,6 +395,10 @@ def build(Y, fresh=False, out_dir=OUT):
     pros = prospect_records(pool, Y, vpick)
     pk, ntr = picks(Y)
     teams = team_block(Y)
+    if pff:
+        for t, groups in nfl_level.for_teams(pff, {t: x["needs"] for t, x in teams.items()}, Y - 1)["level"].items():
+            for g, v in groups.items():
+                teams[t]["needs"][g]["level"] = v
     out = {"year": Y, "has_board": load_board(Y) is not None, "board_unmatched": [f"{r.rank} {r.name}" for r in unmatched],
            "draft_day_trades_in_data": ntr, "prospects": pros, "picks": pk, "teams": teams}
     (out_dir / f"draft_{Y}.json").write_text(json.dumps(out, allow_nan=False))
@@ -408,6 +413,7 @@ if __name__ == "__main__":
     a.add_argument("years", nargs="+", type=int)
     a.add_argument("--fresh", action="store_true", help="score the past classes again with the free model")
     a.add_argument("--dir", type=Path, default=OUT)
+    a.add_argument("--pff", help="the tracker's data/s folder: adds how good each team's starters were, by their PFF grades")
     a = a.parse_args()
     for y in a.years:
-        build(y, a.fresh, a.dir)
+        build(y, a.fresh, a.dir, a.pff)

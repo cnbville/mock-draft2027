@@ -14,7 +14,8 @@ import { h, raw, icon } from '../ui/dom.js';
 import { logo, teamArt, teamStyle, roomColors, playerStyle } from '../ui/art.js';
 import { face } from '../ui/face.js';
 import { posPill, src, statTiles, seg, empty, starBtn } from '../ui/parts.js';
-import { money, pct, num, int, rank, date, dateLong, posName, plural, dash } from '../ui/fmt.js';
+import { money, pct, num, int, rank, ordinal, date, dateLong, posName, plural, dash } from '../ui/fmt.js';
+import { fromPff } from '../stats.js';
 import { buildPicks, needsOf } from '../draft.js';
 import { needBar } from '../ui/draft-parts.js';
 import { shared } from './shared.js';
@@ -174,7 +175,7 @@ function needsBlock(D, t, x) {
       <span class="tm-need-g">${posPill(n.g)}<small>${posName(n.g)}</small></span>
       <span class="tm-need-x"><span class="tm-need-bar" aria-hidden="true"><i style="width:${needBar(n.x).toFixed(1)}%"></i></span><small>${num(n.x, 1)}× average</small></span>
       <div class="tm-need-who">${d.starters.length ? d.starters.map(s => h`<div class="tm-starter">
-          <b>${s.name}</b><span>${s.age != null ? `${num(s.age, 0)} in 2027` : 'age unknown'} · ${pct(s.snap_share)} of snaps${s.hurt ? ', on injured reserve' : ''}${s.apy ? ` · ${money(s.apy * 1e6)} a year` : ''}${s.contract_end ? ` · signed through ${s.contract_end}` : ''}</span></div>`)
+          <b>${s.name}</b>${s.grade ? h`<span data-tip="team.grade">PFF grade ${num(s.grade[0], 1)}, ${ordinal(s.grade[2])} of ${s.grade[3]}${s.grade[1] < D.teams.draft_year - 1 ? ` in ${s.grade[1]}` : ''}</span>` : ''}<span>${s.age != null ? `${num(s.age, 0)} in 2027` : 'age unknown'} · ${pct(s.snap_share)} of snaps${s.hurt ? ', on injured reserve' : ''}${s.apy ? ` · ${money(s.apy * 1e6)} a year` : ''}${s.contract_end ? ` · signed through ${s.contract_end}` : ''}</span></div>`)
         : h`<div class="tm-starter none">No regular starter in 2026.</div>`}
         ${d.notes?.length ? h`<p class="tm-warn">${d.notes.join('. ')}.</p>` : ''}</div>
     </li>`;
@@ -344,7 +345,7 @@ function teamPage(el, D, t) {
       <div class="tm-cols wide-left">
         <section class="glass panel tm-needs-panel">
           <h2>Needs <small>Highest first</small></h2>
-          <p class="note">How likely the roster makes them to take the position in rounds 1 and 2, against an average team (the mark in the middle of a bar). The draft AI uses the same numbers. Kicker and punter come last: teams rarely spend an early pick on one. ${src('computed', 'Need')} ${src('published', 'Starters: 2026 snaps, OverTheCap pay')}</p>
+          <p class="note">How likely the roster makes them to take the position in rounds 1 and 2, against an average team (the mark in the middle of a bar). The draft AI uses the same numbers. Kicker and punter come last: teams rarely spend an early pick on one. ${src('computed', 'Need')} ${src('published', `Starters: 2026 snaps, OverTheCap pay${fromPff() ? ', your PFF grades' : ''}`)}</p>
           ${needsBlock(D, t, x)}
         </section>
         <div class="stack">

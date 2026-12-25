@@ -24,13 +24,18 @@ export function blankMissing(prospects) {
   };
 }
 
-// cls: tracker/history.py's class.json, or null. With the PFF model it also brings the AI teams' weights and the test report.
+// cls: tracker/history.py's class.json, or null. With the PFF model it also brings the AI teams' weights and the test report. It also says
+// how good each NFL team's starters are, by their PFF grades: a need fact for the AI teams, and a grade next to the starter's name.
 export function useStats(D, cls) {
   pff = !!cls;
   pffModel = !!cls?.model;
   if (cls) { D.prospects = cls.prospects; D.class_built = cls.built; }
   if (cls?.model?.ai) D.ai_model = cls.model.ai;
   if (pffModel) D.model_report = { ...cls.model.report, pff: true, built: cls.model.built };
+  for (const [t, team] of Object.entries(D.teams?.teams ?? {})) for (const [g, n] of Object.entries(team.needs ?? {})) {
+    n.level = cls?.nfl?.level[t]?.[g];
+    for (const s of n.starters ?? []) s.grade = cls?.nfl?.grades[s.pff];     // [grade, season, rank at his position, of how many]
+  }
   const blank = blankMissing(D.prospects.filter(p => !p.pff));
   for (const p of D.prospects) if (!p.pff) p.seasons = (p.seasons ?? []).map(blank);
 }

@@ -130,6 +130,30 @@ class Tracker(unittest.TestCase):
         self.assertEqual(self.run_it(), 0)
         self.assertNotEqual(built(), first)
 
+    def test_how_good_the_starters_are(self):
+        # Two seasons of 12 edge rushers: 1 is the best in both but got hurt this season, 2 is the worst, 3 was good for a few snaps only.
+        for y in (2025, 2026):
+            rows = [dict(player_id=i, player='Edge %d' % i, position='ED', team_name='SEA', franchise_id=1, player_game_count=15,
+                         snap_counts_defense={1: 60 if y == 2026 else 800, 3: 60}.get(i, 700), grades_defense={1: 92, 2: 45, 3: 95 if y == 2026 else 60}.get(i, 60 + i)) for i in range(1, 15)]
+            gz(self.root + '/nfl/defense_summary/%d.json.gz' % y, {'defense_summary': rows})
+        with open(self.root + '/teams.json', 'w') as f:
+            json.dump({'teams': {t: {'needs': {'EDGE': {'starters': [{'name': 'x', 'pff': i} for i in ids]}, 'K': {'starters': []}}} for t, ids in {'SEA': [1, 3], 'SF': [2, 99], 'LA': [8]}.items()}}, f)
+        self.run_it()
+        nfl = self.load('class.json')['nfl']
+        self.assertEqual(nfl['season'], 2026)
+        self.assertGreater(nfl['level']['SEA']['EDGE'], 0.4)            # hurt this season, still a star
+        self.assertLess(nfl['level']['SF']['EDGE'], -0.4)               # an unknown partner counts as average
+        self.assertLess(abs(nfl['level']['LA']['EDGE']), 0.4)
+        self.assertNotIn('K', nfl['level']['SEA'])
+        self.assertEqual(nfl['grades']['1'], [92, 2025, 1, 13])         # his last season as a regular
+        self.assertNotIn('3', nfl['grades'])                            # a few good games are no grade to show
+        before = self.load('meta.json')['recipe']
+        with open(self.root + '/teams.json', 'w') as f:
+            json.dump({'teams': {}}, f)
+        self.run_it()                                                   # other starters: made again, without a PFF file having changed
+        self.assertNotEqual(self.load('meta.json')['recipe'], before)
+        self.assertIsNone(self.load('class.json')['nfl'])
+
     def test_newer_file_wins_and_damage_is_reported(self):
         gz(self.root + '/ncaa-fbs/receiving_summary/2025.json.gz', {'receiving_summary': [rec(7, 'Al Pha Jr.', 'OSU', 1, 30, 999)]})
         os.utime(self.root + '/ncaa-fbs/receiving_summary/2025.csv', (1, 1))

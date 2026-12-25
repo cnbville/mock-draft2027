@@ -23,7 +23,7 @@ lipo -create "$TMP/arm64" "$TMP/x86_64" -output "$IN/MacOS/$NAME"
 sed -e "s/com\.cnbville\.playertracker/$ID/" -e "s/>Player Tracker</>$NAME</" mac/Info.plist > "$IN/Info.plist"
 cp src-tauri/icons/icon.icns "$IN/Resources/"
 cp -Rp app "$IN/Resources/"
-cp -p tracker/history.py tracker/draft_model.py tracker/draft_features.py tracker/recent_weeks.py tracker/get_new_data.sh tracker/class-2027.json.gz "$IN/Resources/tracker/"
+cp -p tracker/history.py tracker/draft_model.py tracker/draft_features.py tracker/nfl_level.py tracker/recent_weeks.py tracker/get_new_data.sh tracker/class-2027.json.gz "$IN/Resources/tracker/"
 find "$APP" -name .DS_Store -delete
 xattr -cr "$APP"
 codesign --force --sign - "$APP"

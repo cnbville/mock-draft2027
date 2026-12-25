@@ -360,6 +360,7 @@ const T = {
   'team.slot': E('Chance of this slot', 'How often the team ended in this round 1 slot in the season simulations.', 'Computed'),
   'team.pick': E('Overall pick', 'The projected pick number, counted from the first pick of the draft. A logo shows the team it came from. Comp. is an estimated compensatory pick, given to teams that lost free agents.', 'Computed; compensatory picks estimated'),
   'team.starter': E('Current starter', 'Who plays there when he is healthy, so a hurt starter still counts: his age in 2027, the share of this season\'s snaps he played, his average pay a year and when his contract ends. Old, cheap or expiring starters raise the need.', 'Published by nflverse and OverTheCap'),
+  'team.grade': E('PFF grade', 'His PFF grade on offense or defense, and his place among the regulars at his position (250 snaps or more). If he missed most of this season, it is the grade from his last season as a regular. Good starters lower the need.', 'Published by PFF, from your files'),
   'team.line': E('Record, projected wins and pick range', 'The record so far, the wins expected by the end of the season, and the round 1 slot in 8 of 10 season simulations.', 'Computed'),
   'team.future': E('2028 pick', 'A pick the team owns in the 2028 draft. R1 means round 1. A logo shows the team it came from.', 'Published trade list'),
   'age in 2027': E('Age in 2027', 'How old the quarterback is in 2027.', 'Published'),

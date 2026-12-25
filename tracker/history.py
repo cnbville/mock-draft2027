@@ -14,7 +14,8 @@ Output (all JSON):
   index.json              one row per player (the search index)
   links.json              2027 prospect id -> PFF player id
   class.json              the mock draft's 2027 prospects in the shape of app/data/prospects.json, with their seasons
-                          from PFF and, when draft-model.json is there, the PFF model's numbers (draft_model.py)
+                          from PFF and, when draft-model.json is there, the PFF model's numbers (draft_model.py); also
+                          how good each NFL team's starters are, by their PFF grades (nfl_level.py)
   s/<league>-<season>/    p00.json..p99.json (players by id % 100), lb-<group>.json, sum.json
 """
 import argparse
@@ -34,6 +35,7 @@ from concurrent.futures import ProcessPoolExecutor, as_completed
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import draft_model  # noqa: E402
+import nfl_level  # noqa: E402
 
 VERSION = 2  # raise it when the output shape or the columns change: everything is then rebuilt
 LEAGUES = {'fbs': ('ncaa-fbs', 'ncaa'), 'fcs': ('ncaa-fcs', 'ncaa'), 'nfl': ('nfl', 'nfl')}
@@ -637,7 +639,10 @@ def write_class(root, out, prospects, app_data, people, teams):
                 del s['team_games']
         p['pff'] = bool(own)
     info = (load_json(out + '/draft-model.json') or {}) if modelled else {}
-    write_json(out + '/class.json', {'built': time.strftime('%Y-%m-%d %H:%M'), 'model': {k: info.get(k) for k in ('built', 'report', 'ai')} if modelled else None, 'prospects': pool})
+    nfl = {t: x.get('needs') or {} for t, x in ((load_json(app_data + '/teams.json') or {}).get('teams') or {}).items()}
+    last = max([int(p[-13:-9]) for p in glob.glob(out + '/s/nfl-*/sum.json')] or [0])
+    write_json(out + '/class.json', {'built': time.strftime('%Y-%m-%d %H:%M'), 'model': {k: info.get(k) for k in ('built', 'report', 'ai')} if modelled else None, 'prospects': pool,
+                                     'nfl': nfl_level.for_teams(out + '/s', nfl, last) if nfl and last else None})
     return links, said
 
 
@@ -693,12 +698,12 @@ def combine(root, out, prospects_path):
 
 
 def recipe(out, prospects_path):
-    """A stamp of what class.json is made from besides the PFF files: the model, the code, the players and the public boards. Not by the
-    files' dates: a new version of the app can hold files older than the class on this computer."""
+    """A stamp of what class.json is made from besides the PFF files: the model, the code, the players, the public boards and the NFL teams'
+    starters. Not by the files' dates: a new version of the app can hold files older than the class on this computer."""
     here, app_data = os.path.dirname(os.path.abspath(__file__)), os.path.dirname(prospects_path or '')
     d = hashlib.sha1()
-    for p in ([out + '/draft-model.json'] + [os.path.join(here, f) for f in ('history.py', 'draft_model.py', 'draft_features.py', 'class-2027.json.gz')]
-              + [prospects_path or ''] + [os.path.join(app_data, f) for f in ('meta.json', 'value_chart.json', 'combine_pct.json')]):
+    for p in ([out + '/draft-model.json'] + [os.path.join(here, f) for f in ('history.py', 'draft_model.py', 'draft_features.py', 'nfl_level.py', 'class-2027.json.gz')]
+              + [prospects_path or ''] + [os.path.join(app_data, f) for f in ('meta.json', 'value_chart.json', 'combine_pct.json', 'teams.json')]):
         if os.path.isfile(p):
             with open(p, 'rb') as f:
                 d.update(hashlib.sha1(f.read()).digest())
