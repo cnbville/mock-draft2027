@@ -13,7 +13,9 @@ OUT="$(cd "$OUT" && pwd)"
 T="$OUT/test"
 say() { printf '\n== %s (%s s)\n' "$1" "$SECONDS"; }
 
-say "The test copy"
+say "The test copy. The app and its .dmg are made meanwhile"
+mac/build.sh --dmg "$OUT/app" > "$OUT/app/build.txt" 2>&1 &
+DMGJOB=$!
 mac/build.sh --test "$OUT"
 [ -d "$T/pff" ] || cp -Rc "$PFF" "$T/pff"
 cp mac/selftest.js "$T/selftest.js"
@@ -30,7 +32,7 @@ python3 mac/check.py result "$T/result.json"
 python3 mac/check.py headers "$PFF" "$T/headers.json" || true
 
 say "The app and its .dmg"
-mac/build.sh --dmg "$OUT/app"
+wait "$DMGJOB" || { cat "$OUT/app/build.txt"; exit 1; }
 DMG="$OUT/app/Player Tracker.dmg"
 hdiutil attach "$DMG" -readonly -nobrowse -quiet -mountpoint "$OUT/dmg"
 python3 mac/check.py inside "$OUT/dmg" "$PFF" || true

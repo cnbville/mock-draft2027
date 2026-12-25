@@ -87,6 +87,11 @@ $('.dr-recap [data-act="export"]').click();
 out.draft.saved = await until(() => /Saved 257 picks/.test(toasts()), 30000);
 out.draft.said = toasts();
 await app('shot', { name: 'recap' });
+$('.dr-allpicks [data-why]').click();
+out.draft.why = await until(() => $('.dr-whysheet .parts li'));
+await app('shot', { name: 'why' });
+document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+await until(() => !$('.dr-whysheet'));
 
 // The draft is in the list of saved ones, and opens with the same grade
 const grade = () => $('.dr-yours h2').innerText.replace(/\s+/g, ' ');
