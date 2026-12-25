@@ -93,6 +93,8 @@
 .tk-chart .top{fill:var(--fg);font-size:12px;font-weight:700}
 .tk-chart .cmp-tip > small{color:var(--fg2);font-size:12.5px}
 .tk-chart .cmp-tip span small{color:var(--fg2);font-weight:500}
+.tk-split:not(:empty){margin-top:24px}
+.tk-split h4{display:inline-block;margin-bottom:8px}
 .tk-like h3{margin-bottom:6px}
 .tk-says{font-size:16px;color:var(--fg);margin:0 0 12px}
 .tk-says:empty{display:none}

@@ -6,6 +6,7 @@
 import { find } from './ui/glossary.js';
 import { isCount } from './compare.js';
 import { dateLong } from './ui/fmt.js';
+import { against, strongWords } from './splits.js';
 import { LEVELS, posLabel, confOf, confLabel, norm, statOf, totals, weekLabel } from './tracker.js';
 
 const team = (T, lg, f) => T.meta.teams[lg === 'nfl' ? 'nfl' : 'ncaa'][f];
@@ -105,6 +106,20 @@ export function historyFile(T, p, seasons, groups) {
     if (!played.length || !spec.game.length) continue;
     const cols = [...GAME, ...spec.game.map(k => statCol(g, spec.cols.find(c => c[0] === k)))];
     sheets.push({ name: `${spec.label} by game`, cols, rows: played.map(([s, [w, f, opp, home, day, us, them, st]]) => [...gameRow(T, { lg: s.lg, season: s.season, w, team: f, opp, home, day, us, them }), ...st[g]]) });
+    all.push(...cols);
+  }
+  // His games against the strong teams next to the others, by season and over all his seasons at that level
+  const versus = { label: 'Opponents', width: 28, means: find('strong opponents').text, src: find('strong opponents').src };
+  for (const g of groups) {
+    const rows = [], spec = T.meta.groups[g];
+    for (const lg of ['fbs', 'fcs']) {
+      const own = seasons.filter(s => s.lg === lg), list = own.map(s => [s.season, against(T, [s], g)]).filter(([, x]) => x), strong = strongWords(lg);
+      if (list.length > 1) list.push([`All ${LEVELS[lg]} seasons`, against(T, own, g)]);
+      for (const [when, x] of list) for (const [who, side] of [[strong[0].toUpperCase() + strong.slice(1), x.strong], ['All other teams', x.rest]]) if (side.games) rows.push([when, LEVELS[lg], who, side.games, ...side.v]);
+    }
+    if (!rows.length) continue;
+    const cols = [{ ...COL.season, width: 19, type: 'text' }, COL.level, versus, COL.games, ...spec.game.map(k => statCol(g, spec.cols.find(c => c[0] === k)))];
+    sheets.push({ name: `${spec.label} by opponent`, cols, filter: false, rows });
     all.push(...cols);
   }
   return [...sheets, about(T, [['Player', p.name], ['Position', posLabel(p.pos)], ['Seasons', seasons.filter(s => !s.line.only).length]], all)];

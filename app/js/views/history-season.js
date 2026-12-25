@@ -1,11 +1,12 @@
 // One season up close, on a player's history (views/history.js): where he ranks at his position, a chart of his games over the table with them,
-// and the past seasons that look most like it (js/similar.js).
+// the strong opponents apart (js/splits.js), and the past seasons that look most like it (js/similar.js).
 import { h, raw, on } from '../ui/dom.js';
 import { src } from '../ui/parts.js';
 import { date, num, ordinal, plural, dash } from '../ui/fmt.js';
 import { leaders, weekLabel, result, posLabel, confOf, LEVELS } from '../tracker.js';
 import { standing, sample, isCount } from '../compare.js';
 import { alike, profile } from '../similar.js';
+import { against, strongWords } from '../splits.js';
 import { pickText } from '../past-drafts.js';
 import { mark, cell, teamOf } from '../ui/tracker-parts.js';
 
@@ -21,7 +22,7 @@ export function upClose(host, { T, D, p, past, seasons, names }) {
   host.innerHTML = String(h`<section class="tk-up" ${list.length ? '' : raw('hidden')}><div class="tk-ghead"><h3>One season up close</h3>
       <select class="select" id="tkYear" aria-label="Season">${list.map((s, i) => h`<option value="${i}">${s.season} · ${LEVELS[s.lg]} · ${names(T, s)}</option>`)}</select></div>
       <div class="tk-ranks"></div><div class="tk-ghead tk-gtop"><h4>Game by game</h4><select class="select" id="tkStat" aria-label="Stat in the chart"></select></div>
-      <div class="tk-chart k1"></div><div class="tbl" id="tkGames"></div></section>
+      <div class="tk-chart k1"></div><div class="tbl" id="tkGames"></div><div class="tk-split"></div></section>
     <section class="tk-like"></section>`);
   const box = s => host.querySelector(s), year = box('#tkYear'), stats = box('#tkStat'), chart = box('.tk-chart');
   const spec = () => T.meta.groups[group], colOf = k => spec().cols.find(c => c[0] === k), valueOf = (s, k) => s.line.s[group]?.[spec().cols.findIndex(c => c[0] === k)] ?? null;
@@ -58,6 +59,19 @@ export function upClose(host, { T, D, p, past, seasons, names }) {
         <td class="l"><span class="tk-opp">${opp ? mark(T, at.lg, opp, 24) : ''}${opp ? `${home ? 'vs' : 'at'} ${teamOf(T, at.lg, opp)?.name ?? 'Unknown'}` : 'Unknown'}</span></td><td class="l">${result(us, them)}</td>
         ${cols.map(([k, , , d], i) => h`<td>${cell(k, st[group][i], d)}</td>`)}</tr>`)}</tbody></table>`);
     drawChart();
+  }
+
+  // ---------- the strong opponents apart ----------
+  function drawSplit() {
+    const el = box('.tk-split'), level = seasons.filter(s => s.lg === at.lg && s.line.w), one = against(T, [at], group), many = level.length > 1 ? against(T, level, group) : null;
+    const both = x => x?.strong.games && x.rest.games;
+    if (!both(one) && !both(many)) { el.innerHTML = ''; return; }
+    const strong = strongWords(at.lg), { cols } = one ?? many, row = (when, who, side) => h`<tr><td class="l">${when}</td><td class="l">${who}</td><td>${side.games}</td>${cols.map((c, i) => h`<td>${cell(c[0], side.v[i], c[3])}</td>`)}</tr>`;
+    const pair = (when, x) => (x ? h`${x.strong.games ? row(when, strong[0].toUpperCase() + strong.slice(1), x.strong) : ''}${x.rest.games ? row(when, 'All other teams', x.rest) : ''}` : '');
+    const left = (one ?? many).unknown;
+    el.innerHTML = String(h`<h4 data-tip="strong opponents">Against ${strong}</h4><div class="tbl"><table><thead><tr><th class="l">Season</th><th class="l">Opponents</th><th>G</th>${cols.map(c => h`<th data-tip="${group}.${c[0]}" data-tip-name="${c[2]}">${c[1]}</th>`)}</tr></thead>
+      <tbody>${pair(at.season, one)}${pair(`${level.at(-1)?.season}-${level[0]?.season}`, many)}</tbody></table></div>
+      <p class="note">${src('computed', 'Added up')} from his games. A grade here is the average of his game grades, each counted by how much he played, so compare the two rows with each other.${left ? ` ${plural(left, 'game')} against an unknown opponent ${left === 1 ? 'is' : 'are'} left out.` : ''}</p>`);
   }
 
   // One bar per game, and a line for the season: the number itself for grades and rates, the average game for counting stats
@@ -155,7 +169,7 @@ export function upClose(host, { T, D, p, past, seasons, names }) {
     sees.observe(el);
   }
 
-  const draw = () => { const my = ++run; drawRanks(my).catch(console.error); drawGames(); wait(my); };
+  const draw = () => { const my = ++run; drawRanks(my).catch(console.error); drawGames(); drawSplit(); wait(my); };
   year.addEventListener('change', () => { at = list[+year.value]; draw(); });
   stats.addEventListener('change', () => { stat = stats.value; drawChart(); });
   const off = on(host, 'click', '[data-like]', () => { shown += MORE; drawLike(); });

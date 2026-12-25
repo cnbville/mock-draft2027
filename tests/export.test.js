@@ -83,12 +83,14 @@ test('export: a history has a sheet of seasons with career rows and a sheet of g
   const season = (lg, y, team, s, w, extra = {}) => ({ lg, season: y, line: { t: [team], pos: 'WR', g: 10, s: { rec: s }, w, ...extra } });
   const seasons = [season('nfl', 2026, 7, [70, 50, 30, 400, 300, 1.33]), season('fbs', 2025, 1, [80, 100, 70, 1000, 400, 2.5], [[1, 1, 4, 1, '2025-08-30', 21, 14, { rec: [9, 120] }], [2, 1, null, null, null, null, null, { rec: [3, 11] }]]),
     season('fbs', 2024, 4, [60, 100, 50, 600, 400, 1.5]), season('fbs', 2023, 9, [60, 2, 1, 9, 10, 0.9], null, { only: 1 })];
-  const [list, games, about] = historyFile(T, p, seasons, ['rec']);
+  const [list, games, versus, about] = historyFile(T, p, seasons, ['rec']);
   assert.deepEqual(list.rows.map(r => r[0]), [2026, 2025, 2024, 2023, 'College (computed)']);
   assert.deepEqual(list.rows.at(-1).slice(5), [20, null, 200, 120, 1600, 800, 2]);            // the all-star game is not in the career row
   assert.match(list.rows[3][1], /all-star/);
   assert.deepEqual(games.rows[0], ['2025-08-30', 2025, 'Week 1', 'FBS', 'Ohio State', 'Home', 'Texas', 'Won', 21, 14, 9, 120]);
   assert.deepEqual(games.rows[1].slice(5, 8), ['', undefined, '']);
+  assert.deepEqual(versus.rows, [[2025, 'FBS', 'Power conference teams', 1, 9, 120]], 'Texas was in a power conference, the other opponent is unknown');
+  assert.deepEqual(headings(versus).slice(2), ['Opponents', 'Games', 'Targets', 'Yards']);
   assert.equal(about.name, 'About');
 });
 test('export: a comparison is the table on screen', () => {

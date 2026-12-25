@@ -9,6 +9,7 @@
 //   latest(lgs, week)        every player's game of one week: his grade, what he did, and his grade over the season
 //   search(index, opts, teams, then) / applyFilters(rows, conds) / totals(...)  pure, tested in tests/tracker.test.js
 //   whereTest(teams, opts) / conferences(T, lgs, season)  team and conference filters, by the season he played there
+//   nthTest(seasons, want)   the "Experience" filter: his first, second, third or a later season
 import { norm, words } from './names.js';
 import { isApp } from './platform.js';
 
@@ -223,6 +224,20 @@ export function whereTest(teams, { school = '', conf = '' } = {}) {
   const ids = text ? { ncaa: named('ncaa'), nfl: named('nfl') } : null;
   const inConf = (c, lg) => !!c && (conf === 'power' ? c[2] === 2 : conf === 'other' ? c[2] === 1 : c[1] === conf || (lg === 'nfl' && c[1].startsWith(`${conf} `)));
   return (lg, f, season) => (!ids || ids[league(lg)].has(f)) && (!conf || inConf(confOf(teams[league(lg)][f], season), lg));
+}
+
+// "Experience": which season of his it was, by the seasons with a snap in the files, college and NFL apart. seasons: meta.seasons; want: '1', '2', '3' or
+// '4' for the fourth and later ones -> (p, lg, season) => true or false; null when it is not set. Without a season it is his latest one at that level.
+// Who was there already when the files begin has earlier seasons nobody can count, so for him only a fourth or later one is sure.
+export const NTH = [['', 'All'], ['1', '1st season'], ['2', '2nd season'], ['3', '3rd season'], ['4', '4th or later']];
+export function nthTest(seasons, want) {
+  if (!want) return null;
+  const from = lg => Math.min(...seasons.filter(s => s.lg === lg).map(s => s.season)), start = { fbs: from('fbs'), fcs: from('fcs'), nfl: from('nfl') };
+  return (p, lg, season = 0) => {
+    const all = lg === 'nfl' ? p.pro : [...new Set([...p.fbs, ...p.fcs])].sort((a, b) => a - b), n = season ? all.indexOf(+season) + 1 : all.length;
+    const sure = all[0] > start[lg === 'nfl' ? 'nfl' : p.fbs[0] === all[0] ? 'fbs' : 'fcs'];
+    return n > 0 && (+want === 4 ? n > 3 : sure && n === +want);
+  };
 }
 
 // What a conference filter can offer for these levels and a season ('' = any): {fbs: [names], fcs, nfl}, power conferences first

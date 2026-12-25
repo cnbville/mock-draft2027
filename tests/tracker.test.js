@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { join, fits } from '../app/js/past-drafts.js';
-import { record, search, applyFilters, sortRows, totals, seasonsOf, result, weekLabel, lowGood, near, oneOff, teamsIn, whereTest, conferences, updateWords, gameWeeks, singleGames, latest, sayOf } from '../app/js/tracker.js';
+import { record, search, applyFilters, sortRows, totals, seasonsOf, result, weekLabel, lowGood, near, oneOff, teamsIn, whereTest, conferences, updateWords, gameWeeks, singleGames, latest, sayOf, nthTest } from '../app/js/tracker.js';
 
 const teams = { ncaa: { 1: { name: 'Ohio State', confs: [[2014, 'Big Ten', 2]] }, 2: { name: 'Ohio', confs: [[2014, 'MAC', 1]] }, 3: { name: 'San José State', confs: [[2014, 'MWC', 1]] },
   4: { name: 'Texas', confs: [[2014, 'Big 12', 2], [2024, 'SEC', 2]] }, 5: { name: 'Texas Tech', confs: [[2014, 'Big 12', 2]] }, 6: { name: 'North Dakota State', confs: [[2014, 'Missouri Valley', 0], [2026, 'MWC', 1]] } },
@@ -55,6 +55,19 @@ test('past drafts: joined by PFF id, else by name and year', () => {
   assert.deepEqual(got.map(k => [fits(k, 'any'), fits(k, '1'), fits(k, 'none'), fits(k, '')].map(Number).join('')), ['1101', '1001', '0011', '0001', '0001', '0001', '1001']);
   assert.equal(past.person(index[0]).photo, 'https://a.espncdn.com/i/headshots/nfl/players/full/9.png');
   assert.equal(past.person(index[3]), null);
+});
+test('experience: which season of his it was, college and NFL apart', () => {
+  const span = (lg, from) => Array.from({ length: 2027 - from }, (_, i) => ({ lg, season: from + i })), seasons = [...span('fbs', 2014), ...span('fcs', 2014), ...span('nfl', 2006)];
+  const which = (p, lg, season) => ['1', '2', '3', '4'].filter(n => nthTest(seasons, n)(p, lg, season)).join();
+  const [jamarr, will, , old] = index;
+  assert.equal(nthTest(seasons, ''), null);
+  assert.deepEqual([2019, 2020, 2021, 0].map(y => which(jamarr, 'fbs', y)), ['', '1', '2', '2']);      // no season: his latest in college
+  assert.deepEqual([2021, 2022, 2023, 0].map(y => which(jamarr, 'nfl', y)), ['', '1', '2', '2']);
+  assert.deepEqual([2022, 2023, 2024].map(y => which(will, 'fbs', y)), ['1', '2', '3'], 'two FCS seasons come before the FBS one');
+  assert.equal(which(old, 'nfl', 2006), '', 'he was there when the files begin');
+  const early = record([40, 'Ear Ly', 'S', 1, null, [2014, 2015, 2017, 2018], [], [], 90, 60, null, null], teams), late = record([41, 'La Te', 'S', 1, null, [2015, 2016, 2017, 2018, 2019], [], [], 90, 60, null, null], teams);
+  assert.deepEqual([2014, 2015, 2017, 2018].map(y => which(early, 'fbs', y)), ['', '', '', '4']);
+  assert.deepEqual([2015, 2018, 2019].map(y => which(late, 'fbs', y)), ['1', '4', '4']);
 });
 test('conference filter: the conference of his school in that season', () => {
   const hit = o => search([mover], o, teams).length === 1;

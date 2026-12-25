@@ -21,6 +21,11 @@ In the player search and in Search by stats (agreed by Raichel, 2026-12-24). Bot
 - Names also match earlier schools: "burrow ohio state" finds Joe Burrow.
 - Data: `confs` per team in `meta.json`, and the seasons in which a player changed teams at the end of his row in `index.json` (`history.py`). Code: `whereTest`, `conferences` and `teamsIn` in `app/js/tracker.js`.
 
+## Experience and strong opponents
+For finding the players of the next drafts, and for the question every scout asks first (Claude's ideas, 2026-12-25).
+- **Experience**: which season of his it was, first to fourth or later, in Find a player and Search by stats. It counts the seasons with a snap in the files, college and NFL apart, so a redshirt year does not count. Who was already there in the first season of the files (2014 in college, 2006 in the NFL) has earlier seasons nobody can count: only a fourth or later one is sure for him, so the other three leave him out. The best freshmen: Played in 2026, 1st season, order by latest grade. Code: `nthTest` in `app/js/tracker.js`.
+- **Strong opponents**: his games against power conference teams next to all the others (`app/js/splits.js`). For FCS players the strong ones are the FBS teams. The conference of that season counts. Sums and rates as in the career rows. PFF has no grade for half a season, so a grade there is the average of his game grades, weighted by his plays. All-star games are left out. It stands below the games on a player's history (One season up close), for the season you look at and for all his seasons at that level, and on its own sheets in the Excel file of his history.
+
 ## Single games and latest games
 For the weekly update: who played well last week, and who ever had such a game (Claude's idea, 2026-12-25).
 - **Single games**: a third choice next to Totals and Per game in Search by stats. One row per player and game, with the stats PFF keeps by game, their own starting minimums (`GAME_START` in `tracker.js`), a week filter, and Excel. Ties go to the better grade.
