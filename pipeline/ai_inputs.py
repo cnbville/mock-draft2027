@@ -11,6 +11,7 @@ Runs after nfl.py and build_app.py and adds to their files:
 Testing, all-star games and most flags come out from January to March; until then those fields are empty and the
 AI leaves them out (the same rule as a past draft built before its combine).
 """
+import bisect
 import json
 import math
 import sys
@@ -84,6 +85,24 @@ def notes(g, starters):
     return out + ([f"{n} open starting spots" if n > 1 else "Open starting spot"] if n else [])
 
 
+def quality(teams):
+    """Where each starter stands among the starters at his position, 0 to 1 (computed): his career value a season since he was drafted, with 1.5
+    more for each Pro Bowl, against theirs. What a team pays for a veteran in a draft-day trade follows it (app/js/ai/trades.js). With the
+    owner's PFF files his grade says it instead (app/js/stats.js). A rookie or an undrafted player has no value to go by: a bit below the
+    middle (estimated)."""
+    d = pd.read_csv(C.RAW / "draft_picks.csv", low_memory=False)
+    d, ids = d[d.season < S].dropna(subset=["gsis_id", "w_av"]), asof.pff_ids()
+    av = {ids[g]: (v + 1.5 * (0 if pd.isna(b) else b)) / (S - y) for g, v, b, y in zip(d.gsis_id, d.w_av, d.probowls, d.season) if g in ids}
+    by = {}
+    for x in teams.values():
+        for g, need in x["needs"].items():
+            by.setdefault(g, []).extend(p for p in need["starters"])
+    for men in by.values():
+        known = sorted(av[p["pff"]] for p in men if p["pff"] in av)
+        for p in men:
+            p["quality"] = round(bisect.bisect_left(known, av[p["pff"]]) / max(1, len(known) - 1), 2) if p["pff"] in av else 0.35
+
+
 def main():
     teams = json.loads((C.APP_DATA / "teams.json").read_text())
     prospects = json.loads((C.APP_DATA / "prospects.json").read_text())
@@ -103,6 +122,7 @@ def main():
             st["win_pct_projected"] = True
         x.update({"qb": b["qb"], "standing": st, "scheme": b["scheme"], "front_office": b["front_office"],
                   "future_picks": [f | {"season": Y + 1} for f in b["future_picks"]]})
+    quality(teams["teams"])
     teams["draft_year"] = Y
     (C.APP_DATA / "teams.json").write_text(json.dumps(teams))
 

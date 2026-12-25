@@ -13,7 +13,8 @@ const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/cs
 const port = +process.env.PORT || 8027;
 http.createServer((req, res) => {
   let url;
-  try { url = decodeURIComponent(req.url.split('?')[0]); } catch (e) { res.writeHead(400); return res.end('bad address'); }      // such as /%E0
+  try { url = decodeURIComponent(req.url.split('?')[0]); } catch (e) { /* such as /%E0 */ }
+  if (!url || url.includes('\0')) { res.writeHead(400); return res.end('bad address'); }
   const [base, rel] = url.startsWith('/local/') ? [local, url.slice(7)] : [root, url === '/' ? 'index.html' : url];
   const file = path.normalize(path.join(base, rel));
   if (!file.startsWith(base + path.sep)) { res.writeHead(403); return res.end(); }

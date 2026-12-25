@@ -39,7 +39,10 @@ export function useStats(D, cls) {
   if (pffModel) D.model_report = { ...cls.model.report, pff: true, built: cls.model.built };
   for (const [t, team] of Object.entries(D.teams?.teams ?? {})) for (const [g, n] of Object.entries(team.needs ?? {})) {
     n.level = cls?.nfl?.level[t]?.[g];
-    for (const s of n.starters ?? []) s.grade = cls?.nfl?.grades[s.pff];     // [grade, season, rank at his position, of how many]
+    for (const s of n.starters ?? []) {
+      s.grade = cls?.nfl?.grades[s.pff];     // [grade, season, rank at his position, of how many]
+      if (s.grade) s.quality = 1 - (s.grade[2] - 0.5) / s.grade[3];     // what he is worth in a trade
+    }
   }
   const blank = blankMissing(D.prospects.filter(p => !p.pff));
   for (const p of D.prospects) if (!p.pff) p.seasons = (p.seasons ?? []).map(blank);

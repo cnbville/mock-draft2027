@@ -128,11 +128,11 @@ export function tryMarket(state) {
 // Veteran-for-pick trades (2 a draft: 32 on draft days since 2011, half of them for a pick after 175, two for a first). The team on the
 // clock gives this pick for a player at a position it needs, from a team that doesn't need him as much: it has his replacement in mind or
 // can't pay him next year. A team's own quarterback stays, unless it took a new one in round 1 of this draft (as Arizona did with Josh Rosen
-// in 2019). The pick on the clock is the price. The veteran's value is estimated: the market value of the pick his role, age and pedigree are
-// worth, less for a position that is paid less.
+// in 2019). The pick on the clock is the price. The veteran's value is estimated: the market value of the pick his role, age, pedigree and
+// place among the starters at his position (quality, 0 to 1) are worth, less for a position that is paid less.
 export function vetValue(v) {
   const slot = 8 + 150 * Math.max(0, 1 - v.snap_share) + 6 * Math.max(0, (v.age ?? 27) - 26) +
-    (v.draft_pick == null ? 25 : v.draft_pick <= 32 ? 0 : v.draft_pick <= 100 ? 10 : 25);
+    (v.draft_pick == null ? 25 : v.draft_pick <= 32 ? 0 : v.draft_pick <= 100 ? 10 : 25) + 50 * (1 - (v.quality ?? 0.5));
   return slot;
 }
 

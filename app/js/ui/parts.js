@@ -158,6 +158,11 @@ function choiceRow(cls, groups, active, onPick, label) {
     el.set(item.value);
     onPick?.(item.value);
   });
+  // On a phone the row scrolls: start with the chosen one in view
+  requestAnimationFrame(() => {
+    const b = el.scrollWidth > el.clientWidth && el.querySelector('[aria-pressed="true"]');
+    if (b) el.scrollLeft += b.getBoundingClientRect().left - el.getBoundingClientRect().left - (el.clientWidth - b.offsetWidth) / 2;
+  });
   return el;
 }
 export const chips = (groups, active, onPick, label = 'Filter') => choiceRow('chips', groups, active, onPick, label);
