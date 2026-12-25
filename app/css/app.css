@@ -131,7 +131,11 @@ body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset
 .v-kit .kit-logos{display:grid;grid-template-columns:repeat(auto-fill, minmax(96px, 1fr));gap:18px 8px;justify-items:center}
 
 /* ---------- responsive shell ---------- */
-@media (max-width:1320px){
+@media (max-width:1439px){ /* the window buttons take 88px: give them back, so the search field and the date fit */
+  html.app-tracker .tab{padding:8px 13px}
+  html.app-tracker .brand{font-size:16px}
+}
+@media (max-width:1360px){
   .tab{padding:8px 13px}
   .search-slot{width:40px}
   .search{width:40px;background:rgba(255,255,255,.08)}
