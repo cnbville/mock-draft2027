@@ -19,7 +19,7 @@ How figures are labelled:
 6. **Teams.** All 32 teams with roster holes, cap commitments, their real 2027 picks (with trades) and a projected draft order from the 2026 season so far.
 7. **Draft day.** A full 7-round mock. You pick for any team; the AI picks for the rest using needs, position value, its own board, its draft habits and some chance of a reach. Trades up and down, a live board, position runs, and the undrafted free agent rush.
 8. **Many drafts.** Run hundreds of mocks at once to see each prospect's range and likely teams.
-9. **Games to watch.** The college games still to come with the 2027 class on both sides, who sits out his bowl game and why, and the all-star games.
+9. **Games to watch.** The college games still to come with the 2027 class on both sides, the playoff rounds whose teams are not known yet, who sits out his bowl game and why, and the all-star games.
 
 Later (planned, not in tonight's build): class grades after the real draft, results tracking over the years, and your scouting accuracy.
 

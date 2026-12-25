@@ -23,7 +23,7 @@ The first start takes over the older tracker in `<pff folder>/tracker`: its data
 | Photos and logos from the web | `~/Library/Caches/com.cnbville.playertracker/img` |
 
 ## Every week
-**Get new PFF data**, on the Players page or in the File menu. It runs `tracker/get_new_data.sh`, about 10 minutes, and shows how far it is. The PFF key comes from the Mac's Keychain (`AFM-PFF`). The app never shows or saves it. Files that you add to the folder yourself are read each time the app opens, and with File > Look for New Files.
+**Get new PFF data**, on the Players page or in the File menu. It runs `tracker/get_new_data.sh`, about 10 minutes, and shows how far it is. The PFF key comes from the Mac's Keychain (`AFM-PFF`). The app never shows or saves it. Files that you add to the folder yourself are read each time the app opens, and with File > Look for New Files. When the folder is away (another name, a drive that is not plugged in), the app says so and has a button to look again.
 
 ## How it is made
 - `mac/main.swift`: one window with a web view on `app/`. The app hands the page its files itself, so there is no web server and no other program can read the data. The page's side is `app/js/platform.js` and `app/js/ui/pff-update.js`.
@@ -43,6 +43,6 @@ TRACKER_HOME=/tmp/t/home TRACKER_TEST=/tmp/t/selftest.js "/tmp/t/Player Tracker 
 
 `mac/check.sh` is the one to run before anybody gets a new version. It takes about ten minutes, changes nothing of yours, and ends with "Fine." or a list of what is wrong.
 
-The last line is what it does for the test: it runs `mac/selftest.js` (copy it to `/tmp/t` first) in the test copy: every screen, search, the latest games, 15 histories, a whole mock draft with its export, and simulations. It writes `result.json` and pictures next to the script and quits. **Give it a copy of the PFF folder** (`cp -Rc` takes no space), because the first start moves the older tracker's data.
+The last line is what it does for the test: it runs `mac/selftest.js` (copy it to `/tmp/t` first) in the test copy: every screen, search, the latest games, 15 histories, two team pages, a whole mock draft with its export, and simulations. It writes `result.json` and pictures next to the script and quits. **Give it a copy of the PFF folder** (`cp -Rc` takes no space), because the first start moves the older tracker's data.
 
 The pictures in the `.dmg` window come from `mac/dmg-window.html`. The version number is in `mac/Info.plist`.

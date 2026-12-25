@@ -45,28 +45,31 @@ It is fitted on what happened to the players on three public boards from the end
 
 - **On a board**: his place counts most, and the model still adds something in October. On the last boards before the drafts of 2020 and 2023 to 2026 the model adds nothing any more: the boards know it by then. For boards from in between, the numbers move with the date by themselves (estimated).
 - **On no board**: the model decides, less so the longer the boards are and the more players at his position are ahead of him. Teams stop looking at a position that is full.
+- **Invited to the Senior Bowl or the Shrine Bowl**: that counts for a player on no board. Of the 159 like him before the drafts of 2020 and 2023 to 2026, 18% were drafted, against 2% of the others (computed). For a player on the boards the invitation says nothing new.
 - **A draft takes 257 players**, so all chances to declare and be drafted together add up to 257, over all 13,907 players who may still enter. The 729 in the app hold 224 of them; the other 33 picks are spread thinly over everybody else. When good players stay in school, the others move up.
 - Nobody gets more than 99%. Of the first 25 on each of those boards who left, 74 of 75 were drafted.
 - `p_drafted` and `exp_pick` in the data are still the model alone. The model rank and the draft AI use them. `p_taken` and `mid_pick` are what the app shows.
 
 ## The AI teams
-Weights fitted again on this model (`tools/fit_pick_model.mjs --final`). First on 2020, 2021 and 2023, tested on 2024-2026: -4.275 per pick, against -4.329 for board and position only. Then on all six drafts for the version that ships. A team that already took a player at a position is less likely to take another (`again|<group>`). Since 2026-12-24 that term is pulled towards zero less for quarterbacks (`--l2-for "again|QB:0.3"`): 1.4 teams a draft took two before, 0.7 now, and 0.4 in real drafts since 2006. The score on the held-out drafts is the same (-4.277), and so are hits, reaches, falls and trades.
+Weights fitted again on this model (`tools/fit_pick_model.mjs --final`), last on 2026-12-25. First on 2020, 2021 and 2023, tested on 2024-2026: -4.249 per pick, against -4.289 for board and position only. Then on all six drafts for the version that ships. What a roster needs starts from all 17 drafts since 2010 (`pipeline/needs_model.py --pff`), with the PFF grades of the starters. A team that already took a player at a position is less likely to take another (`again|<group>`).
 
-Backtest with the test version, 60 simulations each (computed; real number in brackets):
+Backtest with the test version, 200 simulations each (computed; real number in brackets):
 
 | | 2024 | 2025 | 2026 |
 |---|---|---|---|
-| Round 1 players hit, one sim | 24.5 | 23.0 | 24.0 |
-| Reaches of 30+ spots | 19.9 (19) | 18.6 (17) | 21.0 (23) |
-| Falls of 30+ spots | 3.8 (2) | 4.1 (5) | 3.7 (3) |
-| Trades | 35.8 (29) | 36.2 (35) | 31.8 (42) |
-| Real pick inside the 80% range, round 1 | 72% | 66% | 72% |
+| Round 1 players hit, one sim | 24.9 | 23.1 | 24.4 |
+| Right team, one sim | 2.6 | 1.5 | 2.6 |
+| Quarterbacks in round 1 | 4.8 (6) | 2.6 (2) | 1.9 (2) |
+| Reaches of 30+ spots | 20.0 (19) | 19.3 (19) | 20.7 (24) |
+| Falls of 30+ spots | 3.5 (2) | 3.7 (5) | 3.5 (4) |
+| Trades | 35.8 (29) | 36.9 (35) | 33.8 (42) |
+| Real pick inside the 80% range, round 1 | 78% | 72% | 75% |
 
 - The old AI had 24 to 27 reaches and 6 to 7 falls.
 - The ranges are a bit narrow. More noise fixes that but brings back the extra reaches (25 at 1.3 times the noise), so the setting stays and the app says so.
 - Every one of the 100 testable real trades is still accepted or countered when you offer it.
 - Calls to you: about 8 before pick 64 for one test team. It was about 30, because every team shopping its pick called.
-- **2027 by position** (240 test drafts, 2026-12-24; real yearly average since 2015 in brackets): QB 14.0 (11.4), RB 17.4 (21.4), WR 32.3 (32.8), TE 14.9 (15.2), CB 30.1 (35.8), LB 21.3 (22.1), K 1.8 (1.8), P 1.8 (2.0), LS 0.6 (0.8). The offensive line gets 46 (44).
+- **2027 by position** (240 test drafts on 2026-12-24, still with the October boards; real yearly average since 2015 in brackets): QB 14.0 (11.4), RB 17.4 (21.4), WR 32.3 (32.8), TE 14.9 (15.2), CB 30.1 (35.8), LB 21.3 (22.1), K 1.8 (1.8), P 1.8 (2.0), LS 0.6 (0.8). The offensive line gets 46 (44).
 - **Quarterbacks**: 5.0 of the 14.0 go in round 1, against 3.3 in real drafts. That comes from the class: the October boards put eight in the top 40. On the 2020 and 2023-2026 drafts the AI takes 13.2 where teams took 12.4. The boards of January and April decide it.
 
 ## Once a year, after the draft
@@ -77,7 +80,9 @@ python3 pipeline/run_all.py                                  # players, the clas
 python3 tracker/train_model.py $PFF --backtest 2020,2021,2023,2024,2025,2026 --out /tmp/x.json
 python3 pipeline/quarterbacks.py                             # when teams take a quarterback -> data/qb-need.json
 python3 pipeline/draft_inputs.py 2020 2021 2023 2024 2025 2026   # after trade_history.py: it reads the GMs' trade habits
-node tools/fit_pick_model.mjs --train 2020,2021,2023 --test 2024,2025,2026 --max-pick 2021:64 --l2 6 --l2-for 'pos|QB|top:0.3' --final --out /tmp/ai.json
+python3 pipeline/needs_model.py                              # what a roster needs -> data/need-weights.json, docs/needs-model.md
+python3 pipeline/needs_model.py --pff "$DATA/s" --out build/need-weights-pff.json   # the same with the starters' grades. Never commit it
+node tools/fit_pick_model.mjs --train 2020,2021,2023 --test 2024,2025,2026 --max-pick 2021:64 --l2 6 --l2-for 'pos|QB|top:0.3' --start build/need-weights-pff.json --final --out /tmp/ai.json
 python3 tracker/train_model.py $PFF --ai /tmp/ai.json --out "$DATA/draft-model.json"
 python3 tracker/train_model.py $PFF --out /tmp/x.json --october <folder>   # only prints; needs the backtest files from above
 ```
