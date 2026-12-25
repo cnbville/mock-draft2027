@@ -17,7 +17,15 @@ def result(file):
     a = json.loads(file.read_text())
     r = a.get('result') or {}
     bad = [f'the test stopped: {a["failed"]}'] if 'failed' in a else []
-    for name, s in r.get('screens', {}).items():
+    screens = r.get('screens', {})
+    # Photos and logos come from the web. When some of them don't, that is the network. When a quarter doesn't, something is wrong here
+    late = [p for s in screens.values() for p in s['broken'] if '/img/https' in p]
+    if late:
+        print(f'photos and logos that did not come from the web: {len(late)}, such as {late[0]}')
+    network = len(late) < sum(s['pictures'] for s in screens.values()) / 4
+    for name, s in screens.items():
+        if network:
+            s['broken'] = [p for p in s['broken'] if p not in late]
         if s['oops'] or s['errors'] or s['broken'] or s['wide'] > 0 or not isinstance(s['drawn'], (int, float)):
             bad.append(f'{name}: {json.dumps(s)}')
     # A click in the top bar has to reach the page, and one on the window buttons must not

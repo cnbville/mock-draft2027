@@ -36,7 +36,7 @@ for (const [name, hash] of Object.entries({
   await wait(1500);         // photos and logos come from the web
   const pictures = $$('img').filter(i => i.complete && i.currentSrc && i.getBoundingClientRect().top < innerHeight);
   out.screens[name] = { drawn, title: box().querySelector('h1, h2')?.innerText, letters: box().innerText.length, oops: !!$('.oops'), wide: document.documentElement.scrollWidth - innerWidth,
-    pictures: pictures.length, broken: pictures.filter(i => !i.naturalWidth).map(i => i.currentSrc).slice(0, 3), errors: window.__errors.slice(errors), shot: await app('shot', { name }) };
+    pictures: pictures.length, broken: pictures.filter(i => !i.naturalWidth).map(i => i.currentSrc), errors: window.__errors.slice(errors), shot: await app('shot', { name }) };
 }
 
 // The card about a new version, over the page: while it comes in, and when it goes in later
@@ -113,7 +113,7 @@ $('.dr-savedlist [data-open]')?.click();
 out.draft.opens = await until(() => $('.dr-recap') && grade() === got);
 
 // Teams call with a trade, and you counter: their picks are filled in, the button to send is in sight, and the team answers. On to the next call
-// until one of them has countered and got a counter back. Eleven teams are yours, so somebody calls soon
+// until one of them has countered and got a counter back (about one in four does). Eleven teams are yours, so somebody calls soon
 $('.dr-recap [data-act="new"]').click();
 await until(() => $('[data-act="start"]'));
 $('[data-act="clear"]').click();
@@ -135,7 +135,7 @@ const send = async (n, name) => {           // one more of their picks: one of t
   await app('shot', { name });
 };
 out.counter = { calls: 0, answers: [], again: 'not seen' };
-while (out.counter.calls < 12 && out.counter.again === 'not seen') {
+while (out.counter.calls < 30 && out.counter.again === 'not seen') {
   out.counter.called = await until(() => $('[data-call-counter]') || goOn(), 60000);
   if (!$('[data-call-counter]')) break;
   const first = !out.counter.calls++;

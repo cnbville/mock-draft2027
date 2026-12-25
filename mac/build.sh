@@ -38,7 +38,11 @@ PY="$(for p in python3 python3.14 python3.13 python3.12 python3.11 /opt/homebrew
 [ -n "$PY" ] || { echo "The .dmg needs a Python 3.11 or newer."; exit 1; }
 "$PY" -m venv "$TMP/venv"
 "$TMP/venv/bin/pip" install -q --disable-pip-version-check dmgbuild==2.0.0
-rm -f "$OUT/$NAME.dmg"
-"$TMP/venv/bin/dmgbuild" -s mac/dmg.py -D app="$APP" "$NAME" "$OUT/$NAME.dmg"
+for try in 1 2 3; do            # a busy Mac sometimes refuses one of the steps with disk images
+  rm -f "$OUT/$NAME.dmg"
+  "$TMP/venv/bin/dmgbuild" -s mac/dmg.py -D app="$APP" "$NAME" "$OUT/$NAME.dmg" && break
+  [ "$try" -lt 3 ] || exit 1
+  sleep 5
+done
 hdiutil verify -quiet "$OUT/$NAME.dmg"
 echo "$OUT/$NAME.dmg"
