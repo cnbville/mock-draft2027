@@ -22,7 +22,7 @@ export const cap = s => String(s).charAt(0).toUpperCase() + String(s).slice(1);
 
 // Needs come from the draft AI (ai/model.js): how many times as likely as an average team it is to take the position early. In a bar, half is average.
 export const needBar = x => 100 * x / (1 + x);
-export const needWord = x => (x >= 1.3 ? 'High' : x >= 0.9 ? 'Medium' : 'Low');
+export { needWord } from '../calls.js';
 
 // The hit-rate band for a position at a pick (published draft history, computed rates).
 export function hitBand(D, group, pick) {

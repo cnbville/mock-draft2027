@@ -15,13 +15,13 @@ export const stopSims = () => stop?.();
 
 export function runSims(D, { n = 200, allDeclare = false, trades = true } = {}) {
   if (shared.running) return shared.running;
-  const data = { prospects: D.prospects, teams: D.teams, chart: D.value_chart, model: D.ai_model, market: D.trade_market, allDeclare, trades };
+  const data = { prospects: D.prospects, teams: D.teams, chart: D.value_chart, model: D.ai_model, market: D.trade_market, allDeclare, trades, calls: D.calls };
   let stopped = false;
   const halt = { on: () => stopped, wait: new Promise(r => { stop = () => { stopped = true; r(); }; }) };
   const first = Math.floor(Math.random() * 2 ** 31), part = (from, size) => ({ n: Math.min(size, n - from), seed: first + from * 104729 });
   shared.running = inWorkers(data, n, part, halt).catch(e => { console.warn('The drafts run on the page instead:', e); return onPage(data, n, part, halt); }).then(tally => {
     const enough = tally.n >= Math.min(n, FEWEST);
-    if (enough) { shared.sims = { ...summary(tally), allDeclare, trades, day: today() }; keep(D); }
+    if (enough) { shared.sims = { ...summary(tally), allDeclare, trades, day: today(), calls: data.calls }; keep(D); }
     shared.running = null; stop = null;
     notify({ done: true, stopped, n: tally.n, enough });
     return shared.sims;
@@ -86,6 +86,6 @@ export function restoreSims(D) {
     const list = D.prospects.map((_, i) => ({ i, drafted: 0, mean: null, p10: null, p50: null, p90: null, r1: 0, teams: [] }));
     for (const [id, drafted, mean, p10, p50, p90, r1, teams, entered, went] of s.players) Object.assign(list[at(id)], { drafted, mean, p10, p50, p90, r1, teams, entered, went });
     shared.sims = { n: s.n, summary: list, firstPick: Object.fromEntries(Object.entries(s.first).map(([t, m]) => [t, Object.fromEntries(m.map(([id, c]) => [at(id), c]))])),
-      round1TradesPerDraft: s.r1, allDeclare: s.allDeclare, trades: s.trades, day: s.day };
+      round1TradesPerDraft: s.r1, allDeclare: s.allDeclare, trades: s.trades, day: s.day, calls: D.calls };
   } catch (e) { /* damaged or from another class: run them again */ }
 }

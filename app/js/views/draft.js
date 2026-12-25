@@ -18,6 +18,7 @@ import { drafts, KEEP } from '../drafts.js';
 import { odds, survival } from '../ai/market.js';
 import { store } from '../store.js';
 import { needBar, needWord, keyStats, nextOwnPick, tradeRow, quickRead, miniRow, nick, hitBand, exportDraft, EXPORT_TITLE } from '../ui/draft-parts.js';
+import { callsLine } from '../ui/calls.js';
 import { matcher } from '../names.js';
 import { openTradeSheet, openCallSheet, answerCall, callText } from '../ui/draft-trade.js';
 import { recapView } from '../ui/draft-recap.js';
@@ -100,6 +101,7 @@ function setup(el, D, pre) {
           <h2>Options</h2>
           <label class="check"><input type="checkbox" data-opt="allDeclare" ${raw(o.allDeclare ? 'checked' : '')}><span>Every undecided player declares<small>Otherwise each one is drawn by his chance to declare.</small></span></label>
           <label class="check"><input type="checkbox" data-opt="trades" ${raw(o.trades ? 'checked' : '')}><span>AI teams can trade<small>With each other and with you.</small></span></label>
+          <div data-mine>${callsLine()}</div>
           <div class="dr-field"><span class="label">Seed</span>
             <div class="dr-seed"><input class="input tnum" data-seed inputmode="numeric" aria-label="Seed" value="${randomSeed()}"><button type="button" class="icon-btn" data-act="dice" aria-label="New seed">${icon('dice')}</button></div>
             <small class="note">The same seed gives the same draft.</small></div>
@@ -225,7 +227,7 @@ async function openSaved(el, D, id) {
   uc = null;
   Object.assign(ui, { pos: 'All', q: '', sort: 'consensus', side: '' });
   if (S.next < S.picks.length) studio(el, S.D); else recap(el, S.D);
-  if (x.changed) toast(x.gone.length ? `The class has changed since. ${x.gone.length === 1 ? `${x.gone[0]} is` : `${x.gone.length} picked players are`} no longer in it, and ranks follow the new one.` : 'The class has changed since. Ranks and grades follow the new one.');
+  if (x.changed) toast(x.gone.length ? `The class has changed since. ${x.gone.length === 1 ? `${x.gone[0]} is` : `${x.gone.length} picked players are`} no longer in it, and ranks follow the new one.` : 'The class or your calls have changed since. Ranks, grades and needs follow the new ones.');
 }
 
 // Back to when your pick k came on the clock. A finished draft stays as it is in your drafts and the way it goes now becomes a new one; one that

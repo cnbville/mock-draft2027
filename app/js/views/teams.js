@@ -10,7 +10,7 @@
 // quarterback, cap (estimated), scheme, front office, draft habits, 2028 picks and the trades that moved its picks.
 // "Draft as <team>" opens the draft room with the team chosen (#mock/ABBR).
 
-import { h, raw, icon } from '../ui/dom.js';
+import { h, raw, icon, on } from '../ui/dom.js';
 import { logo, teamArt, teamStyle, roomColors, playerStyle } from '../ui/art.js';
 import { face } from '../ui/face.js';
 import { posPill, pill, src, statTiles, seg, empty, starBtn } from '../ui/parts.js';
@@ -21,6 +21,8 @@ import { needBar, needWord, nick } from '../ui/draft-parts.js';
 import { bestLeft } from '../still-there.js';
 import { mocksOf } from '../mocks.js';
 import { mockDates, mockLinks } from '../ui/mock-parts.js';
+import { plainNeeds } from '../calls.js';
+import { callsLine, needChoice, sayNeed } from '../ui/calls.js';
 import { store } from '../store.js';
 import { loadDrafts } from '../past-drafts.js';
 import { posLabel, loadTracker } from '../tracker.js';
@@ -168,12 +170,16 @@ function futurePicks(x, t) {
     <b>R${p.round}</b><small>${p.original !== t ? h`${logo(p.original, 18)}${p.original}` : 'Own'}</small></span>`)}</div>`;
 }
 
-function needsBlock(D, t, x) {
-  return h`<ol class="tm-needs">${needsOf(D, t).filter(n => x.needs[n.g]).map(n => {
-    const d = x.needs[n.g];
+// edit: with a choice next to each need, for your own call on it (ui/calls.js). The rows then keep the order of the data, so none jumps away
+function needsBlock(D, t, x, edit) {
+  const plain = new Map(plainNeeds(D, t).map(n => [n.g, n.x])), order = [...plain.keys()], list = needsOf(D, t).filter(n => x.needs[n.g]);
+  if (edit) list.sort((a, b) => order.indexOf(a.g) - order.indexOf(b.g));
+  return h`<ol class="tm-needs">${list.map(n => {
+    const d = x.needs[n.g], word = d.as?.word;
     return h`<li class="tm-need ${SPEC.includes(n.g) ? 'spec' : ''}">
       <span class="tm-need-g">${posPill(n.g)}<small>${posName(n.g)}</small></span>
-      <span class="tm-need-x"><span class="tm-need-bar" aria-hidden="true"><i style="width:${needBar(n.x).toFixed(1)}%"></i></span><small>${num(n.x, 1)}× average</small></span>
+      <span class="tm-need-x"><span class="tm-need-bar" aria-hidden="true"><i style="width:${needBar(n.x).toFixed(1)}%"></i></span><small>${num(n.x, 1)}× average</small>
+        ${word ? h`<span class="tm-mine">${pill('Your call', 'gold')}<small>The app says ${num(plain.get(n.g), 1)}×</small></span>` : ''}${edit ? needChoice(n.g, word) : ''}</span>
       <div class="tm-need-who">${d.starters.length ? d.starters.map(s => h`<div class="tm-starter">
           <b>${s.name}</b>${s.grade ? h`<span data-tip="team.grade">PFF grade ${num(s.grade[0], 1)}, ${ordinal(s.grade[2])} of ${s.grade[3]}${s.grade[1] < D.teams.draft_year - 1 ? ` in ${s.grade[1]}` : ''}</span>` : ''}<span>${s.age != null ? `${num(s.age, 0)} in 2027` : 'age unknown'} · ${pct(s.snap_share)} of snaps${s.hurt ? ', on injured reserve' : ''}${s.apy ? ` · ${money(s.apy * 1e6)} a year` : ''}${s.contract_end ? ` · signed through ${s.contract_end}` : ''}</span></div>`)
         : h`<div class="tm-starter none">No regular starter in 2026.</div>`}
@@ -332,7 +338,7 @@ function teamPage(el, D, t) {
   const r1 = picks.filter(p => p.round === 1);
   const firstText = first ? `${rank(first.overall)}${first.round > 1 ? `, round ${first.round}` : ''}` : dash;
 
-  let past = null, season = null;      // season: his newest one in the player tracker
+  let past = null, season = null, edit = false;      // season: his newest one in the player tracker. edit: the needs can be changed
   // Who is still there: at which of their picks, and by whose board
   let at = first?.overall, by = 'board';
   const boardOrder = D.prospects.map((p, i) => i).filter(i => D.prospects[i].board_rank != null).sort((a, b) => D.prospects[a].board_rank - D.prospects[b].board_rank);
@@ -403,8 +409,9 @@ function teamPage(el, D, t) {
       <div class="tm-cols wide-left">
         <section class="glass panel tm-needs-panel">
           <h2>Needs <small>Highest first</small></h2>
+          <div class="tm-need-edit"><button type="button" class="btn small ghost" data-edit aria-pressed="${String(edit)}">${edit ? 'Done' : 'Change a need'}</button>${callsLine()}</div>
           <p class="note">How likely the roster makes them to take the position in rounds 1 and 2, against an average team (the mark in the middle of a bar). The draft AI uses the same numbers. Kicker and punter come last: teams rarely spend an early pick on one. ${src('computed', 'Need')} ${src('published', `Starters: 2026 snaps, OverTheCap pay${fromPff() ? ', your PFF grades' : ''}`)}</p>
-          ${needsBlock(D, t, x)}
+          ${needsBlock(D, t, x, edit)}
         </section>
         <div class="stack">
           <section class="glass panel"><h2>Quarterback</h2>${qbBlock(x)}</section>
@@ -443,14 +450,21 @@ function teamPage(el, D, t) {
   });
 
   // re-render the "most likely first pick" block when a simulation run finishes
-  const listener = ev => {
-    if (!ev.done || !el.isConnected) return;
+  const redraw = focus => {
+    if (!el.isConnected) return;
     const keep = window.scrollY;
     render();
     window.scrollTo(0, keep);
+    if (focus) el.querySelector(focus)?.focus({ preventScroll: true });
   };
+  const listener = ev => { if (ev.done) redraw(); };
   shared.listeners.add(listener);
-  return () => shared.listeners.delete(listener);
+  let at0 = '';
+  const onCalls = () => { redraw(at0); at0 = ''; };
+  document.addEventListener('md:calls', onCalls);
+  const offs = [on(el, 'click', '[data-edit]', () => { edit = !edit; redraw('[data-edit]'); }),
+    on(el, 'change', '[data-need]', (e, s) => { at0 = `[data-need="${s.dataset.need}"]`; sayNeed(t, s.dataset.need, s.value); })];
+  return () => { shared.listeners.delete(listener); document.removeEventListener('md:calls', onCalls); offs.forEach(f => f()); };
 }
 
 export function view(el, D, arg) {

@@ -145,6 +145,12 @@ body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset
   .search.open input,.search:focus-within input{opacity:1;pointer-events:auto;padding:0 34px 0 38px;width:auto}
   .search:not(.open):not(:focus-within) .search-btn{color:var(--fg)}
 }
+@media (min-width:761px) and (max-width:1023px){ /* a tablet held upright, a narrow window: all seven tabs, the search and the date fit */
+  .top{gap:12px}
+  .top .brand span{display:none}
+  .top .brand{font-size:14px}
+  .tab{padding:8px 6px;font-size:13px}
+}
 @media (max-width:1180px){
   .brand{font-size:16px}
   .tools{gap:8px}
@@ -193,3 +199,14 @@ body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset
   .nw-card .icon-btn{position:absolute;right:6px;top:6px}
   .nw-group ul{grid-template-columns:minmax(0,1fr)}
 }
+
+/* ---------- your own calls (ui/calls.js) ---------- */
+.cl-row{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px 20px;margin-top:16px;padding:14px 16px;border-radius:var(--radius-md);background:var(--fill-1)}
+.cl-row p{display:grid;gap:2px;font-size:13px;color:var(--fg2)}
+.cl-row b{color:var(--fg);font-size:15px}
+.cl-line{display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px}
+.cl-line svg{width:15px;height:15px;color:var(--gold)}
+.cl-list{list-style:none;display:grid;gap:4px;margin:14px 0}
+.cl-list li{display:flex;align-items:center;gap:12px;padding:8px 6px 8px 14px;border-radius:var(--radius-md);background:var(--fill-1)}
+.cl-list li > span{flex:1;min-width:0;display:grid;gap:2px}
+.cl-list small{color:var(--fg2);font-size:13px}

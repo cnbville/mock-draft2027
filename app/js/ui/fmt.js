@@ -76,12 +76,14 @@ export const CLASS_NAME = { 1: 'Freshman', 2: 'Sophomore', 3: 'Junior', 4: 'Seni
 const CLASS_SHORT = { 1: 'Fr', 2: 'So', 3: 'Jr', 4: 'Sr', 5: 'Sr+', 6: 'Sr+' };
 export const className = y => CLASS_NAME[y] ?? 'Class unknown';
 export const classShort = y => CLASS_SHORT[y] ?? dash;
-// p.decision = {status, date, source} once it is reported what he does after the season (data/decisions-2027.csv). Without one, everybody
+// p.decision = {status, date, source} once it is reported what he does after the season (data/decisions-2027.csv), or {status, date, yours}
+// when you said so (calls.js). Without one, everybody
 // has five seasons in five years, so only a player in his fifth year is sure to leave (years_in in tracker/draft_model.py).
+export const entersText = p => (!p.decision ? pct(p.p_declare) : p.decision.status === 'out' ? 'No' : 'Yes');
 export const canStay = p => !p.decision && Math.max(p.roster_seasons ?? 0, p.class_year ?? 0) <= 4;
 // The all-star game whose invitation he accepted (p.invite, data/research/allstar.csv)
 export const GAME = { senior_bowl: 'Senior Bowl', shrine: 'Shrine Bowl' };
-export const reported = d => `Reported by ${d.source}${d.date ? `, ${date(d.date).replace(' ', '\u00a0')}` : ''}`;
+export const reported = d => d.yours ? `Your call of ${date(d.date).replace(' ', '\u00a0')}` : `Reported by ${d.source}${d.date ? `, ${date(d.date).replace(' ', '\u00a0')}` : ''}`;
 
 export const roundLabel = r => `Round ${r}`;
 export const pickLabel = (round, slot) => `Round ${round}, pick ${slot}`;

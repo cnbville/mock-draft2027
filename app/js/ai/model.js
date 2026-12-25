@@ -122,10 +122,10 @@ export function playerFacts(q, opts = {}) {
 
 // Per-team facts: standardised need facts per group, QB situation, scheme, the GM's tastes and situation.
 export function teamFacts(team, model) {
-  const nm = model.needs ?? {};
+  const nm = model.needs ?? {}, at = g => team.needs?.[g]?.as ?? team.needs?.[g];      // as: the owner's own word on it (calls.js)
   const need = {};
   for (const g of GROUPS) {
-    const x = g === 'QB' ? null : team.needs?.[g];
+    const x = g === 'QB' ? null : at(g);
     need[g] = NEED_FEATURES.map(f => {
       if (!x || x[f] == null) return 0;
       const mu = nm.mean?.[g]?.[f] ?? 0, sd = nm.sd?.[f] ?? 1;
@@ -138,9 +138,9 @@ export function teamFacts(team, model) {
   const st = team.standing ?? {};
   const hot = fo.new_hc ? 0 : clip(((0.45 - (st.win_pct ?? 0.5)) + (0.45 - (st.win_pct_prev ?? 0.5))) * 2, 0, 1);
   return {
-    abbr: team.abbr, need, qb: { ...team.needs?.QB?.odds },
+    abbr: team.abbr, need, qb: { ...at('QB')?.odds },
     // A round 1 pick of its own at the position in the last two drafts: only counts in round 1
-    recent1: Object.fromEntries(GROUPS.map(g => [g, team.needs?.[g]?.recent1 ?? 0])),
+    recent1: Object.fromEntries(GROUPS.map(g => [g, at(g)?.recent1 ?? 0])),
     front34: sc.front === '34' ? 1 : 0,
     gap: sc.run_scheme === 'gap_power' ? 1 : 0,
     zone: sc.run_scheme === 'outside_zone' || sc.run_scheme === 'inside_zone_duo' || sc.off_family === 'shanahan_wcoast' ? 1 : 0,

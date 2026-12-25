@@ -187,7 +187,7 @@ export function newDraft({ prospects, teams, chart, model = DEFAULT_MODEL, marke
   const r = rng(seed);
   const value = makeValue(chart);
   const teamIds = Object.keys(teams.teams);
-  const declared = prospects.map(p => allDeclare || r() < p.p_declare);
+  const declared = prospects.map(p => (allDeclare ? p.p_declare > 0 : r() < p.p_declare));      // 0: you said he stays (calls.js)
   const C = compile(model);
   for (const [name, n] of Object.entries(C.idx)) if (/^(taken|again)\|/.test(name) && name !== 'again|QB') C.w[n] *= TUNING.again;
   // Everybody's place on the public boards among the players who are in this draft: the AI learned from boards made after the deadline.

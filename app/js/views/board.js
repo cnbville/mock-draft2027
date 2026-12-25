@@ -14,7 +14,7 @@
 import { h, raw, icon, on } from '../ui/dom.js';
 import { face } from '../ui/face.js';
 import { playerStyle } from '../ui/art.js';
-import { classShort, canStay, reported, GAME, date, ht, wt, pct, int, posName, posPlural, POS_ORDER, dash } from '../ui/fmt.js';
+import { classShort, canStay, entersText, reported, GAME, date, ht, wt, pct, int, posName, posPlural, POS_ORDER, dash } from '../ui/fmt.js';
 import { starBtn, chips, src, ring, setRing, empty } from '../ui/parts.js';
 import { fromPffModel } from '../stats.js';
 import { matcher } from '../names.js';
@@ -31,7 +31,7 @@ import { openClass } from './players.js';
 const KEY = 'md27.board';          // sessionStorage: filters and sort, kept for this session only
 const FIRST = 60, MORE = 120;      // rows in the first paint, then per batch
 const LEVELS = ['Power 4', 'Group of 5', 'FCS'];
-const SHOW = [['all', 'All players', () => true], ['board', 'On a public board', p => p.consensus_rank != null], ['in', 'Enter for sure', p => !canStay(p)], ['may', 'May stay in college', canStay],
+const SHOW = [['all', 'All players', () => true], ['board', 'On a public board', p => p.consensus_rank != null], ['in', 'Enter for sure', p => !canStay(p) && p.p_declare > 0], ['may', 'May stay in college', canStay],
   ['senior_bowl', 'Senior Bowl', p => p.invite === 'senior_bowl'], ['shrine', 'Shrine Bowl', p => p.invite === 'shrine']];
 
 // The Big Board opens in this order next time, for a link from another screen
@@ -81,7 +81,7 @@ export function view(el, D, arg) {
     { k: 'model', label: 'Model', tier: 'lg', v: p => p.model_rank ?? dash },
     { k: 'exp', label: 'Exp. pick', tier: 'md', v: p => r0(p.mid_pick) ?? dash },
     { k: 'drafted', label: 'Drafted', tier: 'lg', v: p => pct(p.p_taken) },
-    { k: 'declare', label: 'Declares', tier: 'md', v: p => (p.decision ? h`<span title="${reported(p.decision)}">Yes</span>` : pct(p.p_declare)) },
+    { k: 'declare', label: 'Declares', tier: 'md', v: p => (p.decision ? h`<span title="${reported(p.decision)}">${entersText(p)}</span>` : entersText(p)) },
     { k: 'mock', label: 'Mock range', tier: 'xl', w: true, sims: true, v: p => { const s = sim(p); return s?.p50 ? `${s.p10}–${s.p90}` : dash; } },
     { k: 'r1', label: 'Round 1', tier: 'lg', sims: true, v: p => { const s = sim(p); return s ? pct(s.r1) : dash; } },
     { k: 'flags', label: 'Flags', tier: 'xl', n: true, v: p => p.flags?.length ? h`<span class="bd-flag" title="${p.flags.join('\n')}">${icon('info')}${p.flags.length}</span>` : '' },
@@ -214,6 +214,10 @@ export function view(el, D, arg) {
     countEl.textContent = list.length === P.length ? `All ${int(P.length)} players, by ${sortLabel()}.` : `${int(list.length)} ${what} of ${int(P.length)}, by ${sortLabel()}.`;
   }
 
+  // A call of yours on a page over this one: the same rows, up to date
+  const onCalls = () => { if (!list.length) return; list = filtered(); shown = Math.min(Math.max(shown, FIRST), list.length); const key = colKeys.has(S.sort) ? S.sort : 'exp'; rowsEl.innerHTML = list.slice(0, shown).map(p => String(rowHtml(p, key))).join(''); };
+  document.addEventListener('md:calls', onCalls);
+
   function sortLabel() {
     const s = sortBy(S.sort);
     const name = s.k === 'board' ? 'Board rank' : /^b\d/.test(s.k) ? `the ${s.label} rank` : s.k === 'cons' ? 'consensus rank' : s.k === 'moved' ? `the move on the public boards since ${since}` : s.label.toLowerCase();
@@ -306,6 +310,7 @@ export function view(el, D, arg) {
     live = false;
     offClear(); offExport(); offDepth();
     shared.listeners.delete(listener);
+    document.removeEventListener('md:calls', onCalls);
   };
 }
 

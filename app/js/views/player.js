@@ -7,11 +7,12 @@ import { fromPffModel } from '../stats.js';
 import { h, raw, icon, toast, on } from '../ui/dom.js';
 import { face, hasPhoto, pickPhoto, removePhoto, bindPhotoDrop } from '../ui/face.js';
 import { schoolArt, schoolLogo, roomColors, logo, teamArt } from '../ui/art.js';
-import { posName, posPlural, className, canStay, reported, GAME, ht, wt, pct, num, rank, date, ordinal, OUTCOME_HELP, OUTCOMES, athleticScore } from '../ui/fmt.js';
+import { posName, posPlural, className, canStay, entersText, reported, GAME, ht, wt, pct, num, rank, date, ordinal, OUTCOME_HELP, OUTCOMES, athleticScore } from '../ui/fmt.js';
 import { facts, statTiles, outcomeBar, empty, src, ring, meter } from '../ui/parts.js';
 import { keyStats, tackles } from '../ui/draft-parts.js';
 import { nextFact } from '../ui/game-parts.js';
 import { mockSection } from '../ui/mock-parts.js';
+import { enterChoice } from '../ui/calls.js';
 import { moveOf, partText } from '../moves.js';
 import { store, save } from '../store.js';
 import { buildPicks } from '../draft.js';
@@ -121,6 +122,17 @@ export function view(el, D, arg) {
   rmBtn.onclick = () => removePhoto(p.id);
   const onPhoto = e => { if (e.detail?.id === String(p.id)) { sync(); timers.push(setTimeout(checkNote, 600)); } };
   const onBoard = e => { if (!e.detail || e.detail.id === p.id) sync(); };
+  // Your own call on whether he enters the draft
+  const call = () => { const box = el.querySelector('#plCall'); if (box) enterChoice(box, p); };
+  const onCalls = () => {
+    const at = document.activeElement?.closest?.('#plCall') ? document.activeElement.dataset.v : null;
+    el.querySelector('#plRanks').innerHTML = String(ranks(p, D));
+    el.querySelector('.pl-facts').innerHTML = String(topFacts(p, D));
+    call(); sync();
+    if (at != null) el.querySelector(`#plCall [data-v="${at}"]`)?.focus({ preventScroll: true });
+  };
+  call();
+  document.addEventListener('md:calls', onCalls);
   document.addEventListener('md:photo', onPhoto);
   document.addEventListener('md:board', onBoard);
   const unbind = bindPhotoDrop(el.querySelector('.sh-hero'), p.id, { highlight: el.querySelector('#plPhoto') });
@@ -220,6 +232,7 @@ export function view(el, D, arg) {
     timers.forEach(clearTimeout);
     document.removeEventListener('md:photo', onPhoto);
     document.removeEventListener('md:board', onBoard);
+    document.removeEventListener('md:calls', onCalls);
     shared.listeners.delete(onSims);
     offs.forEach(f => f());
     unbind();
@@ -227,6 +240,8 @@ export function view(el, D, arg) {
 }
 
 // ---------- hero ----------
+const topFacts = (p, D) => facts([className(p.class_year), `${ht(p.height)} · ${wt(p.weight)}`, p.home ? `From ${p.home}` : '',
+  ['Consensus', p.consensus_rank ? rank(p.consensus_rank) : 'Not ranked'], ['Model', rank(p.model_rank)], ['Declares', p.decision ? h`<span title="${reported(p.decision)}">${entersText(p)}</span>` : entersText(p)], p.invite && ['All-star game', GAME[p.invite]], nextFact(D, p)]);
 function hero(p, D) {
   const n = p.consensus_rank ?? p.board_rank;
   const others = (p.teams ?? '').split('|').filter(t => t && t !== p.school);
@@ -239,8 +254,7 @@ function hero(p, D) {
       <div class="pl-kick">${schoolLogo(p.school, 46)}<p class="label">${posName(p.group)} · ${p.school}${p.conference ? ` · ${p.conference}` : ''}</p></div>
       <h2 class="wide" style="--len:${Math.max(...p.name.split(/[\s-]+/).map(w => w.length))}">${p.name}</h2>
       ${sub ? h`<p class="pl-sub">${sub}</p>` : ''}
-      ${facts([className(p.class_year), `${ht(p.height)} · ${wt(p.weight)}`, p.home ? `From ${p.home}` : '',
-        ['Consensus', p.consensus_rank ? rank(p.consensus_rank) : 'Not ranked'], ['Model', rank(p.model_rank)], ['Declares', p.decision ? h`<span title="${reported(p.decision)}">Yes</span>` : pct(p.p_declare)], p.invite && ['All-star game', GAME[p.invite]], nextFact(D, p)])}
+      <div class="pl-facts">${topFacts(p, D)}</div>
       ${p.news ? h`<p class="pl-news">${icon('info')}<span>${p.news.note}. <small>${p.news.source}, ${date(p.news.date)}</small></span></p>` : ''}
       <div class="actions">
         <button class="btn primary pl-star${onB ? ' on' : ''}" type="button" id="plStar" data-star="${p.id}" aria-pressed="${String(onB)}" aria-label="${onB ? `Remove ${p.name} from My Board` : `Add ${p.name} to My Board`}">${icon('star')}<span></span></button>
@@ -281,10 +295,11 @@ function ranks(p, D) {
       { value: p.model_rank, label: 'Model rank', note: 'From his stats, size and level, without the boards', src: 'computed' },
       { value: Math.round(p.mid_pick), label: 'Expected pick', note: 'If he is drafted, by the boards and the model', src: 'computed' },
       { value: pct(p.p_taken), label: 'Drafted if he declares', note: 'By the boards and the model', src: 'computed' },
-      { value: p.decision ? 'Yes' : pct(p.p_declare), label: 'Declares for 2027', note: p.decision ? reported(p.decision) : canStay(p) ? 'From who came back in past years' : 'No college season left', src: p.decision ? 'published' : 'estimated' },
+      { value: entersText(p), label: 'Declares for 2027', note: p.decision ? reported(p.decision) : canStay(p) ? 'From who came back in past years' : 'No college season left', src: !p.decision ? 'estimated' : p.decision.yours ? '' : 'published' },
       { value: pct(declared), label: 'Drafted in 2027', note: 'Declares, then drafted', src: 'computed' },
       { value: p.board_rank, label: "Draft AI's board", note: `Where the mock draft AI starts him: ${p.consensus_rank ? '80% consensus, 20% model' : 'behind everybody on the public boards, in the order of the model'}`, src: 'estimated' },
-    ])}`;
+    ])}
+    ${p.decision || canStay(p) ? h`<div class="cl-row" id="plCall"></div>` : ''}`;
 }
 
 // ---------- where he could go (sims) + what players taken there became ----------

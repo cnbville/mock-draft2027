@@ -150,7 +150,7 @@
   .v-player .pl-ath{grid-template-columns:minmax(0,1fr)}
 }
 @media (max-width:760px){
-  .v-player .pl-two{grid-template-columns:minmax(0,1fr)}
+  .v-player .pl-two,.v-player .pl-mocks{grid-template-columns:minmax(0,1fr)}
   .v-player .sh-in h2{max-width:none;font-size:clamp(36px, 11vw, 56px)}
   .v-player .pl-trait{grid-template-columns:minmax(0,1fr);gap:8px;padding:12px 4px}
   .v-player .pl-grade{display:grid;grid-template-columns:repeat(10, minmax(0,1fr))}

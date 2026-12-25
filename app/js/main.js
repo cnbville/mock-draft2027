@@ -27,6 +27,7 @@ import { refreshCompareBar } from './ui/compare-bar.js';
 import { startPff } from './ui/pff-update.js';
 import { restoreSims } from './ui/sims-run.js';
 import { useCached, refreshCollege } from './college-games.js';
+import { initCalls } from './ui/calls.js';
 
 const FILES = ['prospects', 'teams', 'value_chart', 'hit_rates', 'combine_pct', 'meta', 'model_report', 'ai_model',
   'trade_market', 'art', 'college_games', 'board_moves', 'class_depth', 'mocks'];
@@ -260,6 +261,7 @@ async function boot() {
   D.index = new Map(D.prospects.map((p, i) => [p.id, i]));
   store.setClass(D.byId);
   await refreshStandings(D, { live }); // the order and records follow the latest games; falls back to the saved or built-in ones
+  initCalls(D);
   restoreSims(D);
   useCached(D);
   if (D.class_built) ROUTES.watch.tab = 'players'; // the tracker lists it among the ways to look at players

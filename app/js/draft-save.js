@@ -12,8 +12,8 @@
 import { newDraft, movedNeeds } from './draft.js';
 
 const VERSION = 1;
-// The class a draft was made with. The same stamp means the same players, ranks and teams.
-export const classStamp = D => [D.class_built ?? '', D.meta?.built ?? '', D.prospects.length].join(' ');
+// The class a draft was made with. The same stamp means the same players, ranks and teams, and the same calls of yours (calls.js).
+export const classStamp = D => [D.class_built ?? '', D.meta?.built ?? '', D.prospects.length, ...(D.calls ? [D.calls] : [])].join(' ');
 // What a picked player's row needs. His seasons, traits and look-alikes stay out: they are most of the size.
 const HEAVY = new Set(['seasons', 'traits', 'comps', 'board_ranks', 'flags']);
 const light = p => Object.fromEntries(Object.entries(p).filter(([k]) => !HEAVY.has(k)));

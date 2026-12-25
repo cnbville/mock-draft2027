@@ -18,6 +18,7 @@ import { shared } from './shared.js';
 import { runSims, stopSims } from '../ui/sims-run.js';
 import { exportBtn, save } from '../ui/export.js';
 import { mockGaps } from '../ui/mock-parts.js';
+import { callsLine } from '../ui/calls.js';
 import { fileName } from '../export.js';
 import { simsFile } from '../class-export.js';
 
@@ -111,7 +112,7 @@ export function view(el, D) {
           <label class="check"><input type="checkbox" id="smTr" ${raw(opts.trades ? 'checked' : '')}>AI trades</label>
         </div>
         <div class="sm-go"><button type="button" class="btn primary" id="smGo">${icon('dice')}<span>Run drafts</span></button>
-          <p class="sm-status note" role="status" aria-live="polite"></p></div>
+          <p class="sm-status note" role="status" aria-live="polite"></p><div data-mine>${callsLine()}</div></div>
       </div>
     </section>
     <div class="sm-out"></div>
@@ -136,7 +137,7 @@ export function view(el, D) {
     if (shared.running) return;
     ringBox.innerHTML = String(ring(s ? 1 : 0, { size: 132, cls: s ? 'good' : '', label: s ? `${s.n} drafts run` : 'No drafts run yet', inner: h`${s ? int(s.n) : 0}<small>drafts run</small>` }));
     label(s ? 'Run again' : 'Run drafts');
-    status.textContent = s ? `Last run${s.day ? `, ${date(s.day)}` : ''}: ${int(s.n)} drafts${s.allDeclare ? ', every undecided player declares' : ''}${s.trades ? ', with trades' : ', no trades'}.` : 'It runs in the background, so you can keep browsing.';
+    status.textContent = s ? `Last run${s.day ? `, ${date(s.day)}` : ''}: ${int(s.n)} drafts${s.allDeclare ? ', every undecided player declares' : ''}${s.trades ? ', with trades' : ', no trades'}.${(s.calls ?? '') === (D.calls ?? '') ? '' : ' Your own calls changed since: run them again.'}` : 'It runs in the background, so you can keep browsing.';
   };
   const showRunning = progress => {
     label('Stop', true);
@@ -248,5 +249,6 @@ export function view(el, D) {
 
   if (shared.running) showRunning(lastProgress); else setStatus();
   drawResults();
-  return () => { shared.listeners.delete(listener); io?.disconnect(); offEnter?.(); };
+  document.addEventListener('md:calls', setStatus);
+  return () => { shared.listeners.delete(listener); document.removeEventListener('md:calls', setStatus); io?.disconnect(); offEnter?.(); };
 }

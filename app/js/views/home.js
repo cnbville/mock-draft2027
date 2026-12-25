@@ -67,7 +67,7 @@ function shelfX({ title, note = '', link, items, id = '', cls = '' }) {
 const rankTag = (tip, n) => h`<span data-tip="${tip}">${pill(`No. ${n}`)}</span>`;
 
 export function view(el, D) {
-  const P = D.prospects;
+  const P = D.prospects.filter(p => p.p_declare > 0);      // without the ones you said stay in school
   const byCons = P.filter(p => p.consensus_rank).sort((a, b) => a.consensus_rank - b.consensus_rank);
   const byBoard = P.slice().sort((a, b) => a.board_rank - b.board_rank);
   const boards = D.meta.boards ?? [];
@@ -175,7 +175,7 @@ export function view(el, D) {
       <p class="label hm-eyebrow">${posName(p.group)} · ${p.school}</p>
       <h1 class="hero-name">${first}${last ? h`<br>${last}` : ''}</h1>
       <p class="hero-meta">${posPill(p.group)}<span>${[className(p.class_year), ht(p.height), wt(p.weight), p.home].filter(Boolean).join(' · ')}</span></p>
-      <p class="hero-line">${boardLine(p, D)}${p.decision ? ` He enters the draft. ${reported(p.decision)}.` : canStay(p) ? ' He can still choose to stay in school.' : ''}${simLine}</p>
+      <p class="hero-line">${boardLine(p, D)}${p.decision ? ` He enters the draft${p.decision.yours ? ', by your own call' : `. ${reported(p.decision)}`}.` : canStay(p) ? ' He can still choose to stay in school.' : ''}${simLine}</p>
       <div class="actions">
         <a class="btn primary" href="#mock">${icon('play')}<span data-mock>${mockLabel}</span></a>
         <a class="btn glass" href="#player/${p.id}">See profile</a>

@@ -126,6 +126,9 @@
 .v-teams .tm-need-bar::after{content:"";position:absolute;left:50%;top:0;width:2px;margin-left:-1px;height:100%;background:rgba(10,12,18,.75)}
 .v-teams .tm-need-bar i{display:block;height:100%;border-radius:9px;background:linear-gradient(90deg, color-mix(in oklab, var(--accent) 60%, #fff), #fff)}
 .v-teams .tm-need-who{display:grid;gap:6px;min-width:0}
+.v-teams .tm-need-edit{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px}
+.v-teams .tm-mine{display:grid;gap:4px;justify-items:start}
+.v-teams .tm-need-x .select{width:100%;height:34px;padding:0 10px;font-size:13px}
 .v-teams .tm-starter b{display:block;font-size:14px}
 .v-teams .tm-starter span{display:block;font-size:12.5px;color:var(--fg2);font-variant-numeric:tabular-nums}
 .v-teams .tm-starter.none{font-size:13px;color:var(--fg3)}
