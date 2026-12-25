@@ -2,7 +2,7 @@
 // clock, and the calls AI teams make to you. Pure logic. It uses the same values as the AI-to-AI market
 // (market.js), so the AI never judges your offer by a different rule than its own trades.
 
-import { assetValue, sellerAsk, buyerMax, nextPick, picksOf, spareAssets, giveBacks, findPackage, pickOfValue, label,
+import { snapshot, assetValue, sellerAsk, buyerMax, nextPick, picksOf, spareAssets, giveBacks, findPackage, pickOfValue, label,
   isCurrent, isFuture } from './market.js';
 import { executeTrade, propensity } from './trades.js';
 
@@ -46,7 +46,7 @@ export function judge(state, A, receive, give, { pressure = 0, discount = 0 } = 
     const j = [r0, own].filter(x => x != null).sort((a, b) => a - b)[0] ?? null;
     if (j == null) return { net: vin - vout * (1 + m), kind: 'chart' };
     // On the clock, it assumes you're after its top player.
-    const top = g0 === k ? state._snap?.util?.[A]?.[0]?.i ?? null : null;
+    const top = g0 === k ? snapshot(state).of(A)[0]?.i ?? null : null;
     const sa = sellerAsk(state, A, g0, j, top, extraMargin);
     // You called, so it wasn't shopping the pick: no deep-tier discount, and its call premium (TUNING.trades).
     const extra = sa.ask - sa.gap * (1 + m) + tr.eager * Math.max(0, sa.gap - sa.loss) + (tr.callPremium?.[round - 1] ?? 0) * vout;

@@ -104,10 +104,12 @@ export function playerValue(state, team, i) {
   return chartOf(state, team).chart(boardRank(state, team, i));
 }
 
-// Each team's top candidates at this pick with their utilities (no day noise), for projections.
+// The players in play at this pick, and how each team ranks them (no day noise), for projections. cands: [{ i, gr, c }], c = his place in this
+// list. place: player -> c, -1 for the rest. of(team): its own list, best first, [{ i, c, u }], worked out when somebody asks for it.
 export function snapshot(state, top = 70) {
   const k = state.next;
   if (state._snap?.k === k) return state._snap;
+  state._lists ??= {};
   const round = state.picks[k].round;
   const cands = [];
   const seen = {};
@@ -115,14 +117,20 @@ export function snapshot(state, top = 70) {
     if (!state.declared[i] || state.taken.has(i)) continue;
     const g = state.P[i].group;
     seen[g] = (seen[g] ?? 0) + 1;
-    if (cands.length < top || seen[g] <= 2) cands.push({ i, gr: seen[g] });
+    if (cands.length < top || seen[g] <= 2) cands.push({ i, gr: seen[g], c: cands.length });
     if (cands.length >= top + 30) break;
   }
-  const util = {};
-  for (const t of state.teamIds) {
-    util[t] = cands.map(({ i, gr }) => ({ i, u: state.utilityFn(state, t, i, round, gr) })).sort((a, b) => b.u - a.u);
-  }
-  state._snap = { k, round, util };
+  const place = new Int16Array(state.P.length).fill(-1), lists = {};
+  for (const { i, c } of cands) place[i] = c;
+  const of = t => {
+    if (lists[t]) return lists[t];
+    // From its last list, most of which still holds, so sorting is quick
+    const u = state.utilitiesFn(state, t, cands, round), last = state._lists[t] ?? [], list = [], had = new Uint8Array(cands.length);
+    for (const x of last) { const c = place[x.i]; if (c >= 0) { had[c] = 1; list.push({ i: x.i, c, u: u[c] }); } }
+    for (const { i, c } of cands) if (!had[c]) list.push({ i, c, u: u[c] });
+    return lists[t] = state._lists[t] = list.sort((a, b) => b.u - a.u);
+  };
+  state._snap = { k, round, cands, place, of };
   state._odds = null;
   return state._snap;
 }
@@ -141,7 +149,7 @@ export function project(state, from, to, owners = {}, forced = {}) {
     let i = forced[k];
     const tg = state.picks[k].target;
     if (i == null && tg != null && !gone.has(tg) && !state.taken.has(tg)) i = tg;
-    if (i == null) i = snap.util[team].find(x => !gone.has(x.i))?.i;
+    if (i == null) i = snap.of(team).find(x => !gone.has(x.i))?.i;
     if (i == null) continue;
     gone.add(i);
     at.set(k, i);
@@ -157,38 +165,38 @@ export function horizon(state) {
 
 // The chance each upcoming pick takes each candidate. A choice among utilities with Gumbel noise is a softmax, so
 // each pick's odds come from its owner's own board and the day's noise. Players the base projection has gone
-// earlier are left out. Stored as running log-survival per player, so a "still there at pick j" chance is O(1).
+// earlier are left out. Stored as running log-survival per player (cum), so a "still there at pick j" chance is O(1).
 export function odds(state) {
   const k = state.next;
   const snap = snapshot(state);
   if (state._odds?.k === k) return state._odds;
   const to = Math.min(state.picks.length, k + horizon(state) + 1);
-  const n = to - k;
-  const cum = new Map();      // player -> Float64Array(n + 1) of summed log-survival from pick k
+  const N = snap.cands.length;
+  const cum = new Float64Array((to - k + 1) * N);      // row m - k: summed log-survival of each candidate from pick k to pick m
+  const p = new Float64Array(N);                       // this pick's odds
   const order = [];
-  const gone = new Set();
-  for (const x of snap.util[state.teamIds[0]]) cum.set(x.i, new Float64Array(n + 1));
+  const gone = new Uint8Array(N);
   for (let m = k; m < to; m++) {
     const pk = state.picks[m];
     // Quarterbacks: the pull of the very top fades from pick to pick.
     const fade = snap.round === 1 ? state.qbTop * ((pk.round === 1 ? topOf(pk.overall) : 0) - topOf(state.picks[k].overall)) : 0;
-    const list = fade ? snap.util[pk.owner].map(x => (state.P[x.i].group === 'QB' ? { i: x.i, u: x.u + fade } : x)) : snap.util[pk.owner];
-    const p = new Map();
     const tg = pk.target;
     let best = null;
-    if (tg != null && !gone.has(tg) && !state.taken.has(tg)) { p.set(tg, 1); best = tg; }
+    p.fill(0);
+    if (tg != null && !gone[snap.place[tg]] && !state.taken.has(tg)) { best = tg; if (snap.place[tg] >= 0) p[snap.place[tg]] = 1; }
     else {
+      const list = fade ? snap.of(pk.owner).map(x => (state.P[x.i].group === 'QB' ? { ...x, u: x.u + fade } : x)) : snap.of(pk.owner);
       let mx = -Infinity;
-      for (const x of list) if (!gone.has(x.i) && x.u > mx) { mx = x.u; best = x.i; }
+      for (const x of list) if (!gone[x.c] && x.u > mx) { mx = x.u; best = x.i; }
       const s = Math.max(0.05, state.scE * (state.dayScale?.[pk.round - 1] ?? 1));
       let z = 0;
-      for (const x of list) if (!gone.has(x.i)) { const e = Math.exp((x.u - mx) / s); p.set(x.i, e); z += e; }
-      for (const [i, e] of p) p.set(i, e / z);
+      for (const x of list) if (!gone[x.c]) z += p[x.c] = Math.exp((x.u - mx) / s);
+      for (let c = 0; c < N; c++) p[c] /= z;
     }
-    const d = m - k;
-    for (const [i, a] of cum) a[d + 1] = a[d] + Math.log(Math.max(1e-9, 1 - (p.get(i) ?? 0)));
+    const row = (m - k) * N;
+    for (let c = 0; c < N; c++) cum[row + N + c] = p[c] ? cum[row + c] + Math.log(Math.max(1e-9, 1 - p[c])) : cum[row + c];
     order.push(best);
-    if (best != null) gone.add(best);
+    if (best != null && snap.place[best] >= 0) gone[snap.place[best]] = 1;
   }
   state._odds = { k, to, cum, order };
   return state._odds;
@@ -196,11 +204,10 @@ export function odds(state) {
 
 // Chance player i is still on the board at pick `to`, counting the picks from `from` (pick indices).
 export function survival(state, i, from, to) {
-  const o = odds(state);
-  const a = o.cum.get(i);
-  if (!a) return 1;
+  const o = odds(state), { place, cands } = state._snap, c = place[i];
+  if (c < 0) return 1;
   const f = Math.max(0, Math.min(o.to, from) - o.k), t = Math.max(0, Math.min(o.to, to) - o.k);
-  return t <= f ? 1 : Math.exp(a[t] - a[f]);
+  return t <= f ? 1 : Math.exp(o.cum[t * cands.length + c] - o.cum[f * cands.length + c]);
 }
 
 // A team with another pick coming up soon weighs the two together: taking a player now costs it the chance of getting him then. So of two
@@ -214,7 +221,7 @@ export function waiting(state, team, list) {
   const pk = state.picks[j];
   const s = Math.max(0.05, state.scE * (state.dayScale?.[pk.round - 1] ?? 1));
   // How likely each player is its choice at the next pick if it doesn't take him now, by its own list and by who will still be there.
-  const u = list.map(({ i, gr }) => state.utilityFn(state, team, i, pk.round, gr, pk.overall));
+  const u = state.utilitiesFn(state, team, list, pk.round, pk.overall);
   const top = Math.max(...u), group = {};
   let all = 0;
   const e = list.map(({ i }, n) => {
@@ -238,7 +245,7 @@ export function waiting(state, team, list) {
 export function expectAt(state, team, j, { from = state.next, skip = null, depth = 12 } = {}) {
   const snap = snapshot(state);
   const list = [];
-  for (const x of snap.util[team]) { if (x.i !== skip) list.push(x); if (list.length > depth) break; }
+  for (const x of snap.of(team)) { if (x.i !== skip) list.push(x); if (list.length > depth) break; }
   const places = listPlaces(list);
   let mass = 1, ev = 0, n = 0, top = null;
   for (const x of list) {

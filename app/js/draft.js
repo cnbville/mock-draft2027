@@ -179,7 +179,7 @@ export function newDraft({ prospects, teams, chart, model = DEFAULT_MODEL, marke
     r, value, prospects, teams, teamIds, declared, userTeams: new Set(userTeams),
     picks: buildPicks(teams), next: 0, taken: new Map(), C, P, T, shared, own, scE, dayScale: nz.day, dayNoise: on, tuning: tr, charts,
     plan: { ...TUNING.plan, ...(model.plan ?? {}) },
-    utilityFn: utility, baseFn: baseUtility, base: {},
+    utilitiesFn: utilities, baseFn: baseUtility, base: {},
     dynW: [0, 1, 2].map(b => ({ run: C.w[C.idx[`run|${b}`]], scarce: C.w[C.idx[`scarce|${b}`]] })),
     took: Object.fromEntries(GROUPS.map(g => [g, [1, 1, 2, 3, 4, 5, 6, 7].map(round => tookTerms(C, g, round))])), qbTop: C.w[C.idx['pos|QB|top']],
     teamTaken: Object.fromEntries(teamIds.map(t => [t, {}])), recent: [], tradeLog: [], tradesThisRound: 0, round: 1,
@@ -219,9 +219,9 @@ const fbuf = [];
 // A team's utility for player i at the current pick, without the day's noise. The part that doesn't change during
 // the draft (everything but runs, scarcity, what the team already took and how early the pick is) is cached per team, player and round
 // slot (model.js slotOf), so a whole draft stays fast.
+const baseOf = (state, team) => state.base[team] ??= new Float64Array(state.P.length * 4).fill(NaN);
 export function baseUtility(state, team, i, s) {
-  let base = state.base[team];
-  if (!base) { base = state.base[team] = new Float64Array(state.P.length * 4).fill(NaN); }
+  const base = baseOf(state, team);
   let u = base[i * 4 + s];
   if (Number.isNaN(u)) {
     const f = features(state.C, state.T[team], state.P[i], { round: SLOT_ROUND[s], taken: 0, run: 0, groupRank: 1 }, fbuf);
@@ -230,23 +230,27 @@ export function baseUtility(state, team, i, s) {
   return u;
 }
 
-export function utility(state, team, i, round, groupRank, overall = state.picks[state.next]?.overall) {
-  const b = bucketOf(round);
-  const P = state.P[i];
-  const u = baseUtility(state, team, i, slotOf(round));
-  const tk = state.teamTaken[team][P.group] ?? 0;
-  let run = 0;
-  for (const g of state.recent) if (g === P.group) run++;
-  const W = state.dynW[b], [each, once] = state.took[P.group][round];
-  const top = round === 1 && P.group === 'QB' ? state.qbTop * topOf(overall) : 0;
-  return u + top + (tk ? each * tk + once : 0) + W.run * Math.min(4, run) + W.scarce * Math.log(groupRank);
+// How a team scores each player of a list at a pick, without the day's draw. list: [{ i, gr }], gr = his rank within his group among the
+// players still available.
+export function utilities(state, team, list, round, overall = state.picks[state.next]?.overall) {
+  const slot = slotOf(round), W = state.dynW[bucketOf(round)], base = baseOf(state, team), P = state.P;
+  // What this moment does to every player of a group: the very top for quarterbacks, the team's own picks, a run on the position
+  const now = GROUPS.map(g => {
+    const tk = state.teamTaken[team][g] ?? 0, [each, once] = state.took[g][round];
+    return { top: round === 1 && g === 'QB' ? state.qbTop * topOf(overall) : 0, took: tk ? each * tk + once : 0, run: W.run * Math.min(4, state.recent.filter(x => x === g).length) };
+  });
+  return list.map(({ i, gr }) => {
+    const x = now[P[i].gi], u = base[i * 4 + slot];
+    return (Number.isNaN(u) ? baseUtility(state, team, i, slot) : u) + x.top + x.took + x.run + W.scarce * Math.log(gr);
+  });
 }
+export const utility = (state, team, i, round, gr, overall) => utilities(state, team, [{ i, gr }], round, overall)[0];
 
 // How the team on the clock scores the players it looks at, before the day's draw: [{ i, gr, wait, s }]. s = utility plus what it saves by
 // waiting for its next pick, when that is close (wait, 0 or below).
 function scores(state, team) {
-  const { round } = state.picks[state.next], list = candidates(state), wait = waiting(state, team, list);
-  return list.map(({ i, gr }) => ({ i, gr, wait: wait?.[i] ?? 0, s: utility(state, team, i, round, gr) + (wait?.[i] ?? 0) }));
+  const list = candidates(state), wait = waiting(state, team, list), u = utilities(state, team, list, state.picks[state.next].round);
+  return list.map(({ i, gr }, n) => ({ i, gr, wait: wait?.[i] ?? 0, s: u[n] + (wait?.[i] ?? 0) }));
 }
 
 // Ranked choices for a team at this pick (no day noise): [{ i, s }].
@@ -429,10 +433,10 @@ export function explainPick(state, k) {
   return out;
 }
 
-// Many drafts: landing ranges per prospect and likely picks per team. A long run can go in parts: every call adds its drafts to the
-// same tally, and what it returns counts all of them.
+// Many drafts: landing ranges per prospect and likely picks per team. A tally holds the plain counts, so a long run can go in parts, on
+// several processor cores at once (ui/sims-run.js): addTally puts the parts together and summary reads the result.
 export const newTally = players => ({ n: 0, players: Array.from({ length: players }, () => ({ picks: [], teams: {} })), firstPick: {}, trades: 0 });
-export function simulate({ prospects, teams, chart, model, market, n = 200, seed = 7, allDeclare = false, trades = true, onProgress, tally = newTally(prospects.length) }) {
+export function runDrafts({ prospects, teams, chart, model, market, n = 200, seed = 7, allDeclare = false, trades = true, onProgress, tally = newTally(prospects.length) }) {
   const count = (o, k) => { o[k] = (o[k] ?? 0) + 1; };
   for (let s = 0; s < n; s++) {
     const st = newDraft({ prospects, teams, chart, model, market, seed: seed + s * 7919, allDeclare, trades });
@@ -448,7 +452,18 @@ export function simulate({ prospects, teams, chart, model, market, n = 200, seed
     }
     if (onProgress) onProgress(s + 1, n);
   }
-  const summary = tally.players.map((x, i) => {
+  return tally;
+}
+export function addTally(to, part) {
+  const add = (a, b) => { for (const [k, n] of Object.entries(b)) a[k] = (a[k] ?? 0) + n; };
+  to.n += part.n;
+  to.trades += part.trades;
+  part.players.forEach((x, i) => { to.players[i].picks.push(...x.picks); add(to.players[i].teams, x.teams); });
+  for (const [t, x] of Object.entries(part.firstPick)) add(to.firstPick[t] ??= {}, x);
+  return to;
+}
+export function summary(tally) {
+  const players = tally.players.map((x, i) => {
     const sorted = x.picks.slice().sort((a, b) => a - b);
     const q = f => sorted.length ? sorted[Math.min(sorted.length - 1, Math.floor(f * sorted.length))] : null;
     return {
@@ -457,7 +472,8 @@ export function simulate({ prospects, teams, chart, model, market, n = 200, seed
       teams: Object.entries(x.teams).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([t, c]) => [t, c / tally.n]),
     };
   });
-  return { n: tally.n, summary, firstPick: tally.firstPick, round1TradesPerDraft: tally.trades / tally.n };
+  return { n: tally.n, summary: players, firstPick: tally.firstPick, round1TradesPerDraft: tally.trades / tally.n };
 }
+export const simulate = opts => summary(runDrafts(opts));
 
 export { GROUPS, bucketOf, futureValue, CLOCK };

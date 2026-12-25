@@ -88,7 +88,7 @@ export function playerFacts(q, opts = {}) {
   const sev = type => (p.flags ?? []).filter(f => f.type === type).reduce((m, f) => Math.max(m, f.severity), 0);
   const modelGap = onBoard && p.model_rank != null ? clip(Math.log(p.consensus_rank / p.model_rank), -2.5, 2.5) : 0;
   return {
-    group: p.group, rank, talent: -Math.log(rank),
+    group: p.group, gi: GROUPS.indexOf(p.group), rank, talent: -Math.log(rank),
     offboard: onBoard ? 0 : p.guess ? SPECIALISTS[p.group] ?? SHORT_BOARD : 1, guess: !onBoard && p.guess ? 1 : 0,
     speed, athletic, hz, wz, size: (hz + wz) / 2,
     nocombine: opts.combineDone && p.combine_invite === false ? 1 : 0,
@@ -129,13 +129,17 @@ export function teamFacts(team, model) {
   };
 }
 
-// Index of each feature name, and the weight vector in that order.
+// Index of each feature name, and the weight vector in that order. at: the indexes features() asks for thousands of times a draft, by bucket
+// and by the place of the group in GROUPS.
 export function compile(model) {
   const names = featureNames();
   const idx = Object.fromEntries(names.map((n, i) => [n, i]));
   const w = new Float64Array(names.length);
   for (const [n, v] of Object.entries(model.weights ?? {})) if (n in idx) w[idx[n]] = v;
-  return { names, idx, w };
+  const by = f => BUCKETS.map((_, b) => idx[`${f}|${b}`]);
+  const at = { talent: by('talent'), offboard: by('offboard'), taken: by('taken'), run: by('run'), scarce: by('scarce'), talent1: idx['talent|r1'],
+    need: NEED_FEATURES.map(f => by(`need|${f}`)), pos: GROUPS.map(g => by(`pos|${g}`)), pos1: GROUPS.map(g => idx[`pos|${g}|r1`]), again: GROUPS.map(g => idx[`again|${g}`]) };
+  return { names, idx, w, at };
 }
 
 // Sparse feature vector for team T and player facts P at a pick. `dyn` holds the pick's situation:
@@ -144,20 +148,21 @@ export function compile(model) {
 export function features(C, T, P, dyn, out = []) {
   out.length = 0;
   const b = bucketOf(dyn.round);
-  const I = C.idx;
-  const g = P.group;
+  const I = C.idx, A = C.at;
+  const g = P.group, n = P.gi;
+  const put = (at, v) => { if (v) out.push(at, v); };
   const push = (name, v) => { if (v) out.push(I[name], v); };
-  push(`talent|${b}`, P.talent);
-  push(`offboard|${b}`, P.offboard);
-  if (g !== 'QB') push(`taken|${b}`, dyn.taken);
-  if (dyn.taken) push(`again|${g}`, g === 'QB' ? QB_AGAIN[qbRound(dyn.round)] : 1);
-  push(`run|${b}`, dyn.run);
-  push(`scarce|${b}`, Math.log(dyn.groupRank));
-  out.push(I[`pos|${g}|${b}`], 1);
-  if (dyn.round === 1) { push('talent|r1', P.talent); out.push(I[`pos|${g}|r1`], 1); if (g === 'QB') push('pos|QB|top', topOf(dyn.overall)); }
+  put(A.talent[b], P.talent);
+  put(A.offboard[b], P.offboard);
+  if (g !== 'QB') put(A.taken[b], dyn.taken);
+  if (dyn.taken) put(A.again[n], g === 'QB' ? QB_AGAIN[qbRound(dyn.round)] : 1);
+  put(A.run[b], dyn.run);
+  put(A.scarce[b], Math.log(dyn.groupRank));
+  out.push(A.pos[n][b], 1);
+  if (dyn.round === 1) { put(A.talent1, P.talent); out.push(A.pos1[n], 1); if (g === 'QB') push('pos|QB|top', topOf(dyn.overall)); }
   if (g === 'QB') push(`qb|${qbRound(dyn.round)}`, T.qb[qbRound(dyn.round)]);
   const nd = T.need[g];
-  if (nd) for (let f = 0; f < NEED_FEATURES.length; f++) if (nd[f]) out.push(I[`need|${NEED_FEATURES[f]}|${b}`], nd[f]);
+  if (nd) for (let f = 0; f < NEED_FEATURES.length; f++) if (nd[f]) out.push(A.need[f][b], nd[f]);
   if (g === 'DT') push('fit|dt_heavy34', T.front34 * P.wz);
   if (g === 'EDGE') push('fit|edge_light34', -T.front34 * P.wz);
   if (g === 'OT' || g === 'IOL') { push('fit|ol_heavy_gap', T.gap * P.wz); push('fit|ol_ath_zone', T.zone * P.athletic); }

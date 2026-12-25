@@ -16,7 +16,7 @@ import { starBtn, chips, src, ring, setRing, empty } from '../ui/parts.js';
 import { fromPffModel } from '../stats.js';
 import { matcher } from '../names.js';
 import { shared } from './shared.js';
-import { runSimsInBackground } from '../ui/sims-run.js';
+import { runSims } from '../ui/sims-run.js';
 
 const KEY = 'md27.board';          // sessionStorage: filters and sort, kept for this session only
 const FIRST = 60, MORE = 120;      // rows in the first paint, then per batch
@@ -231,7 +231,7 @@ export function view(el, D) {
     ringBox.hidden = true;
     runBtn.disabled = false;
     simInfo.textContent = shared.sims ? `Mock range and round 1 chance from ${int(shared.sims.n)} simulated drafts in this browser.`
-      : 'Run mock drafts to add each player\'s range and round 1 chance. About two minutes; the screen may pause.';
+      : 'Run 200 mock drafts to add each player\'s range and round 1 chance. They run in the background.';
     for (const o of sortSel.options) if (sortBy(o.value).sims) o.disabled = !shared.sims;
   }
   const listener = ev => {
@@ -244,15 +244,13 @@ export function view(el, D) {
     if (ev.done) { setSimInfo(); draw(); }
   };
   shared.listeners.add(listener);
-  runBtn.addEventListener('click', () => { runBtn.disabled = true; runSimsInBackground(D, {}); });
+  runBtn.addEventListener('click', () => { runBtn.disabled = true; runSims(D); });
 
   if (sortBy(S.sort).sims && !shared.sims) { S.sort = 'board'; S.dir = null; sortSel.value = 'board'; }
   syncDir();
   setSimInfo();
   if (shared.running) listener({ progress: 0 });
   draw();
-  // The old board ran 100 drafts on every first visit. The tuned draft AI takes about half a second per draft on the
-  // main thread, so that froze the screen for about a minute; now the drafts run only when asked.
 
   return () => {
     io?.disconnect();

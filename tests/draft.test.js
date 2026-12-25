@@ -106,8 +106,9 @@ test('simulations: about 257 players drafted per run, sensible first-round shape
 
 test('a run in parts counts the same as one run', () => {
   const args = { prospects, teams, chart, model, market }, tally = D.newTally(prospects.length);
-  D.simulate({ ...args, n: 2, seed: 7, tally });
-  assert.deepEqual(D.simulate({ ...args, n: 1, seed: 7 + 2 * 7919, tally }), D.simulate({ ...args, n: 3, seed: 7 }));
+  D.addTally(tally, D.runDrafts({ ...args, n: 2, seed: 7 }));
+  D.addTally(tally, D.runDrafts({ ...args, n: 1, seed: 7 + 2 * 7919 }));
+  assert.deepEqual(D.summary(tally), D.simulate({ ...args, n: 3, seed: 7 }));
 });
 
 test('a player the short public boards do not reach is not held against as if a long one had passed him over', () => {

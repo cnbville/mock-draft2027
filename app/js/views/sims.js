@@ -1,8 +1,7 @@
 // Simulations (#sims): run many full mock drafts with the AI picking for every team.
 //
-// The runner is views/shared.js (runSims), run inside a web worker by ui/sims-run.js so the page stays responsive
-// (one draft takes about half a second). The last run stays in shared.sims for every screen (player pages, the Big
-// Board, team pages).
+// The runner is ui/sims-run.js: web workers, so the page stays responsive and every processor core helps. The last run stays in
+// shared.sims for every screen (player pages, the Big Board, team pages).
 // Options: number of drafts (100-1000), every undecided player declares, AI trades on or off.
 // While it runs: a progress ring. Results: headline tiles (drafts, round 1 trades per draft), each player's landing
 // range (10th to 90th percentile with the middle pick) as a range bar with his chance of round 1, chance of being
@@ -16,7 +15,7 @@ import { pct, num, int, rank, plural, POS_ORDER, posName, dash } from '../ui/fmt
 import { buildPicks } from '../draft.js';
 import { matcher } from '../names.js';
 import { shared } from './shared.js';
-import { runSimsInBackground } from '../ui/sims-run.js';
+import { runSims } from '../ui/sims-run.js';
 
 const NS = [100, 200, 500, 1000];
 let lastProgress = 0, hooked = false;               // progress of a run that started on another visit
@@ -224,7 +223,7 @@ export function view(el, D) {
     if (shared.running) return;
     showRunning(0);
     if (!shared.sims) queueMicrotask(drawResults);
-    runSimsInBackground(D, { n: opts.n, allDeclare: opts.allDeclare, trades: opts.trades });
+    runSims(D, { n: opts.n, allDeclare: opts.allDeclare, trades: opts.trades });
   };
   const listener = ev => {
     if (!el.isConnected) return;
