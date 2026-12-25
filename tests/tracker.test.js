@@ -114,9 +114,10 @@ const local = {
   'lb-off': [[5, 1, 'QB', 12, 80, 700]], 'lb-def': [[6, 1, 'ED', 12, 80.2, 500, 60]], 'lb-kick': [], 'lb-punt': [],
 };
 globalThis.fetch = async path => { const f = /^local\/s\/fbs-2026\/(.*)\.json$/.exec(path)?.[1]; return { ok: f in local, json: async () => structuredClone(local[f]) }; };
-test('game weeks run from Tuesday to Monday, also through the bowls', () => {
+test('game weeks run from Tuesday to Monday, also through the bowls, and the last seven days come first', () => {
   assert.deepEqual(gameWeeks([[13, '2026-11-28'], [17, '2026-12-23'], [17, '2026-12-19'], [17, '2026-12-21'], [17, '2026-12-22']]).map(w => [w.from, w.to]),
-    [['2026-12-22', '2026-12-23'], ['2026-12-19', '2026-12-21'], ['2026-11-28', '2026-11-28']]);
+    [['2026-12-19', '2026-12-23'], ['2026-12-22', '2026-12-23'], ['2026-12-19', '2026-12-21'], ['2026-11-28', '2026-11-28']]);
+  assert.deepEqual(gameWeeks([[16, '2026-12-12'], [17, '2026-12-19']]).map(w => w.id), ['2026-12-19', '2026-12-12']);      // the newest week holds them all
   assert.deepEqual(gameWeeks([[2, ''], [15, null], [2, '']]).map(w => w.week), [15, 2]);      // no dates: PFF's own numbers
 });
 test('single games: a row for every player and game, with its stats by name', async () => {
@@ -124,9 +125,10 @@ test('single games: a row for every player and game, with its stats by name', as
   assert.deepEqual(rows.map(r => [r.id, r.w, r.day, r.team, r.opp, r.us, r.v.yds, r.season]), [[5, 13, '2026-11-28', 1, 2, 31, 300, 2026], [5, 17, '2026-12-19', 1, 2, 31, 210, 2026], [5, 17, '2026-12-23', 1, 2, 31, 402, 2026]]);
   assert.deepEqual(sortRows(applyFilters(rows, [{ key: 'yds', op: 'min', value: 250 }]), 'yds').map(r => r.v.yds), [402, 300]);
 });
-test('latest games: the newest week, his overall grade, the stats of his position and his season', async () => {
-  const { weeks, week, rows } = await latest(played, ['fbs', 'fcs']);
-  assert.deepEqual([weeks.length, week.from, rows.length], [3, '2026-12-23', 3]);
+test('latest games: the last seven days or a week, his overall grade, the stats of his position and his season', async () => {
+  const now = await latest(played, ['fbs', 'fcs']), { weeks, week, rows } = await latest(played, ['fbs', 'fcs'], '2026-12-23');
+  assert.deepEqual([now.week.from, now.week.to, now.rows.filter(r => r.id === 5).map(r => r.v.yds), now.rows.length], ['2026-12-19', '2026-12-23', [210, 402], 4]);
+  assert.deepEqual([weeks.length, week.from, rows.length], [4, '2026-12-23', 3]);
   const by = Object.fromEntries(rows.map(r => [r.id, r]));
   assert.deepEqual([by[5].grade, by[5].usual, by[5].group, by[5].v.yds], [90.1, 80, 'pass', 402]);
   assert.deepEqual([by[6].side, by[6].grade, by[6].snaps, by[6].v.prs, by[6].usual], ['def', 77.7, 40, 6, 80.2]);

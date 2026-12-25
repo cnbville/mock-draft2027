@@ -56,3 +56,9 @@ test('a pasted ranking: two columns, one cell on each line, short forms next to 
 test('a pasted ranking: grades in front of the names are no ranks', () => {
   assert.deepEqual(ids('98 Jeremiah Smith\n97 Colin Simmons\n95 T.J. Moore'), [0, 1, 3]);
 });
+test('a pasted ranking: several players on a line with position and school all count', () => {
+  assert.deepEqual(ids('1. Jeremiah Smith, WR, Ohio State   3. T.J. Moore, WR, Clemson\n2. Colin Simmons, EDGE, Texas   4. Cameron Cook, RB, West Virginia'), [0, 1, 3, 6]);
+  assert.deepEqual(ids('My top four right now: Jeremiah Smith (WR, Ohio State), Colin Simmons (EDGE, Texas), T.J. Moore (WR, Clemson), Cameron Cook (RB, West Virginia)'), [0, 1, 3, 6]);
+  const tiers = readRanking('Tier 1: Jeremiah Smith (WR, Ohio State), Colin Simmons (EDGE, Texas), T.J. Moore (WR, Clemson)\nTier 2: Cameron Cook (RB, West Virginia), Ellis Robinson (CB, Georgia)', P);
+  assert.deepEqual([tiers.players.map(p => p.id - 100), tiers.tiers], [[0, 1, 3, 6, 9], { 100: 'Tier 1', 106: 'Tier 2' }]);
+});

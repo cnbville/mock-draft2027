@@ -1,7 +1,7 @@
 /* Player tracker: Players (.v-players) and one player's history (.v-history). Shared pieces come from showtime.css. */
 .v-players,.v-history{display:block;padding-bottom:40px}
 .tk-tabs{margin:0 0 16px}
-.tk-filters{display:grid;grid-template-columns:repeat(auto-fill,minmax(136px,1fr));gap:12px;padding:16px;border-radius:var(--radius-lg)}
+.tk-filters{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px;padding:16px;border-radius:var(--radius-lg)}
 .tk-filters label{display:grid;gap:6px;min-width:0}
 .tk-filters .tk-q{grid-column:span 2}
 .tk-filters .input,.tk-filters .select{width:100%}

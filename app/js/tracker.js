@@ -166,7 +166,8 @@ export function gameWeeks(games) {
     weeks.set(n, { id: w?.id ?? day, from: w?.from ?? day, to: day });
   }
   if (!days.length) for (const week of [...new Set(games.map(g => g[0]))].sort((a, b) => a - b)) weeks.set(week, { id: `week ${week}`, week });
-  return [...weeks.values()].reverse();
+  const list = [...weeks.values()].reverse(), start = days.length && new Date(Date.parse(days.at(-1)) - 6 * 864e5).toISOString().slice(0, 10), from = days.find(d => d >= start);
+  return from && from !== list[0].from ? [{ id: 'last', from, to: days.at(-1) }, ...list] : list;      // on a Wednesday the newest week holds only the midweek games
 }
 
 // The games of one week in the newest season with games: {weeks, week, rows}. rows: {id, pos, team, season, lg, w, opp, home, day, us, them, grade, snaps, usual (his season's grade),
@@ -176,7 +177,7 @@ export async function latest(T, lgs, id = '') {
   if (!picks.length) return { weeks: [], week: null, rows: [] };
   const weeks = gameWeeks((await Promise.all(picks.map(s => cached(`s/${s.lg}-${s.season}/gm-off.json`)))).flat().map(g => [g[0], g[4]])), week = weeks.find(w => w.id === id) ?? weeks[0];
   if (!week) return { weeks, week: null, rows: [] };
-  const on = (day, w) => (week.week ? w === week.week : day >= week.from && day <= week.to), groups = Object.keys(T.meta.groups).filter(g => T.meta.groups[g].game.length), did = new Map(), key = r => `${r.id} ${r.lg} ${r.w} ${r.team}`;
+  const on = (day, w) => (week.week ? w === week.week : day >= week.from && day <= week.to), groups = Object.keys(T.meta.groups).filter(g => T.meta.groups[g].game.length), did = new Map(), key = r => `${r.id} ${r.lg} ${r.w} ${r.day} ${r.team}`;
   for (const [n, list] of (await Promise.all(groups.map(g => singleGames(T, g, picks, on)))).entries()) {
     for (const r of list) { const k = key(r); if (!did.has(k)) did.set(k, { row: r, by: {} }); did.get(k).by[groups[n]] = r.v; }
   }

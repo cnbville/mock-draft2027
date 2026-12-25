@@ -16,6 +16,9 @@ const PLAIN = new Set(('rank rk no number player players name names pos position
   + 'qb rb wr te ot iol og c edge dt dl de lb cb s db k p ls the and of my your previous ranking last week change trend new up down fr so jr sr rs freshman sophomore junior senior redshirt '
   + 'quarterback running back wide receiver tight end offensive tackle guard center defensive lineman interior edge rusher linebacker cornerback corner safety kicker punter').split(' '));
 const NUMBER = /^\d{1,3}$/;
+// Words of a sentence about somebody. Two names of a list have none between them, only numbers, positions and schools
+const BETWEEN = new Set(('an is was are were be been has have had he his him she they their it its in on at to for with by as but than that this who which when while if not can could will would may more most best better '
+  + 'over like behind ahead then vs versus').split(' ')), SAYS = new Set([...BETWEEN, 'a', 'the', 'from', 'and', 'of']);
 
 export function readRanking(text, prospects, staying = []) {
   const byName = new Map(), byLast = new Map(), put = (m, k, p) => { if (m.has(k)) m.get(k).push(p); else m.set(k, [p]); };
@@ -44,7 +47,7 @@ export function readRanking(text, prospects, staying = []) {
         const same = byName.get(w.slice(i, i + n).join(' '));
         if (!same) continue;
         const gap = w.slice(from, i), own = NUMBER.test(gap.at(-1)) ? +gap.at(-1) : gap.filter(x => NUMBER.test(x)).length === 1 ? +gap.find(x => NUMBER.test(x)) : NaN;
-        hits.push({ p: best(same, w), rank: own });
+        hits.push({ p: best(same, w), rank: own, said: hits.length > 0 && (hits.at(-1).said || gap.some(x => BETWEEN.has(x))) });
         i += n - 1; from = i + 1;
         break;
       }
@@ -53,11 +56,8 @@ export function readRanking(text, prospects, staying = []) {
     let slip = null;
     if (!hits.length && !/^\W*tier\b/i.test(raw)) { const p = guess(w); if (p) { hits.push({ p, rank }); slip = p; } }
     if (hits.length && !(rank > 0)) { rank = alone; alone = NaN; }
-    const long = w.length > 8 && hits.length * 4 < w.length;
-    // "1. Jeremiah Smith, WR: a better receiver than ..." ranks one player and names others
-    if (hits.length > 1 && long) hits.length = 1;
-    if (hits.length === 1 && rank > 0) hits[0].rank = rank;
-    lines.push({ raw, w, hits, slip, ranked: rank > 0, talk: long && !(rank > 0) });
+    if (hits.length && rank > 0) hits[0].rank = rank;
+    lines.push({ raw, w, hits, slip, ranked: rank > 0, talk: !(rank > 0) && w.length > 8 && w.filter(x => SAYS.has(x)).length > 2 });
   }
   // Text under the names talks about other players too, so it doesn't count when enough lines are names and little else
   const named = lines.filter(l => l.hits.length), clear = named.filter(l => !l.talk).length, plain = clear > 2 && clear * 3 >= named.length;
@@ -67,14 +67,15 @@ export function readRanking(text, prospects, staying = []) {
   let tier = '';
   for (const { raw, w, hits, slip, ranked: at, talk } of lines) {
     if (talk && plain) continue;
+    if (hits.length && /^\W*tier\b/i.test(raw)) tier = raw.trim().replace(/^[^\w]+/, '').split(/[:\t–—]| - /)[0].slice(0, 40);      // "Tier 1: Jeremiah Smith, Arch Manning"
     if (!hits.length) {
       if (/^\W*tier\b/i.test(raw)) tier = raw.trim().replace(/^[^\w]+|[^\w)]+$/g, '').slice(0, 40);
       else if (!talk && (at || !all) && unknown(w)) missed.push({ text: nameIn(raw), staying: [...home].some(n => ` ${w.join(' ')} `.includes(` ${n} `)) });
       continue;
     }
     if (slip && !seen.has(slip.id)) guesses.push({ text: nameIn(raw), p: slip });
-    for (const { p, rank } of hits) {
-      if (seen.has(p.id)) continue;
+    for (const { p, rank, said } of hits) {
+      if (seen.has(p.id) || (said && (at || named.length > 2))) continue;      // "1. Jeremiah Smith, WR: a better receiver than ..." ranks one player and names others
       seen.add(p.id);
       if (tier) { tiers[p.id] = tier; tier = ''; }
       got.push({ p, rank });
