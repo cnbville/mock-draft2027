@@ -290,7 +290,7 @@ function games(el, T, alive, past, board) {
   let got = null, hits = [], shown = PAGE, run = 0;
   const diff = r => (r.grade == null || r.usual == null ? null : Math.round((r.grade - r.usual) * 10) / 10), enough = r => r.snaps == null || r.snaps >= ENOUGH;
   const by = { grade: r => r.grade, up: diff, down: r => (diff(r) == null ? null : -diff(r)), board: r => (board.at(r.id) ? -board.at(r.id) : null), snaps: r => r.snaps };
-  const said = w => (w.week ? weekLabel(state.llgs, w.week) : days(w.from, w.to)), before = () => got.weeks.find(w => (w.week ? w.week < got.week.week : w.to < got.week.from));
+  const said = w => (w.week ? weekLabel(state.llgs, w.week) : days(w.from, w.to)), before = () => got.weeks.find(w => (w.week ? w.week < got.week.week : w.from < got.week.from));
   const draw = () => {
     keep();
     if (!got) return;

@@ -26,7 +26,7 @@ import { initTracker } from './ui/tracker-parts.js';
 import { refreshCompareBar } from './ui/compare-bar.js';
 import { startPff } from './ui/pff-update.js';
 import { restoreSims } from './ui/sims-run.js';
-import { useCached } from './college-games.js';
+import { useCached, refreshCollege } from './college-games.js';
 
 const FILES = ['prospects', 'teams', 'value_chart', 'hit_rates', 'combine_pct', 'meta', 'model_report', 'ai_model',
   'trade_market', 'art', 'college_games'];
@@ -293,6 +293,19 @@ async function boot() {
       if (!$('pff-update')) toast('New PFF data is ready.', { ms: 9000, action: { label: 'Show it', run: () => location.reload() } });
     },
   });
+  // The app can stay open for days. Coming back to it after some hours reads the standings and the college games again
+  let read = Date.now();
+  const comeBack = async () => {
+    if (document.hidden || Date.now() - read < 6 * 36e5 || document.body.dataset.route === 'mock') return;
+    read = Date.now();
+    refreshCollege(D);
+    try {
+      const got = { source: 'live', ...(await fetchGames(DRAFT_YEAR - 1)) };
+      if (JSON.stringify(got.games) !== JSON.stringify(D.games?.games)) { D.games = got; await refreshStandings(D, { live: false }); }
+    } catch (e) { /* no connection: what is there stays */ }
+  };
+  document.addEventListener('visibilitychange', comeBack);
+  window.addEventListener('focus', comeBack);
   if (isApp) {
     checkForUpdate(D.meta.built).then(b => {
       if (!b) return;

@@ -7,16 +7,17 @@
 //
 //   parseSchedule(text)      the schedule file -> games: { at (UTC), tbd (time not set), home, away, name, round, where, neutral, done }
 //   toCome(games, now)       the ones not over, by kick-off. In the season only the next eight days
-//   field(D)                 { games: [{...game, sides: [{school, players}], best, top, n}], stars }, players in board order
+//   field(D)                 { games: [{...game, sides: [{school, players}], best, top, n}], later, stars }, players in board order.
+//                            later: playoff games whose teams are not known yet
 //   sitsOut(D, p)            { out: true | false (in doubt), note, source, date } or null
 //   nextGame(D, p)           his team's next game, or null
-//   refreshCollege(D)        fetches the schedule once per visit; 'md:college' is sent when it changed something
+//   refreshCollege(D)        fetches the schedule, again after some hours; 'md:college' is sent when it is there
 import { splitCsv } from './standings.js';
 
 export const COLLEGE_URL = season => `https://raw.githubusercontent.com/sportsdataverse/cfbfastR-data/main/schedules/csv/cfb_schedules_${season}.csv`;
 const CACHE_KEY = 'mockdraft2027.college.v1';
 const LASTS = 4.5 * 36e5;      // a game is over after this long, whatever the file says
-const WEEK = 8 * 864e5;
+const WEEK = 8 * 864e5, STALE = 6 * 36e5;      // the Mac app can stay open for days: after six hours the schedule is read again
 export const TOP = 100;        // "top 100" of the board
 
 export function parseSchedule(text) {
@@ -66,7 +67,9 @@ export function field(D, now = Date.now()) {
   }).filter(g => g.n);
   const stars = (D.college_games?.stars ?? []).filter(s => Date.parse(s.at ?? `${s.day}T23:59Z`) + LASTS > now)
     .map(s => ({ ...s, players: D.prospects.filter(p => p.invite === s.game).sort((a, b) => a.board_rank - b.board_rank) })).filter(s => s.players.length);
-  return { games, stars };
+  const known = (D.college_games?.games ?? []).filter(g => /^Playoff/.test(g.round)).map(g => Date.parse(g.at));
+  const later = (D.college_games?.later ?? []).filter(x => Date.parse(x.at) + LASTS > now && !known.some(t => Math.abs(t - Date.parse(x.at)) < 12 * 36e5));
+  return { games, later, stars };
 }
 
 export function nextGame(D, p, now = Date.now()) {
@@ -75,7 +78,7 @@ export function nextGame(D, p, now = Date.now()) {
 }
 
 // ---------- live ----------
-let asked = null;
+let asked = null, askedAt = 0;
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 export function useCached(D) {
   if (!D.college_games) return;
@@ -87,12 +90,15 @@ export function useCached(D) {
 export function refreshCollege(D, { timeout = 8000 } = {}) {
   const S = D.college_games;
   if (!S) return Promise.resolve(false);
+  if (Date.now() - askedAt > STALE) { asked = null; askedAt = Date.now(); }
   return asked ??= (async () => {
     const ctl = new AbortController(), id = setTimeout(() => ctl.abort(), timeout);
     try {
       const r = await fetch(COLLEGE_URL(S.season), { signal: ctl.signal, cache: 'no-cache' });
       if (!r.ok) throw new Error(`cfbfastR answered ${r.status}`);
-      const C = classOf(D), games = toCome(parseSchedule(await r.text())).filter(g => C.has(g.home) || C.has(g.away)), fetchedAt = new Date().toISOString(), news = !same(games, toCome(S.games));
+      const all = parseSchedule(await r.text());
+      if (all.length < 0.95 * (S.rows ?? 0)) throw new Error(`the schedule came with ${all.length} games, not ${S.rows}`);      // cut off on the way
+      const C = classOf(D), games = toCome(all).filter(g => C.has(g.home) || C.has(g.away)), fetchedAt = new Date().toISOString(), news = !same(games, toCome(S.games));
       Object.assign(S, { games, fetchedAt, live: true });
       try { localStorage.setItem(CACHE_KEY, JSON.stringify({ season: S.season, fetchedAt, games })); } catch (e) { /* storage blocked: live only */ }
       document.dispatchEvent(new CustomEvent('md:college', { detail: { news } }));

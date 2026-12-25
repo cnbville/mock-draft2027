@@ -60,10 +60,11 @@ export async function collegeGrades(T, picks) {
     if (all.length) last.set(k.id, all.reduce((a, b) => (b.season > a.season ? b : a)));
   }
   const files = [...new Map([...last.values()].map(s => [`${s.lg}${s.season}`, s])).values()], out = new Map();
-  for (const rows of await Promise.all(['off', 'def'].map(g => leaders(T, g, files)))) {
+  const kicks = [['K', 'kick'], ['P', 'punt'], ['LS', 'st']].filter(([pos]) => picks.some(k => k.pos === pos)).map(([, g]) => g);      // they are on no side of the ball
+  for (const rows of await Promise.all(['off', 'def', ...kicks].map(g => leaders(T, g, files)))) {
     for (const r of rows) {
       const s = last.get(r.id);
-      if (s?.lg === r.lg && s.season === r.season && r.v.grade != null && r.v.snaps > (out.get(r.id)?.snaps ?? -1)) out.set(r.id, r.v);
+      if (s?.lg === r.lg && s.season === r.season && r.v.grade != null && (r.v.snaps ?? 0) > (out.get(r.id)?.snaps ?? -1)) out.set(r.id, r.v);
     }
   }
   return new Map([...out].map(([id, v]) => [id, v.grade]));

@@ -37,8 +37,8 @@ export function upClose(host, { T, D, p, past, seasons, names }) {
     if (!got) { el.innerHTML = String(h`<p class="note">Too few ${about} have enough plays for a ranking.</p>`); return; }
     const made = profile(group, pos), first = [...made?.good ?? [], ...made?.made ?? []], keys = [...first, ...cols.map(c => c[0]).filter(k => !first.includes(k))].filter(k => got.pct[k] != null).slice(0, RANKS);
     const few = (valueOf(at, got.key) ?? 0) < got.min, plays = colOf(got.key)[2].toLowerCase();
-    el.innerHTML = String(h`<h4>Where he ranks</h4><div class="tk-bars" style="--rows:${Math.ceil(keys.length / 2)}">${keys.map(k => { const c = colOf(k), n = got.pct[k];
-      return h`<div class="tk-bar"><span data-tip="${group}.${k}" data-tip-name="${c[2]}">${short(c[2])}</span><b>${cell(k, valueOf(at, k), c[3])}</b><i data-tip="percentile" role="img" aria-label="${ordinal(n)} percentile"><s style="width:${n}%"></s></i><em data-tip="percentile">${ordinal(n)}</em></div>`; })}</div>
+    el.innerHTML = String(h`<h4>Where he ranks</h4><div class="tk-pcts" style="--rows:${Math.ceil(keys.length / 2)}">${keys.map(k => { const c = colOf(k), n = got.pct[k];
+      return h`<div class="tk-pct"><span data-tip="${group}.${k}" data-tip-name="${c[2]}">${short(c[2])}</span><b>${cell(k, valueOf(at, k), c[3])}</b><i data-tip="percentile" role="img" aria-label="${ordinal(n)} percentile"><s style="width:${n}%"></s></i><em data-tip="percentile">${ordinal(n)}</em></div>`; })}</div>
       <p class="note">${src('computed', 'Percentiles')} against ${num(got.n)} ${about} with at least ${got.min} ${plays}.${few ? ` He has ${num(valueOf(at, got.key) ?? 0)}, so his rates say little.` : ''} <a class="u" href="#compare/${p.id}.${at.lg}${at.season}">Every stat</a></p>`);
   }
 

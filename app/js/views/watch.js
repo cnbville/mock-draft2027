@@ -15,10 +15,10 @@ import { tabs } from './players.js';
 
 const SHOWN = 6;      // players per team before "Show all"
 const state = { list: '', pos: '', order: 'day', out: '' };
-const LISTS = [['', 'Everybody'], ['mine', 'My Board'], ['follow', 'Following']], ORDERS = [['day', 'By day'], ['top', `Most of the top ${TOP}`]], OUT = [['', 'Everybody in the class'], ['no', 'Only who plays']];
+const LISTS = [['', 'Everybody'], ['mine', 'My Board'], ['follow', 'Following']], ORDERS = [['day', 'By day'], ['top', `Most of the top ${TOP}`]], OUT = [['', 'Show them too'], ['no', 'Leave them out']];
 
 export function view(el, D, arg) {
-  let live = true, open = new Set(), T = null, jump = arg ?? '';
+  let live = true, open = new Set(), T = null, jump = arg ?? '', here = '';
   const offs = [];
   loadTracker().catch(() => null).then(got => {
     if (!live) return;
@@ -45,7 +45,7 @@ export function view(el, D, arg) {
     const F = field(D), want = wanted(), star = wanted(true), cut = g => ({ ...g, sides: g.sides.map(s => ({ ...s, players: s.players.filter(want) })) });
     const games = F.games.map(cut).filter(g => g.sides.some(s => s.players.length)), stars = F.stars.map(s => ({ ...s, players: s.players.filter(star) })).filter(s => s.players.length);
     if (state.order === 'top') games.sort((a, b) => b.top - a.top || a.best[0]?.board_rank - b.best[0]?.board_rank);
-    return { F, games, stars };
+    return { F, games, stars, later: state.list || state.pos ? [] : F.later };      // nobody knows who plays in those
   }
 
   const person = (p, x) => h`<li class="${x?.out ? 'out' : ''}"><a href="#player/${p.id}"><i data-tip="board rank">${p.board_rank}</i><b>${p.name}</b><small title="${posName(p.group)}">${p.group}</small></a>${outTag(x)}</li>`;
@@ -59,21 +59,27 @@ export function view(el, D, arg) {
       ${more ? h`<button type="button" class="btn small ghost" data-all="${key}" aria-expanded="${String(all)}">${all ? 'Show fewer' : `Show all ${count}`}</button>` : ''}</article>`;
   }
 
+  // A playoff game whose teams come from the round before
+  const soon = g => h`<article class="gm-game surface"><header><p class="gm-when"><b>${state.order === 'day' ? timeOf(g) : `${dayLong(dayOf(g))}, ${timeOf(g)}`}</b>${roundPill(g)}</p><h3>${gameName(g)}</h3>
+    <p class="note">${g.where} · Teams not known yet</p></header></article>`;
+
   function draw() {
-    const { F, games, stars } = shown(), S = D.college_games, days = [...new Set(games.map(dayOf))], n = new Set(games.flatMap(g => g.sides.flatMap(s => s.players.map(p => p.id)))).size;
+    const { F, games, stars, later } = shown(), S = D.college_games, all = [...games, ...later].sort((a, b) => a.at.localeCompare(b.at)), days = [...new Set(all.map(dayOf))], n = new Set(games.flatMap(g => g.sides.flatMap(s => s.players.map(p => p.id)))).size;
     const outs = Object.values(S?.out ?? {}), asOf = outs.reduce((a, x) => (x[3] > a ? x[3] : a), ''), from = [...new Set(outs.map(x => x[2]))];
     el.querySelector('.lede').textContent = F.games.length ? `${plural(F.games.length, 'college game')} still to come, with ${int(F.games.reduce((a, g) => a + g.n, 0))} players of the 2027 class. Times are on your clock.`
-      : F.stars.length ? 'The college season is over. What is left are the all-star games before the draft.' : 'No college games are left before the draft.';
+      : F.later.length ? 'The next playoff games have no teams yet. Their players show up here as soon as the schedule has them.' : F.stars.length ? 'The college season is over. What is left are the all-star games before the draft.' : 'No college games are left before the draft.';
     el.querySelector('.gm-src').innerHTML = String(h`${src('published', `Schedule: cfbfastR, ${S?.live ? 'live' : `as of ${date(S?.fetchedAt ?? S?.built)}`}`)}${asOf ? h` ${src('published', `Who sits out: ${from.join(', ')}, as of ${date(asOf)}`)}` : ''}`);
     el.querySelector('.tk-count').textContent = `${plural(games.length, 'game')}, ${plural(n, 'player')}${stars.length ? `, and ${plural(stars.length, 'all-star game')}` : ''}.`;
     el.querySelector('[data-export]').disabled = !games.length && !stars.length;
     const list = el.querySelector('.gm-list');
-    list.innerHTML = String(games.length || stars.length ? h`${state.order === 'top' ? h`<div class="gm-day">${games.map(card)}</div>` : days.map(day => h`<h2>${dayLong(day)}</h2><div class="gm-day">${games.filter(g => dayOf(g) === day).map(card)}</div>`)}
+    list.innerHTML = String(all.length || stars.length ? h`${state.order === 'top' ? h`<div class="gm-day">${games.map(card)}${later.map(soon)}</div>` : days.map(day => h`<h2>${dayLong(day)}</h2><div class="gm-day">${all.filter(g => dayOf(g) === day).map(g => (g.sides ? card(g) : soon(g)))}</div>`)}
       ${stars.length ? h`<h2>All-star games</h2><div class="gm-day">${stars.map(card)}</div>` : ''}`
       : empty(state.list === 'mine' && !store.get().board.length ? { title: 'My Board is empty', text: 'Press the star on any player of the 2027 class.', iconName: 'star' } : state.list === 'follow' && !store.get().follow.length ? { title: 'You follow no one yet', text: 'Press Follow on any player.', iconName: 'star' }
         : F.games.length || F.stars.length ? { title: 'No game matches', text: 'Loosen a filter.', iconName: 'search' } : { title: 'No games left', text: 'The next ones show up here once the schedule has them.', iconName: 'search' }));
-    const at = jump && list.querySelector(`[data-game="${CSS.escape(games.find(g => g.sides.some(s => s.school === jump))?.home ?? jump)}"]`);
-    if (at) { jump = ''; at.classList.add('here'); at.scrollIntoView({ block: 'center' }); }
+    if (jump) here = games.find(g => g.sides.some(s => s.school === jump))?.home ?? jump;
+    const at = here ? list.querySelector(`[data-game="${CSS.escape(here)}"]`) : null;
+    at?.classList.add('here');                  // also after the live schedule arrived and the list is drawn again
+    if (at && jump) { jump = ''; at.scrollIntoView({ block: 'center' }); }
   }
 
   offs.push(on(el, 'change', '[data-k]', (e, x) => { state[x.dataset.k] = x.value; draw(); }),

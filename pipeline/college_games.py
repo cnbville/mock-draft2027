@@ -17,6 +17,13 @@ STARS = [
     {"game": "senior_bowl", "day": "2027-01-30", "at": None, "where": "Hancock Whitney Stadium, Mobile", "source": "Mobile Sports Authority"},
     {"game": "shrine", "day": "2027-02-04", "at": "2027-02-05T00:00Z", "where": "AT&T Stadium, Arlington", "source": "Pitt Athletics"},
 ]
+# The playoff games whose teams come from the round before. Published: https://www.ncaa.com/news/football/article/2026-12-06/2026-27-college-football-playoff-schedule-dates-tv-channel-sites
+# and https://fbschedules.com/college-football-playoff-sets-2026-27-schedule-kickoff-times-tv-designations/ (read 2026-12-25), all 7:30 p.m. Eastern.
+LATER = [
+    {"at": "2027-01-15T00:30Z", "round": "Playoff semifinal", "name": "Capital One Orange Bowl", "where": "Hard Rock Stadium"},
+    {"at": "2027-01-16T00:30Z", "round": "Playoff semifinal", "name": "Allstate Sugar Bowl", "where": "Caesars Superdome"},
+    {"at": "2027-01-26T00:30Z", "round": "Playoff", "name": "National Championship", "where": "Allegiant Stadium"},
+]
 FILE = DATA / "bowl-out-2026.csv"
 
 
@@ -24,12 +31,12 @@ def main():
     P = json.loads((APP_DATA / "prospects.json").read_text())
     ids = {decisions.key(p["name"], p["school"]): p["id"] for p in P}
     text = (RAW / f"cfb_schedules_{CURRENT_SEASON}.csv").read_text(encoding="utf-8")
-    games = json.loads(subprocess.run(["node", str(ROOT / "tools" / "college_games.mjs")], input=text, capture_output=True, text=True, check=True).stdout)
+    got = json.loads(subprocess.run(["node", str(ROOT / "tools" / "college_games.mjs")], input=text, capture_output=True, text=True, check=True).stdout)
     schools = {p["school"] for p in P}
     out = {ids[decisions.key(r["name"], r["school"])]: [r["status"], r["note"], r["source"], r["date"]]
            for r in decisions.rows(FILE) if decisions.key(r["name"], r["school"]) in ids}
     data = {"season": CURRENT_SEASON, "built": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
-            "games": [g for g in games if g["home"] in schools or g["away"] in schools], "out": out, "stars": STARS}
+            "rows": got["rows"], "games": [g for g in got["games"] if g["home"] in schools or g["away"] in schools], "later": LATER, "out": out, "stars": STARS}
     (APP_DATA / "college_games.json").write_text(json.dumps(data, ensure_ascii=False, separators=(",", ":")) + "\n", encoding="utf-8")
     print(f"{len(data['games'])} games to come, {len(out)} players out or in doubt")
 

@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { parseSchedule, toCome, field, nextGame, sitsOut, isOn } from '../app/js/college-games.js';
+import { parseSchedule, toCome, field, nextGame, sitsOut, isOn, refreshCollege } from '../app/js/college-games.js';
 import { watchFile } from '../app/js/class-export.js';
 import { workbook } from '../app/js/xlsx.js';
 
@@ -46,7 +46,35 @@ test('both sides with the class in board order, who sits out, and the all-star g
   assert.deepEqual(stars.map(s => [s.game, s.players.map(p => p.id)]), [['senior_bowl', [1]], ['shrine', [4]]]);
   assert.deepEqual(field(d, Date.parse('2027-02-01T00:00Z')).stars.map(s => s.game), ['shrine']);
   assert.deepEqual([nextGame(d, d.prospects[0], now).against, nextGame(d, d.prospects[2], now).against, nextGame(d, d.prospects[3], now)], ['Wake Forest', 'Northwestern', null]);
-  assert.deepEqual(field({ prospects: d.prospects }, now), { games: [], stars: [] });      // an older data set without the file
+  assert.deepEqual(field({ prospects: d.prospects }, now), { games: [], later: [], stars: [] });      // an older data set without the file
+});
+test('playoff games without teams yet are listed until the schedule has them, and until they are over', () => {
+  const d = D(), later = [{ at: '2027-01-09T00:30Z', round: 'Playoff semifinal', name: 'Allstate Sugar Bowl' }, { at: '2027-01-16T00:30Z', round: 'Playoff semifinal', name: 'Capital One Orange Bowl' }];
+  d.college_games.later = later;
+  assert.deepEqual(field(d, now).later.map(x => x.name), ['Capital One Orange Bowl']);
+  assert.deepEqual(field(d, Date.parse('2027-01-17T00:00Z')).later, []);
+  d.college_games.games = [];
+  assert.equal(field(d, now).later.length, 2);
+});
+test('the live schedule: a file that was cut off on the way changes nothing, a whole one does', async () => {
+  const had = [globalThis.fetch, globalThis.document, globalThis.localStorage], kept = {};
+  globalThis.document = { dispatchEvent: () => true };
+  globalThis.localStorage = { getItem: k => kept[k] ?? null, setItem: (k, v) => { kept[k] = v; } };
+  const answer = body => { globalThis.fetch = async () => ({ ok: true, text: async () => body }); };
+  const soon = days => new Date(Date.now() + days * 864e5).toISOString(), file = [HEAD, line('postseason', soon(-9), 'Texas', 'Navy', '', { done: 'TRUE' }), line('postseason', soon(2), 'Texas', 'Iowa', 'Rose Bowl'),
+    line('postseason', soon(3), 'Northwestern', 'Virginia', 'Pinstripe Bowl'), line('postseason', soon(4), 'Army', 'Navy', 'Nobody Bowl')];
+  try {
+    const d = D(), before = d.college_games.games;
+    d.college_games.rows = 4;
+    answer(file.slice(0, 3).join('\n'));
+    assert.equal(await refreshCollege(d), false);
+    assert.equal(d.college_games.games, before);
+    assert.deepEqual(kept, {});
+    answer(file.join('\n'));
+    assert.equal(await refreshCollege(d), true);
+    assert.deepEqual(d.college_games.games.map(g => g.name), ['Rose Bowl', 'Pinstripe Bowl']);
+    assert.ok(d.college_games.live && kept['mockdraft2027.college.v1']);
+  } finally { [globalThis.fetch, globalThis.document, globalThis.localStorage] = had; }
 });
 test('the Excel file: a row for every player and game', async () => {
   const d = D(), { games, stars } = field(d, now), [sheet] = watchFile(d, games, stars);
@@ -60,4 +88,5 @@ test('the built-in file: every game has two schools, everybody on the list is in
   assert.ok(S.games.every(g => g.home && g.away && (schools.has(g.home) || schools.has(g.away)) && /^\d{4}-\d\d-\d\dT\d\d:\d\dZ$/.test(g.at)));
   assert.ok(Object.entries(S.out).every(([id, x]) => ids.has(id) && ['out', 'maybe'].includes(x[0]) && x[1] && x[2] && /^\d{4}-\d\d-\d\d$/.test(x[3])));
   assert.deepEqual(S.stars.map(s => s.game), ['senior_bowl', 'shrine']);
+  assert.ok(S.rows > 900 && S.later.every(x => x.name && x.where && x.round && /^\d{4}-\d\d-\d\dT\d\d:\d\dZ$/.test(x.at)));
 });

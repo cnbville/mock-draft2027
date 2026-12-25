@@ -38,7 +38,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import draft_model  # noqa: E402
 import nfl_level  # noqa: E402
 
-VERSION = 3  # raise it when the output shape or the columns change: everything is then rebuilt
+VERSION = 4  # raise it when the output shape or the columns change: everything is then rebuilt
 LEAGUES = {'fbs': ('ncaa-fbs', 'ncaa'), 'fcs': ('ncaa-fcs', 'ncaa'), 'nfl': ('nfl', 'nfl')}
 BUCKETS = 100
 BLOCKERS = {'T', 'G', 'C', 'TE', 'FB', 'HB'}
@@ -491,7 +491,8 @@ def build_season(root, out, lg, season):
                     single[g][w, played[i].get(w)].append([i, pos] + v)
         buckets[i % BUCKETS][i] = line
         total = snaps['offense_summary'] + snaps['defense_summary']
-        grade = (stats.get('off') if snaps['offense_summary'] >= snaps['defense_summary'] else stats.get('def')) or [None]
+        # His grade on the side of the ball he played most. A kicker or punter has only his kicking, a long snapper his special teams
+        grade = (stats.get('off') if snaps['offense_summary'] >= snaps['defense_summary'] else stats.get('def')) or stats.get({'K': 'kick', 'P': 'punt', 'LS': 'st'}.get(pos)) or [None]
         summary.append([i, first('player'), pos, real[-1] if real else None, total, grade[0], 1 if only_star else 0,
                         whole(first('draft_season')), whole(first('eligible_season')), real])
         if not only_star:

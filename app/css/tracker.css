@@ -74,13 +74,13 @@
 .tk-up h4{font-size:14px;font-weight:700;color:var(--fg2);margin:0}
 .tk-ranks{margin:6px 0 26px}
 .tk-ranks:empty{margin:0}
-.tk-bars{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:repeat(var(--rows),auto);grid-auto-flow:column;gap:0 56px;margin:8px 0 12px}
-.tk-bar{display:grid;grid-template-columns:minmax(0,1fr) 54px minmax(90px,34%) 42px;align-items:center;gap:12px;min-height:38px;border-bottom:1px solid var(--hair);font-size:14px;font-variant-numeric:tabular-nums}
-.tk-bar span{color:var(--fg2);line-height:1.25}
-.tk-bar b{text-align:right;font-size:16px}
-.tk-bar i{position:relative;height:8px;border-radius:4px;background:var(--fill-2);overflow:hidden}
-.tk-bar i s{position:absolute;inset:0 auto 0 0;border-radius:4px;background:#338ced}
-.tk-bar em{font-style:normal;text-align:right;color:var(--fg2)}
+.tk-pcts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:repeat(var(--rows),auto);grid-auto-flow:column;gap:0 56px;margin:8px 0 12px}
+.tk-pct{display:grid;grid-template-columns:minmax(0,1fr) 54px minmax(90px,34%) 42px;align-items:center;gap:12px;min-height:38px;border-bottom:1px solid var(--hair);font-size:14px;font-variant-numeric:tabular-nums}
+.tk-pct span{color:var(--fg2);line-height:1.25}
+.tk-pct b{text-align:right;font-size:16px}
+.tk-pct i{position:relative;height:8px;border-radius:4px;background:var(--fill-2);overflow:hidden}
+.tk-pct i s{position:absolute;inset:0 auto 0 0;border-radius:4px;background:#338ced}
+.tk-pct em{font-style:normal;text-align:right;color:var(--fg2)}
 .tk-gtop{margin-bottom:4px}
 .tk-chart{position:relative;margin-bottom:12px}
 .tk-chart svg{display:block;max-width:100%;touch-action:pan-y}
@@ -110,8 +110,8 @@
   .v-history .sh-photo{right:auto;width:84%}
   .tk-table .tk-who i,.tk-table .tk-who .logo{display:none}
   .tk-table .tk-who > span{display:block;width:128px;white-space:normal;line-height:1.25}
-  .tk-bars{grid-template-columns:minmax(0,1fr);grid-template-rows:none;grid-auto-flow:row}
-  .tk-bar{grid-template-columns:minmax(0,1fr) 48px 84px 40px;gap:10px}
+  .tk-pcts{grid-template-columns:minmax(0,1fr);grid-template-rows:none;grid-auto-flow:row}
+  .tk-pct{grid-template-columns:minmax(0,1fr) 48px 84px 40px;gap:10px}
 }
 
 /* Side by side (.v-compare). The numbered keys are the players: a fixed colour each, always with the number. */
