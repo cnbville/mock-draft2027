@@ -1,7 +1,9 @@
 // One team's season from the PFF files: who played there, how good each unit was, and the games. The screen is views/roster.js.
 //
 //   place(arg) / address({lg, season, team})   'fbs2026.194', the address of the screen
-//   levelOf(T, lg, season, team) / newestOf(T, league, name)   for links to a team
+//   squads(T)                      {'fbs2026.194': how many players the files have}, counted once
+//   levelOf(T, lg, season, team)   the level under which a school's season is in the files, null when it is not: for links to a team
+//   newestOf(T, league, name)      {lg, season, team} of a school or NFL team by its full name, null when there is none
 //   teamYears(T, league, team)     [{lg, season}] with players of that team, newest first. league: 'ncaa' or 'nfl'
 //   teamSeason(T, {lg, season, team})   loads it: {players, units, games, record, conf}
 //     players  [{id, pos, g, team, also (his team at the end of the season, when it is another one), by: {group: {key: value}}, side, grade, snaps}]
@@ -15,9 +17,20 @@ import { leaders, teamGames, teamsIn, confOf, norm } from './tracker.js';
 export const place = arg => { const m = /^(fbs|fcs|nfl)(\d{4})\.(\d+)$/.exec(arg ?? ''); return m && { lg: m[1], season: +m[2], team: +m[3] }; };
 export const address = ({ lg, season, team }) => `${lg}${season}.${team}`;
 const league = lg => (lg === 'nfl' ? 'nfl' : 'ncaa');
-// The level a school played at that season: an FBS team can meet one from the FCS
-export const levelOf = (T, lg, season, team) => (lg === 'nfl' ? lg : (confOf(T.meta.teams.ncaa[team], season)?.[2] ?? 0) > 0 ? 'fbs' : 'fcs');
-// A school or NFL team by its full name, with its newest season: {lg, season, team} or null
+const counted = new WeakMap();
+export function squads(T) {
+  if (counted.has(T)) return counted.get(T);
+  const n = {};
+  for (const p of T.index) for (const lg of ['fbs', 'fcs', 'nfl']) for (const season of p[lg === 'nfl' ? 'pro' : lg]) for (const team of teamsIn(p, lg, season)) { const k = `${lg}${season}.${team}`; n[k] = (n[k] ?? 0) + 1; }
+  counted.set(T, n);
+  return n;
+}
+// An FBS team can meet one from the FCS, and one from Division II, which the files don't have
+export function levelOf(T, lg, season, team) {
+  const n = l => squads(T)[`${l}${season}.${team}`] ?? 0;
+  if (lg === 'nfl') return n('nfl') ? 'nfl' : null;
+  return n('fbs') || n('fcs') ? (n('fbs') >= n('fcs') ? 'fbs' : 'fcs') : null;
+}
 export function newestOf(T, kind, name) {
   const key = norm(name), team = +(Object.entries(T.meta.teams[kind]).find(([, t]) => !t.star && (norm(t.name) === key || (kind === 'nfl' && norm(t.nick) === key)))?.[0] ?? 0), year = team && teamYears(T, kind, team)[0];
   return year ? { ...year, team } : null;
@@ -33,15 +46,10 @@ export const UNITS = [
 export const PARTS = [['Quarterbacks', ['QB'], 'off'], ['Running backs', ['HB', 'FB'], 'off'], ['Wide receivers', ['WR'], 'off'], ['Tight ends', ['TE'], 'off'], ['Offensive line', ['T', 'G', 'C'], 'off'],
   ['Edge rushers', ['ED'], 'def'], ['Defensive tackles', ['DI'], 'def'], ['Linebackers', ['LB'], 'def'], ['Cornerbacks', ['CB'], 'def'], ['Safeties', ['S'], 'def'], ['Kickers, punters and long snappers', ['K', 'P', 'LS'], 'st']];
 
+// A handful of players is an all-star game or a slip in the files, not a season
 export function teamYears(T, kind, team) {
-  const got = new Map();
-  for (const p of T.index) {
-    const own = p.stops?.[kind === 'nfl' ? 1 : 0];
-    if (own ? !own.some(s => s[1] === team) : (kind === 'nfl' ? p.nfl : p.team) !== team) continue;
-    for (const lg of kind === 'nfl' ? ['nfl'] : ['fbs', 'fcs']) for (const y of p[lg === 'nfl' ? 'pro' : lg]) if (!own || teamsIn(p, lg, y).includes(team)) got.set(`${lg}${y}`, (got.get(`${lg}${y}`) ?? 0) + 1);
-  }
-  // A handful of players is an all-star game or a slip in the files, not a season
-  return [...got].filter(([, n]) => n > 10).map(([k]) => ({ lg: k.slice(0, 3), season: +k.slice(3) })).sort((a, b) => b.season - a.season);
+  const n = squads(T), seasons = T.meta.seasons.filter(s => (s.lg === 'nfl') === (kind === 'nfl') && n[`${s.lg}${s.season}.${team}`] > 10);
+  return seasons.map(({ lg, season }) => ({ lg, season })).sort((a, b) => b.season - a.season);
 }
 
 // How good each unit was, against every team of that level. rows: {group: leaders()}, level(team): does it belong to this level
@@ -68,10 +76,10 @@ const GROUPS = ['off', 'def', 'pass', 'rush', 'rec', 'block', 'kick', 'punt', 'r
 export async function teamSeason(T, { lg, season, team }) {
   const at = [{ lg, season }], groups = GROUPS.filter(g => T.meta.groups[g]), [games, ...lists] = await Promise.all([teamGames(T, lg, season, team), ...groups.map(g => leaders(T, g, at))]);
   const rows = Object.fromEntries(groups.map((g, i) => [g, lists[i]])), teams = T.meta.teams[league(lg)], tier = t => confOf(teams[t], season)?.[2] ?? 0;
-  // Everybody whose season counts for this team, and those who played a game for it and left
-  const was = new Set(games.flatMap(g => [...g.off, ...g.def].map(l => l.id))), players = new Map();
+  // Everybody whose season counts for this team, and those who played for it and left before the end
+  const was = new Set(games.flatMap(g => [...g.off, ...g.def].map(l => l.id))), players = new Map(), here = id => was.has(id) || (T.byId.has(id) && teamsIn(T.byId.get(id), lg, season).includes(team));
   for (const g of groups) for (const r of rows[g]) {
-    if (r.team !== team && !was.has(r.id)) continue;
+    if (r.team !== team && !here(r.id)) continue;
     const p = players.get(r.id) ?? { id: r.id, pos: r.pos, g: r.g, team: r.team, also: r.team === team ? null : r.team, by: {} };
     p.by[g] = r.v;
     players.set(r.id, p);
@@ -96,7 +104,7 @@ const lastYear = (T, nfl) => Math.max(...T.meta.seasons.filter(s => (s.lg === 'n
 // ['team', lg, id] another team the year before, ['back', year] he had not played since, ['first'] nothing before
 export function before(p, lg, season, team) {
   const nfl = lg === 'nfl', all = nfl ? p.pro : college(p), last = all.filter(y => y < season).at(-1);
-  if (!last) return nfl && college(p).length && p.draft === season ? ['team', p.fbs.at(-1) > (p.fcs.at(-1) ?? 0) ? 'fbs' : 'fcs', p.team] : ['first'];
+  if (!last) return nfl && college(p).length ? ['team', p.fbs.at(-1) > (p.fcs.at(-1) ?? 0) ? 'fbs' : 'fcs', p.team] : ['first'];
   const then = teamThen(p, nfl ? 'nfl' : p.fbs.includes(last) ? 'fbs' : 'fcs', last);
   return then !== team ? ['team', nfl ? 'nfl' : p.fbs.includes(last) ? 'fbs' : 'fcs', then, last] : last < season - 1 ? ['back', last] : ['same'];
 }

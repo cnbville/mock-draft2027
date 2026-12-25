@@ -49,3 +49,35 @@ test('board: tiers without a name are numbered from the top, named ones stay', (
   store.remove(4);
   assert.deepEqual([1, 3].map(id => store.get().tiers[id]), ['Tier 1', 'Starters']);
 });
+test('notes: one note per player, in his notebook and in the tracker', () => {
+  store.reset();
+  store.setClass(cls(1, 2));
+  store.setNote(1, 'Long arms');
+  store.setNoteOn(900, 'Not in the class yet');
+  store.setLinks({ 1: 501, 2: 502 });                 // the tracker's data arrives after the board
+  assert.equal(store.noteOn(501), 'Long arms');
+  store.setNoteOn(502, 'Quick feet');                 // written on his history, read in his notebook
+  assert.equal(store.get().notes[2], 'Quick feet');
+  store.setNote(2, 'Quick feet, thin');
+  assert.equal(store.noteOn(502), 'Quick feet, thin');
+  assert.deepEqual([...store.noted()].sort(), [501, 502, 900]);
+  assert.equal(store.noteCount(), 3);
+  store.setNote(1, ' ');
+  assert.deepEqual([store.noteOn(501), store.noted().has(501), store.noteCount()], ['', false, 2], 'an empty note is none');
+});
+test('notes: a note stays with him when he leaves the class, and comes along when he enters it', () => {
+  store.reset();
+  store.setLinks({ 1: 501, 2: 502 });
+  store.setNote(1, 'Long arms'); store.setNoteOn(503, 'Raw, but fast');
+  store.setLinks({ 2: 502, 3: 503 });                 // the class changed with an update
+  assert.deepEqual([store.noteOn(501), store.get().notes[3], store.noteCount()], ['Long arms', 'Raw, but fast', 2]);
+  const file = store.exportJSON();
+  store.reset();
+  assert.equal(store.noted().size, 0);
+  store.importJSON(file);
+  assert.deepEqual([store.noteOn(501), store.noteOn(503)], ['Long arms', 'Raw, but fast']);
+  store.setNote(3, '');                               // cleared on purpose: the copy does not bring it back
+  store.setLinks({ 2: 502, 3: 503 });
+  assert.deepEqual([store.noteOn(503), store.get().notes[3]], ['', '']);
+  store.setLinks({}); store.reset();
+});

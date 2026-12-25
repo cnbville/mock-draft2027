@@ -1,7 +1,7 @@
 // What goes into the Excel files of the player tracker: every row of a list, not only the rows on screen, and a sheet that says
 // what each column means and where it comes from. Pure (tests/export.test.js); ui/export.js has the button and saves the file.
 //
-//   playersFile(T, list, facts, drafted, at) / statsFile(T, group, rows, facts, {at, per}) / changesFile(T, group, rows, facts, {at}) / gamesFile(T, group, rows, facts, {at}) / latestFile(T, rows, facts, {at, diff}) / historyFile(T, p, seasons, groups, tested) / compareFile(T, table) / draftsFile(T, rows, facts) / combineFile(T, rows, facts) / rosterFile(T, team, units)
+//   playersFile(T, list, facts, drafted, at, note) / statsFile(T, group, rows, facts, {at, per}) / changesFile(T, group, rows, facts, {at}) / gamesFile(T, group, rows, facts, {at}) / latestFile(T, rows, facts, {at, diff}) / historyFile(T, p, seasons, groups, tested, note) / compareFile(T, table) / draftsFile(T, rows, facts) / combineFile(T, rows, facts) / rosterFile(T, team, units)
 //     -> [sheets] for xlsx.js workbook().   facts: [[label, text]] about the list, such as its filters
 import { find } from './ui/glossary.js';
 import { isCount } from './compare.js';
@@ -44,17 +44,18 @@ function about(T, facts, cols) {
 }
 
 // drafted(p) -> [round, pick, team], for where each player was drafted; at(id) -> his place on the 2027 board. Without them those columns stay out
-export function playersFile(T, list, facts = [], drafted = null, at = null) {
+const NOTE = { label: 'My note', width: 44, type: 'wrap', means: 'Your own note on him.', src: 'Yours' };
+export function playersFile(T, list, facts = [], drafted = null, at = null, note = null) {
   const cols = [COL.player, COL.pos, { label: 'Latest school', width: 24 }, { ...COL.conf, means: 'The conference of his latest school in his last season there, as PFF lists it.' }, { label: 'Earlier schools', width: 26 },
     { label: 'NFL team', width: 23, means: 'His latest NFL team.' }, { label: 'College seasons', width: 10, type: 0, means: 'College seasons with snaps in your PFF files, which start in 2014.' },
     { label: 'NFL seasons', width: 10, type: 0, means: 'NFL seasons with snaps in your PFF files, which start in 2006.' },
     { label: 'First season', width: 9, type: 0 }, { label: 'Last season', width: 9, type: 0 }, { label: 'Snaps', width: 9, type: 0, means: 'Plays on offense and defense in all his seasons together, college and NFL.', src: 'Computed from your PFF files' },
     { label: 'Latest grade', width: 9, type: 1, means: 'PFF\'s overall offense or defense grade in his latest season, 0 to 100.', src: 'Published by PFF' },
     { label: 'Entered the NFL', width: 9, type: 0, means: 'The year he came into the NFL, drafted or not. Empty when PFF has none.', src: 'Published by PFF' },
-    ...(drafted ? [DRAFT.round, DRAFT.no, { ...DRAFT.team, means: 'The NFL team that drafted him, or "Undrafted".' }] : []), ...(at ? [BOARD] : []), COL.id];
+    ...(drafted ? [DRAFT.round, DRAFT.no, { ...DRAFT.team, means: 'The NFL team that drafted him, or "Undrafted".' }] : []), ...(at ? [BOARD] : []), ...(note ? [NOTE] : []), COL.id];
   const rows = list.map(p => {
     const college = [...p.fbs, ...p.fcs], last = Math.max(...college);
-    return [p.name, posLabel(p.pos), p.school, college.length ? conf(T, 'fbs', p.team, last) : '', p.schools.filter(s => s !== p.school).join(', '), p.nflName, new Set(college).size, p.pro.length, p.first, p.last, p.snaps, p.grade, p.draft, ...(drafted?.(p) ?? []), ...(at ? [at(p.id)] : []), p.id];
+    return [p.name, posLabel(p.pos), p.school, college.length ? conf(T, 'fbs', p.team, last) : '', p.schools.filter(s => s !== p.school).join(', '), p.nflName, new Set(college).size, p.pro.length, p.first, p.last, p.snaps, p.grade, p.draft, ...(drafted?.(p) ?? []), ...(at ? [at(p.id)] : []), ...(note ? [note(p.id) || null] : []), p.id];
   });
   return [{ name: 'Players', cols, rows }, about(T, [['Players', list.length], ...facts], cols)];
 }
@@ -103,7 +104,7 @@ export function latestFile(T, rows, facts = [], { at = null, diff }) {
 // One player: a sheet per stat group with his seasons, then one with his games. groups: the ones he has, his main one first
 const UNIT = { height: 'inches', weight: 'pounds', forty: 'seconds', vertical: 'inches', broad_jump: 'inches', bench: 'repetitions', cone: 'seconds', shuttle: 'seconds' };
 // tested: his row of combine.js, or null
-export function historyFile(T, p, seasons, groups, tested = null) {
+export function historyFile(T, p, seasons, groups, tested = null, note = '') {
   const sheets = [], all = [], names = s => s.line.t.map(f => team(T, s.lg, f)?.name ?? 'Unknown').join(', ');
   const base = [{ ...COL.season, width: 19, type: 'text' }, { ...COL.team, width: 26 }, COL.conf, COL.level, COL.pos, COL.games];
   for (const g of groups) {
@@ -143,7 +144,7 @@ export function historyFile(T, p, seasons, groups, tested = null) {
       ...(tested.score == null ? [] : [['Athletic score (computed)', { v: tested.score, type: 1 }, 'of 10', null]])] });
     all.push(...cols, ...TESTS.map(([k, label]) => ({ label, key: `combine.${k}` })), { label: 'Athletic score', key: 'combine.score' });
   }
-  return [...sheets, about(T, [['Player', p.name], ['Position', posLabel(p.pos)], ['Seasons', seasons.filter(s => !s.line.only).length]], all)];
+  return [...sheets, about(T, [['Player', p.name], ['Position', posLabel(p.pos)], ['Seasons', seasons.filter(s => !s.line.only).length], ...(note ? [['My note', note]] : [])], all)];
 }
 
 // Past drafts. rows: picks of past-drafts.js with club (the team's name), grade (his last college season) and now (his latest NFL season)

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { record as player } from '../app/js/tracker.js';
-import { place, address, levelOf, newestOf, teamYears, units, record, teamSeason, before, after } from '../app/js/team-season.js';
+import { place, address, squads, levelOf, newestOf, teamYears, units, record, teamSeason, before, after } from '../app/js/team-season.js';
 
 const teams = { ncaa: { 1: { name: 'Ohio State', confs: [[2014, 'Big Ten', 2]] }, 2: { name: 'Montana', confs: [[2014, 'Big Sky', 0]] }, 3: { name: 'North Dakota State', confs: [[2014, 'Missouri Valley', 0], [2026, 'MWC', 1]] },
   4: { name: 'American', star: 1 }, 6: { name: 'Texas', confs: [[2014, 'Big 12', 2]] } },
@@ -14,6 +14,7 @@ const people = [
   who(4, 'Di Leg', 'K', 1, null, [2022, 2025], [], [], null),
   who(5, 'Ed Free', 'CB', 1, 8, [2024], [], [2025], null),
   who(6, 'Fi Trade', 'LB', 1, 8, [2021], [], [2025, 2026], 2022, [null, [[2025, 9], [2026, 9], [2026, 8]]]),
+  who(10, 'Gi Foot', 'K', null, 8, [], [], [2025], 2020, [null, [[2025, 9], [2025, 8]]]),
   // enough others for a season to count: a handful of players is an all-star game
   ...Array.from({ length: 12 }, (_, i) => who(100 + i, `Back Up${i}`, 'T', 1, null, [2025], i < 11 ? [] : [2024], [], null)),
 ];
@@ -28,7 +29,7 @@ const files = {
   'nfl-2025/lb-off': [[7, 9, 'QB', 3, 80, 171], [8, 9, 'WR', 1, 70, 12], [70, 8, 'QB', 1, 60, 60]],
   'nfl-2025/lb-def': [[3, 9, 'ED', 2, 85, 81, 80, 90, 50], [6, 8, 'LB', 2, 60, 44, 60, null, 0], [80, 8, 'ED', 2, 70, 30, 70, 60, 20]],
   'nfl-2025/lb-pass': [[7, 9, 'QB', 3, 82, 100], [70, 8, 'QB', 1, 58, 30], [8, 9, 'WR', 1, 20, 1]],
-  'nfl-2025/lb-kick': [[9, 9, 'K', 3, 75, 6]],
+  'nfl-2025/lb-kick': [[9, 9, 'K', 3, 75, 6], [10, 8, 'K', 5, 71, 9]],
 };
 globalThis.fetch = async path => { const f = /^local\/s\/(.*)\.json$/.exec(path)?.[1]; return { ok: f in files, json: async () => structuredClone(files[f]) }; };
 
@@ -39,7 +40,9 @@ test('the address of a team\'s season, both ways', () => {
 });
 
 test('links: the level a school played at that season, and the newest season of a name', () => {
-  assert.deepEqual([levelOf(T, 'fbs', 2025, 3), levelOf(T, 'fcs', 2026, 3), levelOf(T, 'fbs', 2026, 2), levelOf(T, 'nfl', 2025, 9)], ['fcs', 'fbs', 'fcs', 'nfl']);
+  assert.deepEqual([levelOf(T, 'fbs', 2024, 1), levelOf(T, 'fcs', 2025, 1), levelOf(T, 'nfl', 2025, 9)], ['fbs', 'fbs', 'nfl'], 'where most of its players are');
+  assert.deepEqual([levelOf(T, 'fbs', 2025, 2), levelOf(T, 'nfl', 2020, 9)], [null, null], 'nobody in the files');
+  assert.equal(squads(T)['nfl2026.8'], 1, 'a player traded during the season counts for both teams');
   assert.deepEqual(newestOf(T, 'ncaa', 'ohio state'), { lg: 'fbs', season: 2025, team: 1 });
   assert.equal(newestOf(T, 'nfl', 'Seahawks'), null, 'three players are no season');
   assert.equal(newestOf(T, 'ncaa', 'American'), null, 'an all-star team');
@@ -65,7 +68,8 @@ test('the record: ties, playoff games apart, games without a result left out', (
 
 test('a season: who played, on which side, who left during it, the games and their best players', async () => {
   const got = await teamSeason(T, { lg: 'nfl', season: 2025, team: 9 }), by = new Map(got.players.map(p => [p.id, p]));
-  assert.deepEqual([...by.keys()].sort((a, b) => a - b), [3, 6, 7, 8, 9]);
+  assert.deepEqual([...by.keys()].sort((a, b) => a - b), [3, 6, 7, 8, 9, 10]);
+  assert.deepEqual([by.get(10).also, by.get(10).side], [8, 'kick'], 'a kicker has no line in the game files, the index knows both his teams');
   assert.deepEqual([by.get(7).side, by.get(3).side, by.get(9).side, by.get(9).grade], ['off', 'def', 'kick', 75]);
   assert.deepEqual([by.get(6).also, by.get(3).also], [8, null], 'he played a game here and ended the season in Denver');
   assert.deepEqual(got.games.map(g => [g.w, g.us, g.post]), [[1, 24, false], [2, 10, false], [28, 30, true]]);
@@ -81,6 +85,7 @@ test('where he came from', () => {
   assert.deepEqual(at(1, 'fbs', 2026, 1), ['same']);
   assert.deepEqual(at(2, 'fbs', 2026, 6), ['team', 'fbs', 1, 2025]);
   assert.deepEqual(at(3, 'nfl', 2025, 9), ['team', 'fbs', 1], 'a rookie comes from his school');
+  assert.deepEqual(at(5, 'nfl', 2025, 8), ['team', 'fbs', 1], 'an undrafted one too');
   assert.deepEqual(at(4, 'fbs', 2025, 1), ['back', 2022]);
 });
 

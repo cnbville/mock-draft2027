@@ -165,12 +165,12 @@ export function view(el, D) {
   const confirmReset = () => {
     const me = store.get();
     const graded = Object.keys(me.grades).filter(id => Object.keys(me.grades[id] ?? {}).length).length;
-    const noted = Object.values(me.notes).filter(t => String(t ?? '').trim()).length;
+    const noted = store.noteCount();
     const bs = bottomSheet({
       label: 'Clear my board',
       initialFocus: '[data-keep]',
       content: String(h`<div class="mine-sheet"><h3>Clear everything?</h3>
-        <p>This clears your ranking (${plural(me.board.length, 'player')}), tiers, notes (${num(noted)}), trait grades (${plural(graded, 'player')}), combine entries, reports and flags. The players you follow, the records you entered in Standings and your settings go too.</p>
+        <p>This clears your ranking (${plural(me.board.length, 'player')}), tiers, notes (${num(noted)}), trait grades (${plural(graded, 'player')}), combine entries, reports and flags. The players you follow, your saved searches, the records you entered in Standings and your settings go too.</p>
         <p class="note">Save a copy first if you want to keep it. You can undo right after.</p>
         <div class="actions"><button class="btn small danger" type="button" data-clear>${icon('trash')}Clear everything</button><button class="btn small" type="button" data-keep>Keep my board</button></div></div>`),
     });

@@ -58,9 +58,10 @@ function draw(el, D, T, past, at, t, data, offs) {
     if (what === 'team') return nfl ? `To the ${name(a, b)}` : `To ${name(a, b)}`;
     if (what === 'later') return `Back in ${a}${c === team ? '' : `, ${name(b, c)}`}`;
     if (what === 'same') return 'Stayed';
-    if (what === 'out') return nfl ? 'Last NFL season' : 'Last season';
-    const says = T.meta.decisions?.[p.id]?.[0], him = !nfl && board(p);
-    return says === 'out' ? 'Plays on in college' : [says === 'in' ? 'Enters the draft' : '', him?.board_rank ? `No. ${him.board_rank} on the board` : ''].filter(Boolean).join(', ');
+    // The newest college season, or a player who missed it: what is known about the 2027 draft
+    const says = !nfl && T.meta.decisions?.[p.id]?.[0], him = !nfl && board(p), known = says === 'out' ? ['Plays on in college'] : [says === 'in' ? 'Enters the draft' : '', him?.board_rank ? `No. ${him.board_rank} on the board` : ''].filter(Boolean);
+    if (what === 'out') return nfl ? 'Last NFL season' : known.length ? ['No snap since', ...known].join(', ') : 'Last season';
+    return known.join(', ');
   };
   for (const p of data.players) Object.assign(p, { who: T.byId.get(p.id), nth: '', from: '', to: '' });
   data.players = data.players.filter(p => p.who);

@@ -59,7 +59,7 @@ export function initSearch(D) {
     }
     ts.sort((a, b) => a[0] - b[0]);
     // Colleges have a page with the tracker's data. The big ones first, and only when the name itself fits
-    const cs = q.length < 2 ? [] : schools.map(x => [scoreText(x.n, q, toks), x]).filter(([sc]) => sc != null && sc < 2).sort((a, b) => a[0] - b[0] || b[1].big - a[1].big || a[1].n.length - b[1].n.length).slice(0, 3).map(([, x]) => [x, teamYears(tracker, 'ncaa', x.f)[0]]).filter(([, y]) => y);
+    const cs = q.length < 2 ? [] : schools.map(x => [scoreText(x.n, q, toks), x]).filter(([sc]) => sc != null && sc < 2).sort((a, b) => a[0] - b[0] || b[1].big - a[1].big || a[1].n.length - b[1].n.length).slice(0, 3).map(([sc, x]) => [x, teamYears(tracker, 'ncaa', x.f)[0], sc]).filter(([, y]) => y);
     return { schools: cs, players: ps.slice(0, 6), teams: ts.slice(0, 4), bestP: ps[0]?.[0] ?? 9, bestT: ts[0]?.[0] ?? 9 };
   }
 
@@ -93,7 +93,8 @@ export function initSearch(D) {
     if (!first[0] && !first[1] && !schoolHtml && !pastHtml && !awayHtml) {
       res.innerHTML = String(h`<p class="qnone">No players or teams match “${q.trim()}”.</p>`);
     } else {
-      res.innerHTML = String(h`${first[0]}${first[1]}${schoolHtml}${awayHtml}${pastHtml}`);
+      // the whole name of a college is that college, not one of its players
+      res.innerHTML = String(f.schools[0]?.[2] === 0 ? h`${schoolHtml}${first[0]}${first[1]}${awayHtml}${pastHtml}` : h`${first[0]}${first[1]}${schoolHtml}${awayHtml}${pastHtml}`);
       // ids follow the visual order for keyboard moves
       [...res.querySelectorAll('a.qopt')].forEach((a, i) => { a.id = `qo-${i}`; items[i] = { href: a.getAttribute('href') }; });
     }

@@ -13,6 +13,7 @@ import { combineBlock } from '../ui/combine-parts.js';
 import { cmpBtn, initCompareBar } from '../ui/compare-bar.js';
 import { historyFile, fileName } from '../export.js';
 import { exportBtn, save } from '../ui/export.js';
+import { store } from '../store.js';
 import { followBtn, wireFollow, noData, openDraft, openCombine } from './players.js';
 import { upClose } from './history-season.js';
 
@@ -80,6 +81,7 @@ function draw(el, D, T, p, seasons, offs, past, tested) {
       <section><h3>Where he played</h3><ol class="tk-path">${stops.map(s => h`<li>${teamLink(T, s.lg, s.to, s.f, h`${mark(T, s.lg, s.f, 40)}<span><b>${teamOf(T, s.lg, s.f)?.name ?? 'Unknown'}</b><small>${s.from === s.to ? s.from : `${s.from}-${s.to}`} · ${LEVELS[s.lg]}</small></span>`)}</li>`)}</ol>
         ${said ? h`<p class="note">${status === 'in' ? 'He enters the 2027 draft' : 'He plays another college season and is not in the 2027 draft'}. ${said}.</p>` : ''}
         ${stars.length ? h`<p class="note">All-star games: ${stars.join(', ')}. PFF adds the all-star game to that season's totals.</p>` : ''}</section>
+      <section class="tk-note"><h3><label for="tkNote">My note</label> <span class="tk-kept" aria-live="polite"></span></h3><textarea class="input" id="tkNote" rows="${Math.min(10, Math.max(2, store.noteOn(p.id).split('\n').length + 1))}" placeholder="What you see on film, questions to check…">${store.noteOn(p.id)}</textarea></section>
       ${tested ? combineBlock(tested) : ''}
       <div class="tk-groups"></div>
       <section><h3>Season by season</h3><div class="tbl" id="tkSeasons"></div><p class="note">${src('published', 'PFF')} · The NFL and College rows add up the counting stats and work out the rates from them (computed). Hover a stat to see what it means, click a season to see it up close.</p></section>
@@ -103,7 +105,15 @@ function draw(el, D, T, p, seasons, offs, past, tested) {
   };
   const close = upClose(el.querySelector('.tk-close'), { T, D, p, past, seasons, names });
   el.querySelector('.tk-groups').append(chips(groups.map(g => ({ value: g, label: T.meta.groups[g].label })), group, v => { group = v; drawSeasons(); close.group(v); }, 'Stats'));
-  offs.push(close.stop, wireFollow(el, T), on(el, 'click', '[data-season]', (e, b) => close.season(seasons.find(s => `${s.lg}${s.season}` === b.dataset.season))), on(el, 'click', '[data-draft]', (e, a) => openDraft(a.dataset.draft)), on(el, 'click', '[data-combine]', (e, a) => openCombine(a.dataset.combine)), on(el, 'click', '[data-export]', () => save(fileName(p.name, 'history'), historyFile(T, p, seasons, groups, tested), `${p.name}'s history`)));
+  offs.push(close.stop, wireFollow(el, T), on(el, 'click', '[data-season]', (e, b) => close.season(seasons.find(s => `${s.lg}${s.season}` === b.dataset.season))), on(el, 'click', '[data-draft]', (e, a) => openDraft(a.dataset.draft)), on(el, 'click', '[data-combine]', (e, a) => openCombine(a.dataset.combine)), on(el, 'click', '[data-export]', () => save(fileName(p.name, 'history'), historyFile(T, p, seasons, groups, tested, store.noteOn(p.id)), `${p.name}'s history`)));
+  // Your note is saved while you write
+  const note = el.querySelector('#tkNote'), kept = el.querySelector('.tk-kept');
+  let timer = null;
+  const keepNote = () => { clearTimeout(timer); timer = null; store.setNoteOn(p.id, note.value); kept.textContent = note.value.trim() ? 'Saved' : ''; };
+  // Back from his notebook, which opens above this page: the note may have changed there
+  const again = () => { if (!timer) note.value = store.noteOn(p.id); };
+  window.addEventListener('hashchange', again);
+  offs.push(on(el, 'input', '#tkNote', () => { kept.textContent = 'Saving…'; clearTimeout(timer); timer = setTimeout(keepNote, 500); }), on(el, 'change', '#tkNote', keepNote), () => { window.removeEventListener('hashchange', again); if (timer) keepNote(); });
   initCompareBar(T);
   drawSeasons(); close.group(group);
 }

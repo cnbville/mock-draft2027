@@ -52,13 +52,16 @@ On a player's page, under Season by season (Claude's idea, 2026-12-25): what his
 ## Saved searches
 In Find a player and Search by stats, "Save this search" keeps the filters and the order under a name (Claude's idea, 2026-12-25). The saved ones stand above the filters, and the one on screen is marked. A search saved on the newest season always looks at the newest season. They are kept with your board, so Export and Import in My Board carry them. Logic: `app/js/searches.js`, the row of buttons: `app/js/ui/saved-searches.js`.
 
+## Notes on any player
+"My note" on a player's history, for anybody in the files (Claude's idea, 2026-12-25). It is saved while you write. "Show: With my note" lists everyone you wrote about, the note stands under his name there and in Following, and the Excel files carry it. A player of the 2027 class has one note: the one in his notebook on the draft page. A copy stands under his PFF id (`pffNotes` in `app/js/store.js`), so it stays with him when he leaves the class, and a player you noted earlier brings his note along when he comes into it.
+
 ## A team's season
 One page for a college or NFL team in one season (Claude's idea, 2026-12-25), `#roster/fbs2026.194`: level, season, PFF team id. The team names on a player's history open it. It is also in the search at the top of the window, in Find a player when you type a whole team name, on an NFL team's page, and in Games to watch.
 - **How good each unit was**: the average PFF grade of its players, each counted by his plays (dropbacks, carries, routes, pass-blocking snaps, ...), and its place among all teams of that level. Teams with less than a fifth of the most plays in the files do not count. Opponents are not taken into account.
 - **Players** by position with snaps, grade and the stats of that position. Whoever played less than a tenth of the most snaps on his side of the ball stands behind a button. Under the name: his how-many-th season it was, and where he came from.
 - **The year after**: drafted, undrafted, at another school or team, still there, or back later. For the newest college season: who enters the 2027 draft and his place on the board.
 - **Games** with the result and the best grade on each side of the ball (20 snaps or more). The record is counted from these games. NFL playoff games stand apart.
-- A player traded during the season is on both teams' pages with his numbers for the whole season, because PFF's season files have one row for him.
+- A player traded during the season is on both teams' pages with his numbers for the whole season, because PFF's season files have one row for him. Team names without a player in the files (Division II) are no links.
 - Logic: `app/js/team-season.js`, screen: `app/js/views/roster.js`, tests: `tests/team-season.test.js`.
 
 ## Past drafts

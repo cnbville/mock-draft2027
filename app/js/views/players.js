@@ -49,7 +49,9 @@ const nthField = key => h`<label><span class="label" data-tip="experience filter
 const nthSaid = v => v && NTH.find(([x]) => x === v)[1];
 const bar = extra => h`<div class="tk-bar"><p class="note tk-count" role="status"></p>${extra ?? ''}${exportBtn()}</div>`;
 // Whose names to show, and the order they come in
-const LISTS = [['', 'Everybody'], ['class', '2027 class'], ['mine', 'My Board'], ['follow', 'Following']];
+const LISTS = [['', 'Everybody'], ['class', '2027 class'], ['mine', 'My Board'], ['follow', 'Following'], ['noted', 'With my note']];
+const NOBODY = { mine: { title: 'My Board is empty', text: 'Press the star on any player of the 2027 class.' }, follow: { title: 'You follow no one yet', text: 'Press Follow on any player.' }, noted: { title: 'You have no notes yet', text: 'Write one on the page of any player.' } };
+const noteLine = id => (store.noteOn(id) ? h`<small class="tk-said" title="${store.noteOn(id)}">${store.noteOn(id).split('\n')[0]}</small>` : '');
 const listField = key => h`<label><span class="label">Show</span><select class="select" data-k="${key}">${LISTS.map(([v, l]) => option(v, l, state[key]))}</select></label>`;
 const SURE = 200;       // career snaps before a latest grade says much
 const ORDER = [['board', '2027 board', '2027 class by its place on the board first, then the newest season and the most snaps.'], ['snaps', 'Career snaps', 'Most career snaps first.'],
@@ -60,7 +62,7 @@ const orders = at => ({ board: (a, b) => (at(a.id) ?? 1e4) - (at(b.id) ?? 1e4) |
 // at(id): his place on the 2027 board, null when he is not in the class. on(key): the players of a list, null for everybody
 function boardOf(T, D) {
   const at = id => D.byId.get(T.prospectOf.get(id))?.board_rank ?? null;
-  const on = key => (key === 'class' ? { has: id => at(id) != null } : key === 'mine' ? new Set(store.get().board.map(p => +T.links[p])) : key === 'follow' ? new Set(store.get().follow) : null);
+  const on = key => (key === 'class' ? { has: id => at(id) != null } : key === 'mine' ? new Set(store.get().board.map(p => +T.links[p])) : key === 'follow' ? new Set(store.get().follow) : key === 'noted' ? store.noted() : null);
   return { at, on };
 }
 // "Show more" goes away with the click, so the keyboard goes on with the first new row
@@ -145,8 +147,7 @@ function names(el, T, alive, past, board, saved) {
     const act = all ? h`<button type="button" class="btn small" data-wide>Show ${plural(all, 'match', 'matches')} without the filters</button>`
       : team ? h`<button type="button" class="btn small" data-team>Show players from "${state.q}"</button>`
       : h`${near(T.index, state.q).map(p => h`<a class="btn small ghost" href="#history/${p.id}">${p.name}, ${p.school || p.nflName}</a>`)}`;
-    if (!state.q && ['mine', 'follow'].includes(state.list) && !board.on(state.list).size) return empty(state.list === 'mine' ? { title: 'My Board is empty', text: 'Press the star on any player of the 2027 class.', iconName: 'star' }
-      : { title: 'You follow no one yet', text: 'Press Follow on any player.', iconName: 'star' });
+    if (!state.q && NOBODY[state.list] && !board.on(state.list).size) return empty({ ...NOBODY[state.list], iconName: 'star' });
     return empty({ title: 'No player matches', text: all ? 'Your filters hide him.' : team ? 'That looks like a team.' : String(act) ? 'Did you mean one of these?' : 'Try fewer letters, or clear the filters.', iconName: 'search', action: String(act) });
   };
   const confs = () => { el.querySelector('[data-k="conf"]').innerHTML = String(confOptions(T, state.level, state.season, 'conf')); };
@@ -166,7 +167,7 @@ function names(el, T, alive, past, board, saved) {
     el.querySelector('.tk-count').textContent = `${plural(hits.length, 'player')}. ${state.q ? 'The best name matches come first. Within them: ' : ''}${state.q ? says().replace(/^[A-Z](?=[a-z])/, c => c.toLowerCase()) : says()}`;
     el.querySelector('.tk-list').innerHTML = String(hits.length ? h`${hits.slice(0, shown).map(p => {
       const w = homeOf(p), no = board.at(p.id);
-      return h`<div class="tk-row"><a href="#history/${p.id}">${mark(T, w.lg, w.f, 38)}<span class="tk-name"><b>${p.name}</b><small>${head(p)}</small></span>
+      return h`<div class="tk-row"><a href="#history/${p.id}">${mark(T, w.lg, w.f, 38)}<span class="tk-name"><b>${p.name}</b><small>${head(p)}</small>${noteLine(p.id)}</span>
         ${no ? h`<span class="tk-c tk-d" data-tip="board rank"><small>2027 board</small>No. ${no}</span>` : h`<span class="tk-c tk-d hide-s" data-tip="draft slot"><small>Drafted</small>${slot(past?.of(p))}</span>`}<span class="tk-c"><small>Seasons</small>${span(p)}</span><span class="tk-c hide-s"><small>Level</small>${levelText(p)}</span><span class="tk-c hide-s"><small>Snaps</small>${int(p.snaps)}</span>
         <span class="tk-c"><small>Latest grade</small>${cell('grade', p.grade, 1)}</span></a><span class="tk-acts">${cmpBtn(p.id, p.name)}${followBtn(p.id, p.name)}</span></div>`;
     })}${hits.length > shown ? h`<button type="button" class="btn small ghost tk-more" data-more>Show more</button>` : ''}`
@@ -176,7 +177,7 @@ function names(el, T, alive, past, board, saved) {
   const about = () => facts([['Name', state.q], ['Players', state.list && LISTS.find(([v]) => v === state.list)[1]], ['Position', posLabel(state.pos)], ['Level', LEVEL.find(([v]) => v === state.level)[1]], ['Played in', state.season], ['Experience', nthSaid(state.nth)], ['Team', state.school], ['Conference', confLabel(state.conf)], ['Drafted', state.drafted && DRAFTED.find(([v]) => v === state.drafted)[1]],
     ['Order', `${state.q ? 'Best name match first, then: ' : ''}${says()}`]]);
   const offs = [on(el, 'input', '[data-k]', change), on(el, 'click', '[data-savesearch]', () => saved.ask(about())), on(el, 'click', '[data-more]', () => { const from = shown; shown += PAGE; draw(); firstNew(el, from); }),
-    on(el, 'click', '[data-export]', () => save(fileName('players', state.list && LISTS.find(([v]) => v === state.list)[1], state.q, posLabel(state.pos), state.school, confLabel(state.conf), state.season, nthSaid(state.nth)), playersFile(T, hits, about(), drafted(past), board.at), plural(hits.length, 'player'))),
+    on(el, 'click', '[data-export]', () => save(fileName('players', state.list && LISTS.find(([v]) => v === state.list)[1], state.q, posLabel(state.pos), state.school, confLabel(state.conf), state.season, nthSaid(state.nth)), playersFile(T, hits, about(), drafted(past), board.at, hits.some(p => store.noteOn(p.id)) ? store.noteOn : null), plural(hits.length, 'player'))),
     on(el, 'click', '[data-wide]', () => refill(ANY)),
     on(el, 'click', '[data-team]', () => refill({ q: '', school: state.q })), wireFollow(el, T)];
   draw();
@@ -454,13 +455,13 @@ function following(el, T, alive, past) {
     if (!alive()) return;
     el.innerHTML = String(h`${bar()}<div class="tk-list">${rows.map(({ p, s }) => {
       const w = homeOf(p), g = s?.line.w.at(-1);
-      return h`<div class="tk-row"><a href="#history/${p.id}">${mark(T, w.lg, w.f, 38)}<span class="tk-name"><b>${p.name}</b><small>${head(p)}</small></span>
+      return h`<div class="tk-row"><a href="#history/${p.id}">${mark(T, w.lg, w.f, 38)}<span class="tk-name"><b>${p.name}</b><small>${head(p)}</small>${noteLine(p.id)}</span>
         <span class="tk-last">${g ? lastGame(T, p, s, g) : 'No games in his last two seasons'}</span></a><span class="tk-acts">${cmpBtn(p.id, p.name)}${followBtn(p.id, p.name)}</span></div>`;
     })}</div>`);
     el.querySelector('.tk-count').textContent = `You follow ${plural(list.length, 'player')}. The newest game of each is shown.`;
   };
   draw();
-  const offs = [wireFollow(el, T, draw), on(el, 'click', '[data-export]', () => save(fileName('following'), playersFile(T, list, [], drafted(past)), plural(list.length, 'player')))];
+  const offs = [wireFollow(el, T, draw), on(el, 'click', '[data-export]', () => save(fileName('following'), playersFile(T, list, [], drafted(past), null, list.some(p => store.noteOn(p.id)) ? store.noteOn : null), plural(list.length, 'player')))];
   return () => offs.forEach(f => f());
 }
 

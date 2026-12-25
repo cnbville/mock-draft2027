@@ -264,6 +264,7 @@ async function boot() {
   window.__md27 = D; // handy in the console while building screens
   initArt(D);
   initTracker(D);
+  loadTracker().then(T => { if (T) store.setLinks(T.links); }).catch(() => null);
   await initFaces();
   install();
   initTips();
