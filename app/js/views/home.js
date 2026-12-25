@@ -5,7 +5,7 @@
 // pauses on hover, focus, an open sheet or when scrolled away, and stays still when motion is reduced.
 // Swipe on touch screens, arrow keys on the dots, and a pause button.
 //
-// Shelves: Your board (when it has players), Top 10, Quarterbacks, Where the boards disagree, Pick your team
+// Shelves: Your board (when it has players), Top 10, Games to watch (while there are any), Quarterbacks, Where the boards disagree, Pick your team
 // (2027 order, each tile opens the draft room with that team chosen: #mock/ABBR), Best at each position,
 // Who can still go back to school, and The model's sleepers. Every player item opens #player/ID.
 
@@ -19,6 +19,8 @@ import { store } from '../store.js';
 import { drafts } from '../drafts.js';
 import { shared } from './shared.js';
 import { fromPffModel } from '../stats.js';
+import { gameCard } from '../ui/game-parts.js';
+import { field, refreshCollege, TOP } from '../college-games.js';
 
 const SLIDES = 5;          // top N of the consensus board in the hero
 const SHELF_MAX = 12;
@@ -107,6 +109,13 @@ export function view(el, D) {
     });
   };
 
+  const watchShelf = () => {
+    const { games, stars } = field(D);
+    if (!games.length) return '';
+    const best = games.filter(g => g.top);
+    return shelfX({ title: 'Games to watch', id: 'hm-watch', cls: 'hm-watch', note: src('published', `The next games${best.length ? ` with a top ${TOP} player` : ' of the 2027 class'}, times on your clock`), link: { href: '#watch', label: `All ${games.length}${stars.length ? ' and the all-star games' : ''}` }, items: (best.length ? best : games).slice(0, SHELF_MAX).map(g => gameCard(g)) });
+  };
+
   el.innerHTML = String(h`
     <section class="hero hm-hero auto" aria-roledescription="carousel" aria-label="Top prospects on the consensus board">
       <div class="hero-art" aria-hidden="true"><div class="beam"></div></div>
@@ -121,6 +130,7 @@ export function view(el, D) {
     <div class="hm-shelves">
       <div id="hm-mine-slot">${mineShelf()}</div>
       ${shelfX({ title: 'Top 10 on the consensus board', note: src('computed', `Our average of the public boards: ${boardNames}`), link: { href: '#board', label: 'Big Board' }, items: topTen.map(p => ranked(p, p.consensus_rank)), cls: 'hm-top10' })}
+      <div id="hm-watch-slot">${watchShelf()}</div>
       ${shelfX({ title: 'Quarterbacks', note: 'In Big Board order', items: qbs })}
       ${shelfX({ title: 'Where the boards disagree', note: src('published', `Biggest gap between the ${COUNT[boards.length] ?? boards.length} public boards`), items: splits })}
       ${shelfX({ title: 'Pick your team', note: src('computed', `In projected 2027 draft order, from ${int(D.teams.sims ?? 2000)} simulations`), items: teams, cls: 'hm-teams' })}
@@ -230,10 +240,14 @@ export function view(el, D) {
   const slot = el.querySelector('#hm-mine-slot');
   const onBoard = () => { slot.innerHTML = String(mineShelf()); };
   document.addEventListener('md:board', onBoard);
+  const watch = el.querySelector('#hm-watch-slot'), onCollege = e => { if (e.detail.news) watch.innerHTML = String(watchShelf()); };
+  document.addEventListener('md:college', onCollege);
+  refreshCollege(D);
 
   return () => {
     io?.disconnect();
     offEnd(); offDot(); offKey();
     document.removeEventListener('md:board', onBoard);
+    document.removeEventListener('md:college', onCollege);
   };
 }

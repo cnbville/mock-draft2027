@@ -1,5 +1,5 @@
 // Players (#players): search every player in the user's PFF files, search by stats, and follow players week to week.
-// Tabs: #players (names), #players/stats, #players/latest, #players/drafts, #players/following. #compare (views/compare.js) shares the row of tabs.
+// Tabs: #players (names), #players/stats, #players/latest, #players/drafts, #players/following. #compare (views/compare.js) and #watch (views/watch.js) share the row of tabs.
 import { h, on, icon } from '../ui/dom.js';
 import { seg, empty, src } from '../ui/parts.js';
 import { int, dateLong, date, plural, dash } from '../ui/fmt.js';
@@ -25,8 +25,8 @@ const state = { q: '', list: '', pos: '', level: 'college', season: '', school: 
 try { Object.assign(state, JSON.parse(sessionStorage.getItem('md27.players') ?? '{}')); } catch (e) { /* private window */ }
 const keep = () => { try { sessionStorage.setItem('md27.players', JSON.stringify(state)); } catch (e) { /* private window */ } };
 const followed = () => `Following (${store.get().follow.length})`;
-const TABS = [['names', 'Find a player'], ['stats', 'Search by stats'], ['latest', 'Latest games'], ['drafts', 'Past drafts'], ['compare', 'Side by side'], ['following', 'Following']];
-const HREF = { names: '#players', compare: '#compare' };
+const TABS = [['names', 'Find a player'], ['stats', 'Search by stats'], ['latest', 'Latest games'], ['watch', 'Games to watch'], ['drafts', 'Past drafts'], ['compare', 'Side by side'], ['following', 'Following']];
+const HREF = { names: '#players', compare: '#compare', watch: '#watch' };
 export const tabs = active => seg(TABS.map(([value, label]) => ({ value, label: value === 'following' ? followed() : label })), active,
   v => { location.hash = HREF[v] ?? `#players/${v}`; }, 'Ways to look');
 const option = (v, label, cur) => h`<option value="${v}" ${String(v) === String(cur) ? 'selected' : ''}>${label}</option>`;

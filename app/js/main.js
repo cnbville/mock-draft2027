@@ -1,6 +1,6 @@
 // The shell: loads the data, then routes between screens.
 //
-// Routes (hash): #home (default; #players when this computer has tracker data), #players, #history/PFF_ID, #compare/PFF_ID,PFF_ID, #mock, #board, #mine, #teams, #team/ABBR, #player/ID, #sims, #about, #kit (dev).
+// Routes (hash): #home (default; #players when this computer has tracker data), #players, #history/PFF_ID, #compare/PFF_ID,PFF_ID, #watch, #mock, #board, #mine, #teams, #team/ABBR, #player/ID, #sims, #about, #kit (dev).
 // View contract: each module in js/views exports view(el, D, arg). It renders into el (a fresh
 // <section class="v-NAME">) and may return a cleanup function (or a promise of one). The router calls the
 // previous screen's cleanup before rendering the next one.
@@ -26,10 +26,11 @@ import { initTracker } from './ui/tracker-parts.js';
 import { refreshCompareBar } from './ui/compare-bar.js';
 import { startPff } from './ui/pff-update.js';
 import { restoreSims } from './ui/sims-run.js';
+import { useCached } from './college-games.js';
 
 const FILES = ['prospects', 'teams', 'value_chart', 'hit_rates', 'combine_pct', 'meta', 'model_report', 'ai_model',
-  'trade_market', 'art'];
-const OPTIONAL = ['art'];
+  'trade_market', 'art', 'college_games'];
+const OPTIONAL = ['art', 'college_games'];
 const DRAFT_YEAR = 2027; // the season fetched live is the one before; data/teams.json's draft_year says the same
 
 if (isApp) document.documentElement.classList.add('app');
@@ -48,6 +49,7 @@ const ROUTES = {
   mine: { mod: 'mine', title: 'My Board', tab: 'mine' },
   teams: { mod: 'teams', title: 'Teams', tab: 'teams' },
   team: { mod: 'teams', title: 'Teams', tab: 'teams' },
+  watch: { mod: 'watch', title: 'Games to watch', tab: 'home' },
   standings: { mod: 'standings', title: 'Standings', tab: 'teams' },
   sims: { mod: 'sims', title: 'Simulations', tab: 'sims', more: true },
   about: { mod: 'about', title: 'Model and data', tab: 'about', more: true },
@@ -256,6 +258,8 @@ async function boot() {
   store.setClass(D.byId);
   await refreshStandings(D, { live }); // the order and records follow the latest games; falls back to the saved or built-in ones
   restoreSims(D);
+  useCached(D);
+  if (D.class_built) ROUTES.watch.tab = 'players'; // the tracker lists it among the ways to look at players
   window.__md27 = D; // handy in the console while building screens
   initArt(D);
   initTracker(D);

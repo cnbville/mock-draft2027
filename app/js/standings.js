@@ -21,7 +21,7 @@ export const EXITS = [
 ];
 const EXIT_ROUND = Object.fromEntries(EXITS.map(([k, r]) => [k, r]));
 
-function splitCsv(line) {
+export function splitCsv(line) {
   if (!line.includes('"')) return line.split(',');
   const out = [];
   let cur = '', q = false;

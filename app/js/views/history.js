@@ -7,6 +7,7 @@ import { roomColors, teamArt } from '../ui/art.js';
 import { loadTracker, history, mainGroup, posLabel, totals, weekLabel, result, LEVELS } from '../tracker.js';
 import { loadDrafts, pickText } from '../past-drafts.js';
 import { mark, cell, teamOf, homeOf } from '../ui/tracker-parts.js';
+import { nextFact } from '../ui/game-parts.js';
 import { cmpBtn, initCompareBar } from '../ui/compare-bar.js';
 import { historyFile, fileName } from '../export.js';
 import { exportBtn, save } from '../ui/export.js';
@@ -72,7 +73,7 @@ function draw(el, D, T, p, seasons, offs, past) {
       ${prospect ? h`<div class="sh-photo">${face(prospect, 'cut')}</div>` : h`<div class="tk-mark">${mark(T, w.lg, w.f, 190)}</div>${who?.photo ? h`<div class="sh-photo">${face({ id: `pff${p.id}`, headshot: who.photo }, 'cut')}</div>` : ''}`}
       <div class="sh-in page"><p class="label">${posLabel(p.pos)} · ${t?.name ?? ''}</p><h2 class="wide">${p.name}</h2>
         ${facts([jersey ? `#${String(jersey).replace(/^\D*0*(?=\d)/, '')}` : '', col ? plural(col, 'college season') : '', nfl ? plural(nfl, 'NFL season') : '', entered, age && ['Age', age], who?.height && who.weight ? size(who) : '',
-          said ? ['2027 draft', h`<span title="${said}">${status === 'in' ? 'Enters' : 'Plays on in college'}</span>`] : ''].filter(Boolean))}
+          said ? ['2027 draft', h`<span title="${said}">${status === 'in' ? 'Enters' : 'Plays on in college'}</span>`] : '', nextFact(D, prospect)].filter(Boolean))}
         <div class="actions">${followBtn(p.id, p.name)}${cmpBtn(p.id, p.name)}${prospect ? h`<a class="btn small glass" href="#player/${prospect.id}">2027 draft page</a>` : ''}${exportBtn('glass')}<a class="btn small glass" href="#players">All players</a></div></div></header>
     <div class="page tk-hist">
       <section><h3>Where he played</h3><ol class="tk-path">${stops.map(s => h`<li>${mark(T, s.lg, s.f, 40)}<span><b>${teamOf(T, s.lg, s.f)?.name ?? 'Unknown'}</b><small>${s.from === s.to ? s.from : `${s.from}-${s.to}`} · ${LEVELS[s.lg]}</small></span></li>`)}</ol>

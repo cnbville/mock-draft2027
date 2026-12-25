@@ -7,6 +7,8 @@
 //   money(v)         15.5e6 -> '$15.5M'
 //   ordinal(n)       1 -> '1st'       rank(n) 'No. 7' (or '–')            plural(n, 'pick') '3 picks'
 //   date(s)          '2026-10-15 23:34' -> 'Oct 15'    dateLong(s) -> 'October 15, 2026'
+//   localDay(at) -> '2026-12-26', clock(at) -> '18:00'   a time in UTC on this computer's clock
+//   weekday(day) 'Sat'    dayLong(day) 'Saturday, December 26'
 //   POS_NAME / posName(g) / posPlural(g)      'Edge rusher', 'Edge rushers'
 //   CLASS_NAME / className(y) / classShort(y)  3 -> 'Junior' / 'Jr'
 //   canStay(p)       can still play another college season     reported(d)  'Reported by ESPN, Dec 15'
@@ -46,6 +48,14 @@ function parts(s) {
 }
 export const date = s => { const p = parts(s); return p ? `${MONTHS[p.m].slice(0, 3)} ${p.d}` : String(s ?? dash); };
 export const dateLong = s => { const p = parts(s); return p ? `${MONTHS[p.m]} ${p.d}, ${p.y}` : String(s ?? dash); };
+
+// A kick-off comes in UTC and shows on the clock of this computer. day: a date alone ('2027-01-30'), which is the same everywhere
+export const localDay = at => { const d = new Date(at); return [d.getFullYear(), d.getMonth() + 1, d.getDate()].map(n => String(n).padStart(2, '0')).join('-'); };
+const noon = day => new Date(`${day}T12:00:00`);
+export const weekday = (day, long) => noon(day).toLocaleDateString('en-US', { weekday: long ? 'long' : 'short' });
+export const dayLong = day => `${weekday(day, true)}, ${dateLong(day).replace(/, \d+$/, '')}`;
+const half = new Intl.DateTimeFormat([], { hour: 'numeric' }).resolvedOptions().hour12;      // 6:00 PM or 18:00, as this computer writes it
+export const clock = at => new Date(at).toLocaleTimeString([], { hour: half ? 'numeric' : '2-digit', minute: '2-digit' });
 
 export const POS_NAME = {
   QB: 'Quarterback', RB: 'Running back', WR: 'Wide receiver', TE: 'Tight end', OT: 'Offensive tackle',

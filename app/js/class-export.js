@@ -3,9 +3,11 @@
 //
 //   classFile(D, list, facts, mine) -> [sheets] for xlsx.js workbook().   facts: [[label, text]] about the list
 //     mine: your saved data (store.get()) for My Board, whose order is `list`. It adds your rank, tiers, grades and notes
+//   watchFile(D, games, stars, facts) -> [sheets]: who to watch in which college game (field() of college-games.js, players filtered)
 //   simsFile(D, sims) -> [sheets]: where each player went in the simulated drafts (shared.sims), and each team's first picks
 import { find } from './ui/glossary.js';
-import { GAME, posName, reported, dateLong } from './ui/fmt.js';
+import { GAME, posName, reported, dateLong, localDay, clock } from './ui/fmt.js';
+import { sitsOut } from './college-games.js';
 
 const pc = x => (x == null ? null : Math.round(100 * x));
 const num = v => (v === '' || v == null ? null : +v);
@@ -54,4 +56,17 @@ export function simsFile(D, s) {
     ['Boards and team data', `Built ${dateLong(D.meta.built)}.`], ...(D.class_built ? [['Class', `Made from your PFF files on ${dateLong(D.class_built)}. PFF licensed its data to you, so keep this file private.`]] : []), [],
     { head: ['Column', 'What it means'] }, ...cols.filter(c => c.means).map(c => [c.label, c.means])] };
   return [{ name: 'Players', cols, rows }, { name: 'First picks', cols: [{ label: 'Team', width: 24 }, { label: 'No.', width: 6, type: 0 }, { label: 'Player', width: 24 }, { label: 'Position', width: 9 }, { label: 'School', width: 20 }, { label: 'Share of drafts, %', width: 10, type: 1 }], rows: firsts }, about];
+}
+
+// One row for every player and game, in the order of the screen
+export function watchFile(D, games, stars, facts = []) {
+  const cols = [{ label: 'Date', width: 11, type: 'date' }, { label: 'Kick-off', width: 10, means: 'On the clock of this computer.', src: 'Published by cfbfastR' }, { label: 'Game', width: 34 }, { label: 'Round', width: 20 }, { label: 'Where', width: 32 },
+    { label: 'Player', width: 24 }, { label: 'Position', width: 9 }, { label: 'School', width: 20 }, { label: 'Opponent', width: 20 }, of('board rank', 'Board', 8, 0), { label: 'Plays', width: 10, means: 'Out: he does not play. In doubt: he is on the injury report, or has not said. Empty when nothing was reported.', src: 'Published by the source on his row' },
+    { label: 'Why', width: 40 }, { label: 'Reported by', width: 26 }];
+  const why = p => { const x = sitsOut(D, p); return x ? [x.out ? 'Out' : 'In doubt', x.note, `${x.source}, ${dateLong(x.date)}`] : [null, null, null]; };
+  const rows = [...games.flatMap(g => g.sides.flatMap((s, i) => s.players.map(p => [localDay(g.at), g.tbd ? null : clock(g.at), g.name, g.round || null, g.where, p.name, p.group, p.school, g.sides[1 - i].school, p.board_rank, ...why(p)]))),
+    ...stars.flatMap(s => s.players.map(p => [s.at ? localDay(s.at) : s.day, s.at ? clock(s.at) : null, GAME[s.game], 'All-star game', s.where, p.name, p.group, p.school, null, p.board_rank, null, null, null]))];
+  const about = { name: 'About', filter: false, freeze: 0, cols: [{ label: 'About this file', width: 30, type: 'bold' }, { label: '', width: 96, type: 'wrap' }, { label: '', width: 40, type: 'wrap' }], rows: [['Players', rows.length], ...facts, [],
+    { head: ['Column', 'What it means', 'Where it comes from'] }, ...cols.filter(c => c.means).map(c => [c.label, c.means, c.src ?? ''])] };
+  return [{ name: 'Games to watch', cols, rows }, about];
 }

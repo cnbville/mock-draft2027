@@ -445,6 +445,8 @@ const T = {
   'past.latest': E('Latest NFL grade', grade('his latest NFL season in your files'), PFF),
   'past.last': E('Last season', 'The last season in which he played in an NFL game.', 'Published by Pro Football Reference'),
   // ---- side by side ----
+  'next game': E('Next game', 'The next game of his school that is on the schedule. Opted out, out or in doubt: what the trackers of the bowl games reported about him.', 'Published by cfbfastR; who sits out by the source named with him'),
+  'top 100 who play': E('Top 100 who play', 'How many players of this game stand in the first 100 of the 2027 board. Who sits the game out is not counted, who is in doubt is.', 'Computed from the public boards and the reports on who sits out'),
   'game against season': E('Against his season', 'His grade in this game minus his grade over the whole season. +10 means that he played clearly better than he usually does.', 'Computed from your PFF files'),
   percentile: E('Percentile', 'Where this season stands among players at the same position, level and season who played enough. 90th means better than 90 of 100. Where a low number is the good one, such as the drop rate, it is turned round, so high is always good.', 'Computed from your PFF files'),
   'conference filter': E('Conference', 'The conference his school was in that season, so Texas counts for the Big 12 until 2023 and for the SEC since 2024. Power conferences are the ACC, Big 12, Big Ten and SEC, Notre Dame and, until 2023, the Pac-12.', 'Published by PFF'),

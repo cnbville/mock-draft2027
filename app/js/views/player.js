@@ -10,6 +10,7 @@ import { schoolArt, schoolLogo, roomColors, logo, teamArt } from '../ui/art.js';
 import { posName, posPlural, className, canStay, reported, GAME, ht, wt, pct, num, rank, date, ordinal, OUTCOME_HELP, OUTCOMES, athleticScore } from '../ui/fmt.js';
 import { facts, statTiles, outcomeBar, empty, src, ring, meter } from '../ui/parts.js';
 import { keyStats, tackles } from '../ui/draft-parts.js';
+import { nextFact } from '../ui/game-parts.js';
 import { store, save } from '../store.js';
 import { buildPicks } from '../draft.js';
 import { shared } from './shared.js';
@@ -64,7 +65,7 @@ export function view(el, D, arg) {
   const s = schoolArt(p.school);
   roomColors(el, s.c1, s.c2);
   el.innerHTML = String(h`
-    ${hero(p)}
+    ${hero(p, D)}
     <div class="sh-body">
       <section aria-labelledby="plRanksH"><h3 id="plRanksH">Where he ranks</h3><div id="plRanks">${ranks(p, D)}</div></section>
       <div class="pl-two" id="plProj">${projection(p, D)}</div>
@@ -221,7 +222,7 @@ export function view(el, D, arg) {
 }
 
 // ---------- hero ----------
-function hero(p) {
+function hero(p, D) {
   const n = p.consensus_rank ?? p.board_rank;
   const others = (p.teams ?? '').split('|').filter(t => t && t !== p.school);
   const sub = [p.level, p.roster_seasons ? `${p.roster_seasons} ${p.roster_seasons === 1 ? 'season' : 'seasons'} on a college roster` : '', others.length ? `Also played for ${others.join(', ')}` : ''].filter(Boolean).join(' · ');
@@ -234,7 +235,7 @@ function hero(p) {
       <h2 class="wide" style="--len:${Math.max(...p.name.split(/[\s-]+/).map(w => w.length))}">${p.name}</h2>
       ${sub ? h`<p class="pl-sub">${sub}</p>` : ''}
       ${facts([className(p.class_year), `${ht(p.height)} · ${wt(p.weight)}`, p.home ? `From ${p.home}` : '',
-        ['Consensus', p.consensus_rank ? rank(p.consensus_rank) : 'Not ranked'], ['Model', rank(p.model_rank)], ['Declares', p.decision ? h`<span title="${reported(p.decision)}">Yes</span>` : pct(p.p_declare)], p.invite && ['All-star game', GAME[p.invite]]])}
+        ['Consensus', p.consensus_rank ? rank(p.consensus_rank) : 'Not ranked'], ['Model', rank(p.model_rank)], ['Declares', p.decision ? h`<span title="${reported(p.decision)}">Yes</span>` : pct(p.p_declare)], p.invite && ['All-star game', GAME[p.invite]], nextFact(D, p)])}
       ${p.news ? h`<p class="pl-news">${icon('info')}<span>${p.news.note}. <small>${p.news.source}, ${date(p.news.date)}</small></span></p>` : ''}
       <div class="actions">
         <button class="btn primary pl-star${onB ? ' on' : ''}" type="button" id="plStar" data-star="${p.id}" aria-pressed="${String(onB)}" aria-label="${onB ? `Remove ${p.name} from My Board` : `Add ${p.name} to My Board`}">${icon('star')}<span></span></button>
