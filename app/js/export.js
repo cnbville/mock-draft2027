@@ -1,11 +1,12 @@
 // What goes into the Excel files of the player tracker: every row of a list, not only the rows on screen, and a sheet that says
 // what each column means and where it comes from. Pure (tests/export.test.js); ui/export.js has the button and saves the file.
 //
-//   playersFile(T, list, facts, drafted) / statsFile(T, group, rows, facts) / historyFile(T, p, seasons, groups) / compareFile(T, table) / draftsFile(T, rows, facts)
+//   playersFile(T, list, facts, drafted, at) / statsFile(T, group, rows, facts, {at, per}) / historyFile(T, p, seasons, groups) / compareFile(T, table) / draftsFile(T, rows, facts)
 //     -> [sheets] for xlsx.js workbook().   facts: [[label, text]] about the list, such as its filters
 import { find } from './ui/glossary.js';
+import { isCount } from './compare.js';
 import { dateLong } from './ui/fmt.js';
-import { LEVELS, posLabel, confOf, confLabel, norm, totals, weekLabel } from './tracker.js';
+import { LEVELS, posLabel, confOf, confLabel, norm, statOf, totals, weekLabel } from './tracker.js';
 
 const team = (T, lg, f) => T.meta.teams[lg === 'nfl' ? 'nfl' : 'ncaa'][f];
 const conf = (T, lg, f, season) => confLabel(confOf(team(T, lg, f), season)?.[1]);
@@ -19,6 +20,7 @@ const COL = {
   id: { label: 'PFF player id', width: 11, type: 0, means: 'PFF\'s number for this player. It is the same in college and the NFL, so it can match this list with another one.' },
 };
 const PFR = 'Published by Pro Football Reference';
+const BOARD = { label: '2027 board', width: 8, type: 0, means: 'His place on the board that the mock draft\'s computer teams start from: 80% public boards and 20% draft model. Empty when he is not in the 2027 class.', src: 'Estimated' };
 const DRAFT = { year: { label: 'Draft', width: 8, type: 0 }, round: { label: 'Round', width: 8, type: 0 }, no: { label: 'Pick', width: 8, type: 0, means: 'The overall number of the pick. Empty for a pick in the supplemental draft.', src: PFR },
   team: { label: 'Drafted by', width: 23 } };
 const statCol = (group, c) => ({ label: c[2], width: 12.5, type: c[3], key: `${group}.${c[0]}` });
@@ -38,26 +40,28 @@ function about(T, facts, cols) {
       { head: ['Column', 'What it means', 'Where it comes from'] }, ...rows] };
 }
 
-// drafted(p) -> [round, pick, team], for where each player was drafted. Without it those columns stay out
-export function playersFile(T, list, facts = [], drafted = null) {
+// drafted(p) -> [round, pick, team], for where each player was drafted; at(id) -> his place on the 2027 board. Without them those columns stay out
+export function playersFile(T, list, facts = [], drafted = null, at = null) {
   const cols = [COL.player, COL.pos, { label: 'Latest school', width: 24 }, { ...COL.conf, means: 'The conference of his latest school in his last season there, as PFF lists it.' }, { label: 'Earlier schools', width: 26 },
     { label: 'NFL team', width: 23, means: 'His latest NFL team.' }, { label: 'College seasons', width: 10, type: 0, means: 'College seasons with snaps in your PFF files, which start in 2014.' },
     { label: 'NFL seasons', width: 10, type: 0, means: 'NFL seasons with snaps in your PFF files, which start in 2006.' },
     { label: 'First season', width: 9, type: 0 }, { label: 'Last season', width: 9, type: 0 }, { label: 'Snaps', width: 9, type: 0, means: 'Plays on offense and defense in all his seasons together, college and NFL.', src: 'Computed from your PFF files' },
     { label: 'Latest grade', width: 9, type: 1, means: 'PFF\'s overall offense or defense grade in his latest season, 0 to 100.', src: 'Published by PFF' },
     { label: 'Entered the NFL', width: 9, type: 0, means: 'The year he came into the NFL, drafted or not. Empty when PFF has none.', src: 'Published by PFF' },
-    ...(drafted ? [DRAFT.round, DRAFT.no, { ...DRAFT.team, means: 'The NFL team that drafted him, or "Undrafted".' }] : []), COL.id];
+    ...(drafted ? [DRAFT.round, DRAFT.no, { ...DRAFT.team, means: 'The NFL team that drafted him, or "Undrafted".' }] : []), ...(at ? [BOARD] : []), COL.id];
   const rows = list.map(p => {
     const college = [...p.fbs, ...p.fcs], last = Math.max(...college);
-    return [p.name, posLabel(p.pos), p.school, college.length ? conf(T, 'fbs', p.team, last) : '', p.schools.filter(s => s !== p.school).join(', '), p.nflName, new Set(college).size, p.pro.length, p.first, p.last, p.snaps, p.grade, p.draft, ...(drafted?.(p) ?? []), p.id];
+    return [p.name, posLabel(p.pos), p.school, college.length ? conf(T, 'fbs', p.team, last) : '', p.schools.filter(s => s !== p.school).join(', '), p.nflName, new Set(college).size, p.pro.length, p.first, p.last, p.snaps, p.grade, p.draft, ...(drafted?.(p) ?? []), ...(at ? [at(p.id)] : []), p.id];
   });
   return [{ name: 'Players', cols, rows }, about(T, [['Players', list.length], ...facts], cols)];
 }
 
-export function statsFile(T, group, rows, facts = []) {
-  const cols = [COL.player, COL.season, COL.level, COL.pos, COL.team, COL.conf, COL.games, ...statCols(T, group), COL.id], keys = T.meta.groups[group].cols.map(c => c[0]);
+// per: the counting stats per game, as on the screen
+export function statsFile(T, group, rows, facts = [], { at = null, per = false } = {}) {
+  const spec = T.meta.groups[group].cols, game = spec.map(c => per && isCount(c));
+  const cols = [COL.player, COL.season, COL.level, COL.pos, COL.team, COL.conf, COL.games, ...statCols(T, group).map((c, i) => (game[i] ? { ...c, label: `${c.label} per game`, type: 1 } : c)), ...(at ? [BOARD] : []), COL.id];
   return [{ name: T.meta.groups[group].label, cols, rows: rows.map(r => [T.byId.get(r.id)?.name ?? 'Unknown', r.season, LEVELS[r.lg], posLabel(r.pos), team(T, r.lg, r.team)?.name, conf(T, r.lg, r.team, r.season), r.g,
-    ...keys.map(k => r.v[k]), r.id]) }, about(T, [['Player seasons', rows.length], ...facts], cols)];
+    ...spec.map((c, i) => statOf(r, c[0], game[i])), ...(at ? [at(r.id)] : []), r.id]) }, about(T, [['Player seasons', rows.length], ...facts], cols)];
 }
 
 // One player: a sheet per stat group with his seasons, then one with his games. groups: the ones he has, his main one first

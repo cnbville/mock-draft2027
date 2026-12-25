@@ -76,6 +76,13 @@ test('conferences to choose from follow the level and the season', () => {
   assert.deepEqual(conferences(T, ['fcs'], '2026'), {});
   assert.deepEqual(conferences(T, ['nfl'], '').nfl, ['AFC', 'NFC', 'AFC West', 'NFC West']);
 });
+test('search: players who match equally well come in the order asked for, and one word is a last name as often as a first', () => {
+  const two = [[30, 'Smith Snowden', 'CB', 1, null, [2025], [], [], 900, 80, null, null], [31, 'Jeremiah Smith', 'WR', 1, null, [2026], [], [], 600, 91, null, null]].map(r => record(r, teams));
+  assert.deepEqual(search(two, { q: 'smith' }).map(p => p.id), [30, 31]);
+  assert.deepEqual(search(two, { q: 'smith' }, teams, (a, b) => b.last - a.last).map(p => p.id), [31, 30]);
+  assert.deepEqual(search(two, { q: 'jeremiah smith' }, teams, (a, b) => b.snaps - a.snaps).map(p => p.id), [31]);
+  assert.deepEqual(search([record([32, 'John Wa‘a', 'G', 1, null, [2017], [], [], 600, 61, null, null], teams)], { q: 'waa' }).map(p => p.id), [32]);
+});
 test('record: first and last season span every level', () => {
   assert.deepEqual([index[0].first, index[0].last, index[3].first], [2020, 2023, 2006]);
   assert.deepEqual(seasonsOf(index[1]).map(s => `${s.lg}${s.season}`), ['fbs2024', 'fcs2023', 'fcs2022']);
@@ -86,6 +93,13 @@ test('stat filters: missing stats never pass, blank filters are ignored', () => 
   assert.deepEqual(applyFilters(rows, [{ key: 'yprr', op: 'max', value: 3 }, { key: 'tgt', op: 'min', value: '' }]).map(r => r.id), [1]);
   assert.deepEqual(sortRows(rows, 'yprr', 1).map(r => r.id), [1, 3, 2]);
   assert.deepEqual(sortRows(rows, 'yprr', -1).map(r => r.id), [3, 1, 2]);
+});
+test('stat filters: a value can be per game, and so can the order', () => {
+  const rows = [{ id: 1, g: 12, v: { yds: 900 } }, { id: 2, g: 8, v: { yds: 800 } }, { id: 3, g: 0, v: { yds: 0 } }, { id: 4, g: 5, v: { yds: null } }];
+  assert.deepEqual(applyFilters(rows, [{ key: 'yds', op: 'min', value: '80', per: true }]).map(r => r.id), [2]);
+  assert.deepEqual(applyFilters(rows, [{ key: 'yds', op: 'min', value: '80' }]).map(r => r.id), [1, 2]);
+  assert.deepEqual(sortRows(rows, 'yds', -1, true).map(r => r.id).slice(0, 2), [2, 1]);
+  assert.deepEqual(sortRows(rows, 'yds', -1).map(r => r.id).slice(0, 2), [1, 2]);
 });
 test('search: spaced initials and one-letter slips', () => {
   const cj = record([20, 'C.J. Stroud', 'QB', 1, null, [2022], [], [], 900, 90, 2023, null], teams);

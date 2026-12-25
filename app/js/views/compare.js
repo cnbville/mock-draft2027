@@ -98,7 +98,7 @@ function screen(el, D, T, arg, alive, offs) {
     const draw = () => {
       const text = q.value.trim();
       if (text.length < 2) { close(); return; }
-      let hits = search(T.index, { q: text }).filter(p => !list.some(x => x.id === p.id)).slice(0, 8);
+      let hits = search(T.index, { q: text }, null, (a, b) => T.prospectOf.has(b.id) - T.prospectOf.has(a.id) || b.snaps - a.snaps).filter(p => !list.some(x => x.id === p.id)).slice(0, 8);
       if (!hits.length) hits = near(T.index, text).filter(p => !list.some(x => x.id === p.id));
       at = -1;
       res.innerHTML = String(hits.length ? h`${hits.map((p, i) => { const w = homeOf(p); return h`<button type="button" class="qopt" role="option" id="cmpO${i}" data-pick="${p.id}" aria-selected="false" tabindex="-1">${mark(T, w.lg, w.f, 36)}<span><b>${p.name}</b><small>${head(p)}</small></span><em>${span(p)}</em></button>`; })}` : h`<p class="qnone">No player matches “${text}”.</p>`);

@@ -46,6 +46,8 @@ const PLAIN = {
   'trades.slack': 'Give on either side to close a deal in minutes',
   'trades.slackTop': 'Round 1: that give is multiplied by this, by pick (a straight line in between)',
   'trades.vetRate': 'Chance of a veteran-for-pick look, by round',
+  'trades.vetMost': 'How much better than the pick a veteran may look, by round',
+  'trades.vetPos': 'What a veteran is worth by position, against a receiver',
   'trades.callRate': 'Chance an interested team calls you, by round',
   'trades.shopRate': 'Chance a team shopping its pick calls you, by round',
   'trades.openBelow': 'How far below its price that team opens, by round',
@@ -56,9 +58,9 @@ const PLAIN = {
 function flat(obj, pre = '') {
   return Object.entries(obj).flatMap(([k, v]) => (v && typeof v === 'object' && !Array.isArray(v) ? flat(v, `${pre}${k}.`) : [[`${pre}${k}`, v]]));
 }
-// A list has a value per round, or [pick, value] pairs.
+// A list has a value per round, or [pick, value] or [position, value] pairs.
 const fmtVal = v => (Array.isArray(v)
-  ? h`<span class="ab-rounds">${v.map((x, i) => (Array.isArray(x) ? h`<span><small>#${x[0]}</small>${String(x[1])}</span>` : h`<span><small>R${i + 1}</small>${String(x)}</span>`))}</span>`
+  ? h`<span class="ab-rounds">${v.map((x, i) => (Array.isArray(x) ? h`<span><small>${typeof x[0] === 'number' ? '#' : ''}${x[0]}</small>${String(x[1])}</span>` : h`<span><small>R${i + 1}</small>${String(x)}</span>`))}</span>`
   : h`<b>${String(v)}</b>`);
 
 // ---------- pick value chart ----------

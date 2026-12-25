@@ -5,6 +5,7 @@ import fs from 'node:fs';
 import * as D from '../app/js/draft.js';
 import { featureNames, playerFacts } from '../app/js/ai/model.js';
 import { waiting, assetValue, pickOfValue } from '../app/js/ai/market.js';
+import { executeTrade } from '../app/js/ai/trades.js';
 
 const j = f => JSON.parse(fs.readFileSync(new URL(`../app/data/${f}.json`, import.meta.url)));
 const prospects = j('prospects'), teams = j('teams'), chart = j('value_chart');
@@ -252,6 +253,18 @@ test('UDFA rush and class grades cover every team', () => {
   assert.equal(new Set(u.map(x => x.i)).size, u.length);
   const g = D.classGrades(st);
   assert.equal(Object.keys(g).length, 32);
+});
+
+test('the class grade counts trades: the first pick given away for a pick in round 4 is a bad draft', () => {
+  const st = draft({ seed: 3, trades: false }), first = st.picks[0].owner, later = st.picks.findIndex((p, k) => k > 100 && p.owner !== first);
+  executeTrade(st, first, st.picks[later].owner, [0], [later]);
+  assert.equal(D.advance(st, { stopAtUser: false }), 'done');
+  const g = D.classGrades(st), other = st.tradeLog[0].buyer;
+  assert.equal(g[first].grade, 'D');
+  assert.ok(g[first].trades < -1000 && g[first].trades === -g[other].trades);
+  assert.ok(Object.values(g).every(o => o.score <= g[other].score), 'who got it wins');
+  const total = st.picks.reduce((n, _, k) => n + assetValue(st, '_market', k), 0);
+  assert.ok(Math.abs(Object.values(g).reduce((n, o) => n + o.held, 0) - total) < 1e-6);      // what the teams started with is all there is
 });
 
 test('your offers: counteroffers, 2028 picks, lowball memory and the clock', () => {

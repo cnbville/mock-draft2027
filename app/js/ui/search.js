@@ -5,7 +5,7 @@
 import { $, h, icon } from './dom.js';
 import { face } from './face.js';
 import { logo, teamArt } from './art.js';
-import { rank } from './fmt.js';
+import { rank, int } from './fmt.js';
 import { words } from '../names.js';
 import { loadTracker, search as searchHistory } from '../tracker.js';
 import { mark, homeOf, head, span } from './tracker-parts.js';
@@ -16,7 +16,7 @@ const norm = s => words(s).join(' ');
 function scoreText(text, q, toks) {
   if (!text) return null;
   if (text === q) return 0;
-  if (text.startsWith(q)) return 0.5;
+  if (text.startsWith(q)) return toks.length > 1 ? 0.5 : 1;      // one word alone is a last name as often as a first name
   const words = text.split(' ');
   if (toks.every(t => words.some(w => w.startsWith(t)))) return 1;
   if (text.includes(q) || text.replaceAll(' ', '').includes(toks.join(''))) return 2;
@@ -75,11 +75,11 @@ export function initSearch(D) {
     })}` : '';
     // Everyone else in the tracker, without repeating the draft prospects above
     const inClass = new Set(f.players.map(([, , p]) => tracker?.links[p.id]));
-    const past = tracker && q.trim().length > 1 ? searchHistory(tracker.index, { q }).filter(p => !inClass.has(p.id)).slice(0, 6) : [];
+    const all = tracker && q.trim().length > 1 ? searchHistory(tracker.index, { q }) : [], past = all.filter(p => !inClass.has(p.id)).slice(0, 6);
     const pastHtml = past.length ? h`<p class="qgroup">Player history</p>${past.map(p => {
       const w = homeOf(p);
       return h`<a class="qopt" role="option" href="#history/${p.id}" aria-selected="false">${mark(tracker, w.lg, w.f, 36)}<span><b>${p.name}</b><small>${head(p)}</small></span><em>${span(p)}</em></a>`;
-    })}` : '';
+    })}${all.length > past.length + inClass.size ? h`<a class="qopt qall" role="option" href="#players" data-all aria-selected="false">${icon('search')}<span><b>See all ${int(all.length)} players</b></span></a>` : ''}` : '';
     // the stronger kind of match goes first
     const first = f.bestT < f.bestP ? [teamHtml, playerHtml] : [playerHtml, teamHtml];
     if (!first[0] && !first[1] && !pastHtml) {
@@ -115,8 +115,14 @@ export function initSearch(D) {
     input.blur();
   }
 
-  function go(href) {
-    if (!href) return;
+  async function go(a) {
+    if (!a) return;
+    let href = a.getAttribute('href');
+    if ('all' in a.dataset) {      // the whole list, on the Players page. When that is open, its other address draws it again
+      const { openNames } = await import('../views/players.js');
+      openNames(input.value.trim());
+      if (location.hash === href) href = '#players/names';
+    }
     done();
     if (location.hash === href) return;
     location.hash = href;
@@ -135,7 +141,7 @@ export function initSearch(D) {
     else if (e.key === 'Enter') {
       e.preventDefault();
       const opts = [...res.querySelectorAll('.qopt')];
-      go((opts[active] ?? opts[0])?.getAttribute('href'));
+      go(opts[active] ?? opts[0]);
     } else if (e.key === 'Escape') {
       e.preventDefault();
       if (input.value) { input.value = ''; show(false); } else done();
@@ -146,7 +152,7 @@ export function initSearch(D) {
     const a = e.target.closest('.qopt');
     if (!a) return;
     e.preventDefault();
-    go(a.getAttribute('href'));
+    go(a);
   });
   box.addEventListener('focusout', e => {
     if (box.contains(e.relatedTarget)) return;

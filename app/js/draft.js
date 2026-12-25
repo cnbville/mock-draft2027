@@ -10,7 +10,7 @@
 // Your offers get the same judgement, plus counteroffers, plain reasons, memory and the clock (app/js/ai/offers.js).
 
 import { GROUPS, compile, features, playerFacts, teamFacts, dot, bucketOf, slotOf, SLOT_ROUND, needOf, teamNeeds, tookTerms, topOf } from './ai/model.js';
-import { makeCharts, futureValue, assetValue, label, waiting } from './ai/market.js';
+import { makeCharts, futureValue, assetValue, isCurrent, label, waiting } from './ai/market.js';
 import { tryMarket } from './ai/trades.js';
 import { evaluateOffer as evalOffer, executeTrade, makeCalls, callStillGood, CLOCK } from './ai/offers.js';
 import { parts } from './ai/why.js';
@@ -65,7 +65,12 @@ export const TUNING = {
     // Round 1: [pick, times that], a straight line in between. A team with one of the first picks has several callers and gives less away: the
     // real deals for picks 1 to 5 run from 0.94 to 1.18 of the chart (p10 to p75 of 12 trades since 2011).
     slackTop: [[1, 0.2], [5, 0.4], [10, 1]],
-    vetRate: [0.04, 0.04, 0.025, 0.015, 0, 0, 0],  // chance per pick of a veteran-for-pick look, by round (estimated)
+    // Chance per pick of a veteran-for-pick look, by round, from the 32 real draft-day trades with a veteran since 2011 (2 a draft): two for
+    // a first-round pick, most for a pick on day 3 (median pick 175).
+    vetRate: [0.02, 0.004, 0.017, 0.03, 0.028, 0.02, 0.026],
+    vetMost: [1.35, 1.35, 2, 3, 6, 10, 20],   // how much better than the pick his role may look, by round (estimated)
+    // What his position is worth: the pay of its ten best paid players against the receivers', 1 at most (computed, contracts of 2026)
+    vetPos: [['QB', 1], ['EDGE', 1], ['WR', 1], ['DT', 0.87], ['CB', 0.81], ['OT', 0.76], ['IOL', 0.63], ['S', 0.56], ['RB', 0.5], ['LB', 0.48], ['TE', 0.45]],
     callRate: [0.6, 0.5, 0.45, 0.35, 0.35, 0.3, 0.3], // chance an interested AI team calls you, by round (estimated)
     // Chance a team shopping its pick rings you: it calls a few teams, mostly ones close behind it. By round, for the
     // average distance (estimated; about 8 calls in the first 100 picks, where every such team used to call).
@@ -407,11 +412,20 @@ export function classRanks(state) {
   return m;
 }
 
-// Class grade: value of players taken against the value of the picks spent, ranked against the other classes.
+// Class grade: the value of the players taken against the value of the picks spent, plus what the team won or lost in trades as a share of
+// the picks it started with (`trades` and `held`, points on the chart of real trades, 2028 picks and veterans too), ranked against the
+// other classes.
 export function classGrades(state) {
-  const rank = classRanks(state);
+  const rank = classRanks(state), worth = x => assetValue(state, '_market', x), sum = list => list.reduce((n, x) => n + worth(x), 0);
   const out = {};
-  for (const t of state.teamIds) out[t] = { picks: [], surplus: 0, spent: 0 };
+  for (const t of state.teamIds) out[t] = { picks: [], surplus: 0, spent: 0, trades: 0, held: 0 };
+  state.picks.forEach((p, k) => { out[p.owner].held += worth(k); });
+  for (const t of state.tradeLog) {
+    const net = sum(t.gotAssets) - sum(t.gaveAssets), now = sum(t.gotAssets.filter(isCurrent)) - sum(t.gaveAssets.filter(isCurrent));
+    out[t.buyer].trades += net; out[t.seller].trades -= net;
+    out[t.buyer].held -= now; out[t.seller].held += now;
+  }
+  const floor = 0.2 * sum([...state.picks.keys()]) / state.teamIds.length;      // a team that started with next to nothing
   for (const p of state.picks) {
     if (p.player == null) continue;
     const got = state.value(rank.get(p.player)), cost = state.value(p.overall);
@@ -420,16 +434,13 @@ export function classGrades(state) {
     o.surplus += got - cost;
     o.spent += cost;
   }
-  const scores = state.teamIds.map(t => out[t].spent ? out[t].surplus / out[t].spent : 0).sort((a, b) => a - b);
+  for (const o of Object.values(out)) o.score = (o.spent ? o.surplus / o.spent : 0) + o.trades / Math.max(o.held, floor);
+  const scores = state.teamIds.map(t => out[t].score).sort((a, b) => a - b);
   const letter = x => {
     const q = scores.filter(s => s <= x).length / scores.length;
     return q > 0.9 ? 'A' : q > 0.75 ? 'B+' : q > 0.55 ? 'B' : q > 0.35 ? 'C+' : q > 0.15 ? 'C' : 'D';
   };
-  for (const t of state.teamIds) {
-    const o = out[t];
-    o.score = o.spent ? o.surplus / o.spent : 0;
-    o.grade = letter(o.score);
-  }
+  for (const t of state.teamIds) out[t].grade = letter(out[t].score);
   return out;
 }
 

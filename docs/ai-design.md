@@ -118,7 +118,8 @@ Picked by Claude, confirm later: the thirteen parts; the top eight players per p
 - A buyer moves up when the player it wants will probably be gone by its own pick. It pays at most what it expects to gain, times a round factor fitted to real counts (teams overrate the right to choose; Massey and Thaler 2013).
 - The seller asks the chart gap, plus more if it loves its player, or less if its tier is deep.
 - Most deals that would work still don't happen. The chance per round, and per pick in round 1, is set so that the counts match real drafts.
-- Veterans are traded for picks about twice a draft. A team's own quarterback only goes after it took a new one in round 1, as in Arizona in 2019.
+- Veterans are traded for picks about twice a draft. The pick on the clock is the price, so most go on day 3, as in real drafts: the 32 real ones on draft days since 2011 went for pick 175 in the middle, only two for a first. Only players in the last year of their contract are on offer (a deal that ends in 2026 makes him a free agent before the draft). Test drafts (computed, 100): 1.8 a draft, 16 chart points in the middle (about pick 160), 2 in 100 drafts for a first. A team's own quarterback only goes after it took a new one in round 1, as in Arizona in 2019.
+- The class grade adds what a team won or lost in trades to what it got for its picks. Before, a team that gave the first pick away for pick 110 could still get an A.
 - Your offers (`offers.js`) get the same judgement, plus:
   - counteroffers and plain reasons;
   - a memory of lowballs: three in a round and that team stops taking calls;

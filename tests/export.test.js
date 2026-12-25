@@ -59,6 +59,15 @@ test('export: stat rows carry the conference of that season, and every stat is e
   assert.equal(list.rows[0].length, list.cols.length);
   for (const c of groups.rec.cols) assert.ok(about.rows.some(r => r[0] === c[2] && r[1].length > 12 && /PFF/.test(r[2])), c[2]);
 });
+test('export: per game and the 2027 board, as on the screen', () => {
+  const rows = [{ id: 5, team: 4, pos: 'WR', g: 12, season: 2026, lg: 'fbs', v: { grade: 80.1, tgt: 90, rec: 60, yds: 900, routes: 400, yprr: 2.25 } }];
+  const [list, about] = statsFile(T, 'rec', rows, [], { at: () => 14, per: true }), row = Object.fromEntries(headings(list).map((k, i) => [k, list.rows[0][i]]));
+  assert.deepEqual([row['Yards per game'], row['Targets per game'], row['PFF receiving grade'], row['Yards per route run'], row['2027 board'], row.Games], [75, 7.5, 80.1, 2.25, 14, 12]);
+  assert.ok(about.rows.some(r => r[0] === '2027 board' && r[2] === 'Estimated') && about.rows.some(r => /^Yards/.test(r[0])));
+  const [players] = playersFile(T, [p], [], null, () => null);
+  assert.equal(players.rows[0][headings(players).indexOf('2027 board')], null);
+  assert.equal(players.rows[0].length, players.cols.length);
+});
 test('export: a history has a sheet of seasons with career rows and a sheet of games', () => {
   const season = (lg, y, team, s, w, extra = {}) => ({ lg, season: y, line: { t: [team], pos: 'WR', g: 10, s: { rec: s }, w, ...extra } });
   const seasons = [season('nfl', 2026, 7, [70, 50, 30, 400, 300, 1.33]), season('fbs', 2025, 1, [80, 100, 70, 1000, 400, 2.5], [[1, 1, 4, 1, '2025-08-30', 21, 14, { rec: [9, 120] }], [2, 1, null, null, null, null, null, { rec: [3, 11] }]]),

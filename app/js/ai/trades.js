@@ -125,11 +125,11 @@ export function tryMarket(state) {
   return null;
 }
 
-// Veteran-for-pick trades (about 2 a year, 2018-2025). The team on the clock gives this pick for a starter at a position it needs, from a
-// team that doesn't need him as much: it has his replacement in mind or can't pay him next year. A team's own quarterback stays, unless it
-// took a new one in round 1 of this draft (as Arizona did with Josh Rosen in 2019).
-// The veteran's value is estimated: the market value of the pick his role, age and pedigree are worth, less a bit
-// for his contract.
+// Veteran-for-pick trades (2 a draft: 32 on draft days since 2011, half of them for a pick after 175, two for a first). The team on the
+// clock gives this pick for a player at a position it needs, from a team that doesn't need him as much: it has his replacement in mind or
+// can't pay him next year. A team's own quarterback stays, unless it took a new one in round 1 of this draft (as Arizona did with Josh Rosen
+// in 2019). The pick on the clock is the price. The veteran's value is estimated: the market value of the pick his role, age and pedigree are
+// worth, less for a position that is paid less.
 export function vetValue(v) {
   const slot = 8 + 150 * Math.max(0, 1 - v.snap_share) + 6 * Math.max(0, (v.age ?? 27) - 26) +
     (v.draft_pick == null ? 25 : v.draft_pick <= 32 ? 0 : v.draft_pick <= 100 ? 10 : 25);
@@ -140,7 +140,8 @@ export function tryVeteran(state) {
   const tr = state.tuning;
   if (!tr.vetRate) return false;
   const k = state.next, pk = state.picks[k], s = pk.owner, round = pk.round;
-  if (round > 4 || state.r() >= tr.vetRate[round - 1]) return false;
+  if (state.r() >= tr.vetRate[round - 1]) return false;
+  const worth = state.charts.per._market.chart(pk.overall), pays = Object.fromEntries(tr.vetPos);
   const needs = Object.keys(state.T[s].need).filter(g => !['K', 'P', 'LS'].includes(g)).map(g => [g, needOf(state.C, state.T[s], g, round)]).filter(([, x]) => x > 0);
   const year = state.year;
   const replaced = v => state.picks.some(p => p.round === 1 && p.owner === v && p.player != null && state.P[p.player].group === 'QB');
@@ -150,11 +151,12 @@ export function tryVeteran(state) {
     const st = state.teams.teams[v].needs?.[g]?.starters ?? [];
     if (g === 'QB' ? !replaced(v) : needOf(state.C, state.T[v], g, round) > 0) continue;        // the other team needs him too
     for (const p of st) {
-      if (state.vetsMoved?.has(p.name) || p.age == null || p.age < 24 || p.age > 30 || (p.snap_share ?? 0) < 0.55) continue;
-      if (p.contract_end != null && p.contract_end > year) continue;   // only players due a new deal
-      const slot = vetValue(p);
-      const val = 0.8 * state.charts.per._market.chart(slot);
-      offers.push({ v, p, g, val, pull: val * need });
+      if (state.vetsMoved?.has(p.name) || p.age == null || p.age < 23 || p.age > 32 || (p.snap_share ?? 0) < 0.2) continue;
+      if (p.contract_end !== year) continue;   // in the last year of his deal: after it he is a free agent, not theirs to trade
+      // The pick on the clock is the price. On day 3 a part-time player or a starter his team won't pay goes for far less than his role says.
+      const val = 0.8 * (pays[g] ?? 1) * state.charts.per._market.chart(vetValue(p));
+      if (val < 0.8 * worth || val > tr.vetMost[round - 1] * worth) continue;
+      offers.push({ v, p, g, val: Math.min(val, 0.98 * worth), pull: need });
     }
   }
   if (!offers.length) return false;
@@ -167,7 +169,7 @@ export function tryVeteran(state) {
   const buyerCap = best.val * 1.3 - ps;
   if (buyerCap < 0) return false;
   const pkg = findPackage(state, { payer: s, payee: best.v, need: sellerNeed, cap: buyerCap,
-    payerAssets: spareAssets(state, s, k, { current: 4, future: 2 }), payeeAssets: picksOf(state, best.v, k + 1).slice(-4), backOnly: true });
+    payerAssets: [], payeeAssets: picksOf(state, best.v, k + 1).slice(-4), backOnly: true });
   if (!pkg) return false;
   const asset = { player: best.p.name, group: g, from: best.v, value: best.val };
   (state.vetsMoved ??= new Set()).add(best.p.name);
@@ -177,8 +179,8 @@ export function tryVeteran(state) {
   if (g === 'QB') for (const r of Object.keys(state.T[s].qb)) state.T[s].qb[r] -= 2;
   else {
     for (let n = 0; n < sn.length; n++) sn[n] *= 0.5;
-    vn[NEED_FEATURES.indexOf('snap')] -= 1;
-    vn[NEED_FEATURES.indexOf('open')] += 1;
+    vn[NEED_FEATURES.indexOf('snap')] -= best.p.snap_share;
+    vn[NEED_FEATURES.indexOf('open')] += best.p.snap_share;
   }
   delete state.base[s]; delete state.base[best.v];
   invalidate(state, [s, best.v]);

@@ -5,7 +5,7 @@
 //   loadTracker()            {meta, index, byId, links} or null when there is no data (asked for once)
 //   history(rec)             every season of one player, newest first (see seasonLine)
 //   leaders(group, picks)    leaderboard rows for a stat group over [{lg, season}]
-//   search(index, opts, teams) / applyFilters(rows, conds) / totals(...)  pure, tested in tests/tracker.test.js
+//   search(index, opts, teams, then) / applyFilters(rows, conds) / totals(...)  pure, tested in tests/tracker.test.js
 //   whereTest(teams, opts) / conferences(T, lgs, season)  team and conference filters, by the season he played there
 import { norm, words } from './names.js';
 import { isApp } from './platform.js';
@@ -178,7 +178,8 @@ export function conferences(T, lgs, season = '') {
 // ---------- pure logic ----------
 // Every word must start a word of the name, or (after at least one name word) of a school, NFL team or position.
 // Level, season, team and conference must all fit the same season of his. teams: meta.teams, for the last two.
-export function search(index, { q = '', pos = '', level = '', season = '', school = '', conf = '' } = {}, teams = null) {
+// then(a, b): the order of players who match equally well, most snaps first when left out.
+export function search(index, { q = '', pos = '', level = '', season = '', school = '', conf = '' } = {}, teams = null, then = (a, b) => b.snaps - a.snaps) {
   const toks = words(q), out = [];
   const year = +season || 0, whole = toks.join(' '), lgs = LGS[level], there = whereTest(teams, { school, conf });
   const played = p => lgs.some(lg => p[lg === 'nfl' ? 'pro' : lg].some(y => (!year || y === year) && (!there || teamsIn(p, lg, y).some(f => there(lg, f, y)))));
@@ -190,7 +191,7 @@ export function search(index, { q = '', pos = '', level = '', season = '', schoo
       const words = p.n.split(' ');
       const inName = toks.filter(t => words.some(w => w.startsWith(t))).length;
       if (p.n === whole) sc = 0;
-      else if (p.n.startsWith(whole)) sc = 1;
+      else if (toks.length > 1 && p.n.startsWith(whole)) sc = 1;      // one word alone is a last name as often as a first name
       else if (inName === toks.length) sc = 2;
       else if (inName) {
         const rest = `${norm(p.schools.join(' '))} ${norm(p.nflName)} ${norm(posLabel(p.pos))}`.split(' ');
@@ -200,18 +201,21 @@ export function search(index, { q = '', pos = '', level = '', season = '', schoo
     }
     out.push([sc, p]);
   }
-  return out.sort((a, b) => a[0] - b[0] || b[1].snaps - a[1].snaps).map(x => x[1]);
+  return out.sort((a, b) => a[0] - b[0] || then(a[1], b[1])).map(x => x[1]);
 }
 
-// conds: [{key, op: 'min'|'max', value}] - a blank value is ignored; a player without the stat never passes
+// One stat of a leaderboard row, as it is or per game
+export const statOf = (r, key, per = false) => (per && r.v[key] != null ? (r.g ? r.v[key] / r.g : null) : r.v[key]);
+
+// conds: [{key, op: 'min'|'max', value, per}] - a blank value is ignored; a player without the stat never passes. per: the value is per game
 export function applyFilters(rows, conds, pos = '') {
   const cs = conds.filter(c => c.value !== '' && c.value != null && !Number.isNaN(+c.value));
-  return rows.filter(r => (!pos || r.pos === pos) && cs.every(c => r.v[c.key] != null && (c.op === 'max' ? r.v[c.key] <= +c.value : r.v[c.key] >= +c.value)));
+  return rows.filter(r => (!pos || r.pos === pos) && cs.every(c => { const v = statOf(r, c.key, c.per); return v != null && (c.op === 'max' ? v <= +c.value : v >= +c.value); }));
 }
 
-export function sortRows(rows, key, dir = -1) {
+export function sortRows(rows, key, dir = -1, per = false) {
   return rows.slice().sort((a, b) => {
-    const x = a.v[key], y = b.v[key];
+    const x = statOf(a, key, per), y = statOf(b, key, per);
     if (x == null || y == null) return x == null && y == null ? 0 : x == null ? 1 : -1;
     return (x - y) * dir;
   });

@@ -5,7 +5,7 @@ import { h, toast } from './dom.js';
 import { logo, teamArt, lightPair, roomColors } from './art.js';
 import { face } from './face.js';
 import { pill, src, seg } from './parts.js';
-import { ordinal, date } from './fmt.js';
+import { ordinal, date, num } from './fmt.js';
 import { img as platformImg, saveFile, photos } from '../platform.js';
 import { classGrades, classRanks, udfaRush } from '../draft.js';
 import { tradeRow, miniRow, nick, EXPORT_TITLE } from './draft-parts.js';
@@ -50,8 +50,8 @@ export function recapView(el, D, S, { onAgain, onNew, onExport }) {
     return h`<div class="dr-yours">
       <p class="label">Your class</p>
       <h2 class="wide" data-tip="class grade">${g.grade}<small> ${ordinal(place.get(t))} of 32</small></h2>
-      <p class="muted">${g.picks.length} pick${g.picks.length === 1 ? '' : 's'}.${best && best.d > 0 ? ` Best value: ${D.prospects[best.p.player].name} at pick ${best.p.overall}, ${best.d} spots after his class rank.` : ''}</p>
-      <p class="note">The grade weighs the value of the players taken (by class rank) against the value of the picks spent, ranked against the other 31 classes. ${src('computed', 'Value chart from career AV per pick, 2000-2019')} A quick read, not a forecast.</p>
+      <p class="muted">${g.picks.length} pick${g.picks.length === 1 ? '' : 's'}.${best && best.d > 0 ? ` Best value: ${D.prospects[best.p.player].name} at pick ${best.p.overall}, ${best.d} spots after his class rank.` : ''}${Math.abs(g.trades) >= 1 ? h` Your trades: <b data-tip="trade balance">${g.trades > 0 ? '+' : '–'}${num(Math.abs(Math.round(g.trades)))} points</b>.` : ''}</p>
+      <p class="note">The grade weighs the value of the players taken (by class rank) against the value of the picks spent, and adds what you won or lost in trades. It is ranked against the other 31 classes. ${src('computed', 'Value chart from career AV per pick, 2000-2019')} A quick read, not a forecast.</p>
       <div class="dr-row"><button type="button" class="btn primary" data-act="save">Save image</button>${exportBtn}<button type="button" class="btn glass" data-act="again">Run it back</button><button type="button" class="btn glass" data-act="new">New draft</button></div>
       <p class="note">Run it back starts a new draft with the same teams and options and a new seed. The export is an Excel file: every pick and trade with what each team weighed, and a column for your notes.</p>
     </div>`;
