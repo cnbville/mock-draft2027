@@ -9,7 +9,7 @@
 // ("he's a top-10 player to us"). A pick's situational value is what the team expects to get with it: its top
 // player if he lasts, else the next one, with the chance each is gone taken from the other teams' own boards.
 
-import { needOf, topOf } from './model.js';
+import { needOf, topPull } from './model.js';
 
 const DEFAULT_MARKET = { a: 0.079023, b: 0.784641, future_factor: 0.4671, top: 0.31, top_fade: 4 };
 
@@ -175,12 +175,13 @@ export function odds(state) {
   const N = snap.cands.length;
   const cum = new Float64Array((to - k + 1) * N);      // row m - k: summed log-survival of each candidate from pick k to pick m
   const p = new Float64Array(N);                       // this pick's odds
-  const order = [];
+  const order = [], before = { ...state.firstPick };
   const gone = new Uint8Array(N);
   for (let m = k; m < to; m++) {
     const pk = state.picks[m];
-    // Quarterbacks: the pull of the very top fades from pick to pick.
-    const fade = snap.round === 1 ? state.qbTop * ((pk.round === 1 ? topOf(pk.overall) : 0) - topOf(state.picks[k].overall)) : 0;
+    // Quarterbacks: the pull of the very top fades from pick to pick, and a team that has passed on them holds back (model.js, topPull).
+    const fade = snap.round === 1 ? (pk.round === 1 ? topPull(state, pk.owner, pk.overall, before[pk.owner]) : 0) - topPull(state, pk.owner, state.picks[k].overall) : 0;
+    before[pk.owner] ??= pk.overall;
     const tg = pk.target;
     let best = null;
     p.fill(0);

@@ -29,6 +29,14 @@ export const SLOT_ROUND = [1, 2, 3, 5, 6];
 // Quarterbacks go at the very top far more often than late in round 1: in the six drafts the weights come from, 13 of the 30 picks from 1 to 5
 // were quarterbacks and 2 of the 102 from 16 on. 1 at the first pick, 0 at the 32nd and after.
 export const topOf = overall => Math.max(0, 1 - Math.log(overall ?? 32) / Math.log(32));
+// That is for a team's first pick. With the next one it has already passed on every quarterback still there, and at the top that means it wants
+// none of them: the 15 teams since 2006 that passed with their first pick and had another by 18 took none with it, where their need alone said
+// 2.9. From 19 on it means nothing: 7 took one there, where their need said 5.1 (computed; the size is estimated). It takes a few picks in
+// between: who picks twice in a row passes on nobody. first: the number of the team's first pick of this draft, once it has made it.
+const QB_PASSED = -2.5;
+const passedOf = (overall, first) => QB_PASSED * clip((20 - overall) / 4, 0, 1) * clip((overall - first - 1) / 4, 0, 1);
+// What the top of round 1 does to a team's score for the quarterbacks: a pull before its first pick, a no after it.
+export const topPull = (state, team, overall, first = state.firstPick[team]) => (first == null ? state.qbTop * topOf(overall) : state.teamTaken[team].QB ? 0 : state.qbAgain * passedOf(overall, first));
 
 // The feature list. Names are stable: ai_model.json stores weights by name.
 export function featureNames() {
@@ -155,7 +163,7 @@ export function compile(model) {
 }
 
 // Sparse feature vector for team T and player facts P at a pick. `dyn` holds the pick's situation:
-// round, the pick's number (overall), how many players of this group the team already took, the run (players of this group in the last 8
+// round, the pick's number (overall) and that of the team's first one, once made (first), how many players of this group the team already took, the run (players of this group in the last 8
 // picks) and his rank within his group among the players still available.
 export function features(C, T, P, dyn, out = []) {
   out.length = 0;
@@ -171,7 +179,7 @@ export function features(C, T, P, dyn, out = []) {
   put(A.run[b], dyn.run);
   put(A.scarce[b], Math.log(dyn.groupRank));
   out.push(A.pos[n][b], 1);
-  if (dyn.round === 1) { put(A.talent1, P.talent); out.push(A.pos1[n], 1); if (g === 'QB') push('pos|QB|top', topOf(dyn.overall)); }
+  if (dyn.round === 1) { put(A.talent1, P.talent); out.push(A.pos1[n], 1); if (g === 'QB') dyn.first == null ? push('pos|QB|top', topOf(dyn.overall)) : dyn.taken || put(A.again[n], passedOf(dyn.overall, dyn.first)); }
   if (g === 'QB') push(`qb|${qbRound(dyn.round)}`, T.qb[qbRound(dyn.round)]);
   const nd = T.need[g];
   if (nd) for (let f = 0; f < NEED_FEATURES.length; f++) if (nd[f]) out.push(A.need[f][b], nd[f]);

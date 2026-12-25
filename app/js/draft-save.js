@@ -62,6 +62,7 @@ export function unpack(D0, saved, reasons = []) {
     S.taken.set(p.player, k);
     S.declared[p.player] = true;
     had[g] = (had[g] ?? 0) + 1;
+    S.firstPick[p.owner] ??= p.overall;
   });
   for (const [t, x] of Object.entries(saved.needs)) {
     if (!S.T[t]) continue;

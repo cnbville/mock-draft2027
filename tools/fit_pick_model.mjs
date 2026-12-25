@@ -54,7 +54,7 @@ export function situations(D, model, C, maxPick = MAX_PICK[D.year] ?? Infinity) 
   const byPick = new Map(D.prospects.map((p, i) => [p.real_pick, i]).filter(([k]) => k != null));
   const order = P.map((_, i) => i).sort((a, b) => P[b].talent - P[a].talent);
   const taken = new Set();
-  const teamTaken = {};
+  const teamTaken = {}, first = {};
   const recent = [];
   const out = [];
   for (const pk of D.picks) {
@@ -74,10 +74,11 @@ export function situations(D, model, C, maxPick = MAX_PICK[D.year] ?? Infinity) 
       const list = [...cand];
       const tk = teamTaken[team] ?? {};
       const fs_ = list.map(i => features(C, T[team], P[i], {
-        round: pk.round, overall: pk.overall, taken: tk[P[i].group] ?? 0, run: Math.min(4, recent.filter(g => g === P[i].group).length),
+        round: pk.round, overall: pk.overall, first: first[team], taken: tk[P[i].group] ?? 0, run: Math.min(4, recent.filter(g => g === P[i].group).length),
         groupRank: grank.get(i) }, []));
       out.push({ f: fs_, y: list.indexOf(real), year: D.year, pick: pk.overall, team, round: pk.round });
     }
+    first[team] ??= pk.overall;
     if (real != null) {
       taken.add(real);
       const g = P[real].group;

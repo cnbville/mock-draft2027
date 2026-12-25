@@ -24,6 +24,7 @@ const PLAIN = {
   'noise.varianceScale': 'Noise: variance scale',
   'noise.scale': 'Noise: overall size against the fitted model',
   'noise.day': 'Noise on the day, by round (against round 1)',
+  again: 'How much what a team already took at a position counts against another player there (1 = as fitted)',
   'plan.window': 'A team weighs its next pick too when it is at most this many picks away',
   'plan.share': 'How much that next pick counts (1 = as much as this one)',
   'grades.league': 'Class grades: how much the league\'s own view of a player counts next to the public board',

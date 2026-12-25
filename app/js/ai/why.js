@@ -12,7 +12,7 @@ export const PARTS = [
   ['scheme', 'Scheme', 'How his size and speed fit what the team runs.'],
   ['gm', 'GM', 'What the team\'s draft lead tends to take: positions, testing, age, size, big schools, Senior Bowl players.'],
   ['player', 'The player', 'Testing, size, class, level, all-star games and reported injuries or trouble.'],
-  ['now', 'So far', 'What happened in this draft: a run on his position, better players at his position still there, and what the team already took.'],
+  ['now', 'So far', 'What happened in this draft: a run on his position, better players at his position still there, and what the team already took. In round 1 also that it has passed on a quarterback.'],
   ['wait', 'Can wait', 'Only when the team picks again within 24 picks: what it saves by waiting, if he would probably still be there. So the one who won\'t last goes first.'],
   ['league', 'League view', 'Random, drawn once per draft for each player: how all teams together see him compared with the boards.'],
   ['scouts', 'Own scouts', 'Random, drawn once per draft for each player and team: how this team sees him compared with the league.'],
@@ -25,7 +25,7 @@ const KIND = { talent: 'board', new_gm_talent: 'board', model_gap: 'model', offb
 export function parts(state, team, i, round, groupRank, wait = 0, luck = 0) {
   const P = state.P[i], C = state.C, out = Object.fromEntries(PARTS.map(([k]) => [k, 0]));
   const run = Math.min(4, state.recent.filter(g => g === P.group).length);
-  const f = features(C, state.T[team], P, { round: SLOT_ROUND[slotOf(round)], overall: state.picks[state.next]?.overall, taken: state.teamTaken[team][P.group] ?? 0, run, groupRank }, []);
+  const f = features(C, state.T[team], P, { round: SLOT_ROUND[slotOf(round)], overall: state.picks[state.next]?.overall, first: state.firstPick[team], taken: state.teamTaken[team][P.group] ?? 0, run, groupRank }, []);
   for (let n = 0; n < f.length; n += 2) out[KIND[C.names[f[n]].split('|')[0]] ?? 'player'] += C.w[f[n]] * f[n + 1];
   out.wait = wait;
   out.league = state.shared[i];

@@ -2,19 +2,22 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as D from '../app/js/draft.js';
-import { playerFacts } from '../app/js/ai/model.js';
+import { playerFacts, topPull } from '../app/js/ai/model.js';
 import { waiting } from '../app/js/ai/market.js';
+import { parts } from '../app/js/ai/why.js';
 import { prospects, teams, chart, model, market, draft } from './draft-data.js';
 
 test('players behind the first 300 of the class go about as often as in real drafts, nearly all of them late', () => {
   // The drafts of 2020 and 2023 to 2026: 28 picks a year from behind the first 300 names of the last boards, 1.2 of them in the first 150
   // picks (computed). Kickers, punters and long snappers: 4.3 a year since 2010, one kicker in rounds 1 and 2 (computed).
-  let deep = 0, early = 0, special = 0;
+  // The same position twice among a team's first six picks: 62% in the drafts of 2017 to 2026 (computed).
+  let deep = 0, early = 0, special = 0, teamsOfSix = 0, twice = 0;
   const N = 12;
   for (let s = 0; s < N; s++) {
     const st = draft({ seed: 50 + s * 13 });
     D.advance(st, { stopAtUser: false });
-    const rank = D.classRanks(st);
+    const rank = D.classRanks(st), by = Object.groupBy(st.picks, p => p.owner);
+    for (const l of Object.values(by)) if (l.length >= 6) { teamsOfSix++; if (new Set(l.slice(0, 6).map(p => prospects[p.player].group)).size < 6) twice++; }
     for (const p of st.picks) {
       if (rank.get(p.player) > 300) { deep++; if (p.overall <= 150) early++; }
       if (['K', 'P', 'LS'].includes(prospects[p.player].group)) { special++; assert.ok(p.overall > 40, `a specialist at No. ${p.overall}`); }
@@ -22,6 +25,7 @@ test('players behind the first 300 of the class go about as often as in real dra
   }
   assert.ok(deep / N > 18 && deep / N < 42, `${deep / N} picks from behind the first 300`);
   assert.ok(early / N < 4, `${early / N} of them in the first 150 picks`);
+  assert.ok(twice / teamsOfSix > 0.5 && twice / teamsOfSix < 0.72, `${twice / teamsOfSix} of the teams took a position twice`);
   assert.ok(special / N > 2 && special / N < 7, `${special / N} specialists`);
 });
 
@@ -81,6 +85,22 @@ test('quarterbacks: nobody takes two in round 1, and a team trades its own only 
   const want = t => teams.teams[t].needs.QB.odds.r1;
   for (const [t, x] of Object.entries(teams.teams)) assert.ok(Number.isFinite(x.needs.QB.odds.r1) && Number.isFinite(x.needs.QB.odds.r2) && Number.isFinite(x.needs.QB.odds.late), t);
   assert.ok(want('NYJ') > 1 && want('SEA') < want('NYJ') - 2 && want('BUF') < -1);
+});
+
+test('a team that passed on the quarterbacks at the top holds back until the end of round 1', () => {
+  const st = draft({ noise: false }), t = st.picks[3].owner, at = (first, overall) => { st.firstPick[t] = first; return topPull(st, t, overall); };
+  assert.ok(at(undefined, 1) > at(undefined, 10) && at(undefined, 10) > 0);
+  assert.ok(at(4, 10) < -2 && at(4, 18) < 0 && at(4, 18) > at(4, 10));
+  assert.deepEqual([at(4, 22), at(10, 11)].map(Math.abs), [0, 0]);       // late in the round it means nothing, and neither does the very next pick
+  st.teamTaken[t].QB = 1;
+  assert.equal(at(4, 10), 0);
+  delete st.teamTaken[t].QB; delete st.firstPick[t];
+  // The parts of a score add up to it, also after a pass
+  D.advance(st, { stopAtUser: false, until: 3 });
+  const i = D.candidates(st).find(({ i }) => st.P[i].group === 'QB').i, first = D.utility(st, t, i, 1, 1, 10), sum = () => Object.values(parts(st, t, i, 1, 1)).reduce((a, b) => a + b, 0);
+  st.firstPick[t] = 4; st.picks[3] = { ...st.picks[3], overall: 10 };
+  assert.ok(D.utility(st, t, i, 1, 1, 10) < first - 2);
+  assert.ok(Math.abs(D.utility(st, t, i, 1, 1, 10) - sum()) < 1e-9);
 });
 
 test('two picks close together: who won\'t last goes first, and a quarterback never waits', () => {

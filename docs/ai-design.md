@@ -43,7 +43,7 @@ How often teams took a quarterback in round 1, and what the study says for draft
 
 Paid like the face of the team: a second contract with 13% of the cap a year and three seasons to go, or 16% and two, or 20% and one (estimated). That covers Jalen Hurts (23% through 2028): Philadelphia took a quarterback in round 1 in 27% of 150 test drafts before, and in none now, while 8 expert mock drafts of December 2026 never had one there.
 
-The last line is new since 2026-12-25. Before, Washington, Houston, Denver and Carolina each took another quarterback in round 1 in 9 to 12% of the 2027 test drafts, next to Jayden Daniels, C.J. Stroud, Bo Nix and Bryce Young. Now it is 1 to 5%. A new first-rounder also counts for more the higher he went: none of the 61 teams with a top-five pick from the last two drafts took another. How far a team got in the playoffs adds nothing to that (tried).
+The last line is new since 2026-12-25. Before, Washington, Houston, Denver and Carolina each took another quarterback in round 1 in 9 to 12% of the 2027 test drafts, next to Jayden Daniels, C.J. Stroud, Bo Nix and Bryce Young. Now it is 2 to 6%. A new first-rounder also counts for more the higher he went: none of the 61 teams with a top-five pick from the last two drafts took another. How far a team got in the playoffs adds nothing to that (tried).
 
 Error (log loss) 0.206, against 0.312 with one chance for all. In test drafts of 2024 to 2026 the error per team went from 0.253 to 0.160.
 
@@ -51,12 +51,12 @@ Raichel's examples in 200 test drafts of 2027 (free version, computed):
 
 | | Before | Now |
 |---|---|---|
-| Arch Manning, middle pick | 3 | 38 |
+| Arch Manning, middle pick | 3 | 35 |
 | Drew Mestemaker, middle pick | 7 | 1 |
-| Jets take their quarterback with their first pick / later in round 1 | 31% / 40% | 88% / 11% |
-| Seattle takes a quarterback in round 1 | 21% | 4% |
+| Jets take their quarterback with their first pick / later in round 1 | 31% / 40% | 89% / 3% |
+| Seattle takes a quarterback in round 1 | 21% | 5% |
 | Running backs before pick 28 | 1.3 | 0.9 |
-| Will Heldt / Yhonzae Pierre, middle pick | 27 / 22 | 30 / 32 |
+| Will Heldt / Yhonzae Pierre, middle pick | 27 / 22 | 31 / 31 |
 
 Heldt and Pierre go later than before because the December boards have them later (39th and 36th together). "Now" is the version of 2026-12-25.
 
@@ -65,21 +65,23 @@ Reading whole test drafts showed more that was off, all fixed the same day:
 - **Trades moved one to three spots.** Real ones go further, so teams don't call for next to nothing (`effort`) and value the right to choose more (`overconfidence`).
 - **Two quarterbacks in round 1** went to one team in 28% of the 2027 drafts. None of the 91 teams that took one there since 1994 took another before round 4 (`QB_AGAIN` in `app/js/ai/model.js`).
 - **One veteran** (tight end AJ Barner) was traded in 19% of the drafts. The team on the clock now picks among all positions it needs.
+- **Passing on the quarterbacks at 4 and taking one at 10** happened to the Jets in 10% of the 2027 drafts, now in 1%. Since 2006, 15 teams passed on a quarterback with their first pick and picked again by No. 18. None took one there, where their need alone said 2.9. From 19 on a pass means nothing: 7 took one, their need said 5.1 (computed). So a team holds back until about pick 19 (`topPull` in `app/js/ai/model.js`, the size is estimated).
+- **Teams spread their picks too evenly.** Of the teams with three picks in the first 100, 13% took a position twice in the drafts of 2017 to 2026 and 7% in test drafts. With their first six picks it was 62% and 50%. Now 11 to 13% and 60 to 62% (`TUNING.again`).
 
 Round 1 trades per draft, by the pick that moved (computed; real: the 84 without players, 2011 to 2026):
 
 | Pick | 1 | 2-5 | 6-10 | 11-20 | 21-32 | All |
 |---|---|---|---|---|---|---|
 | Real | 0 | 0.4 | 1.0 | 1.1 | 2.7 | 5.3 |
-| Test drafts 2024-2026 | 0.02 | 0.4 | 1.3 | 1.4 | 3.1 | 6.3 |
+| Test drafts 2024-2026 | 0.02 | 0.4 | 1.3 | 1.4 | 3.2 | 6.4 |
 
 How far teams moved, real / test: 1 spot 13 / 8%, 2-3 23 / 25%, 4-6 27 / 33%, 7-10 21 / 21%, 11-15 6 / 10%, 16 or more 10 / 4%.
 
 The screens show the AI's own needs since then: how likely the roster makes a team to take the position in rounds 1 and 2, against an average team.
 
-Against four public mocks from December ([SI](https://www.si.com/nfl/2027-nfl-mock-draft-four-quarterbacks-selected-first-11-picks), [A to Z Sports](https://atozsports.com/nfl-draft/2027-nfl-mock-draft-week-14-first-round-dolphins-jets-quarterbacks/), [ESPN](https://abc7news.com/post/2027-nfl-mock-draft-yates-predicts-32-first-round-picks-qb-landing-spots/20168219/), [ClutchPoints](https://clutchpoints.com/nfl/nfl-stories/2027-nfl-mock-draft-ahead-week-16-2026)): they have 4 or 5 quarterbacks in round 1, the AI 4.2. All have one for Miami and the Jets, as the AI mostly does (70% and 95%). The AI has Minnesota (41%) and Philadelphia (40%) higher than they do, and Arizona (19%) lower.
+Against four public mocks from December ([SI](https://www.si.com/nfl/2027-nfl-mock-draft-four-quarterbacks-selected-first-11-picks), [A to Z Sports](https://atozsports.com/nfl-draft/2027-nfl-mock-draft-week-14-first-round-dolphins-jets-quarterbacks/), [ESPN](https://abc7news.com/post/2027-nfl-mock-draft-yates-predicts-32-first-round-picks-qb-landing-spots/20168219/), [ClutchPoints](https://clutchpoints.com/nfl/nfl-stories/2027-nfl-mock-draft-ahead-week-16-2026)): they have 4 or 5 quarterbacks in round 1, the AI 4.3. All have one for Miami and the Jets, as the AI mostly does (82% and 92%). The AI has Minnesota (52%) higher than they do, and Arizona (22%) lower.
 
-Picked by Claude, confirm later: the 24 picks and the full weight in planning, how much each season counts for a quarterback, the round 1 trade settings.
+Picked by Claude, confirm later: the 24 picks and the full weight in planning, how much each season counts for a quarterback, how long a team holds back after passing on one, the round 1 trade settings.
 
 ## Behind the short boards
 The weights come from public boards of 300 names. In fall and winter the boards list 150, so from about pick 120 the teams choose among players only this app ranks (2026-12-24):
@@ -139,21 +141,21 @@ Scored again on 2026-12-25. In brackets: before the changes of 2026-12-24, on th
 
 | Check | Target or real | 2024 | 2025 | 2026 |
 |---|---|---|---|---|
-| R1 players hit, one sim | 27+ | 24.1 (23.8) | 22.1 (22.0) | 24.0 (24.2) |
-| Right team, one sim | | 2.3 (1.5) | 1.8 (1.6) | 2.7 (1.8) |
-| Exact pick, one sim | | 2.6 (1.7) | 2.0 (1.6) | 2.8 (2.4) |
-| Huddle score, one sim | | 28.8 (26.8) | 25.7 (25.2) | 29.3 (27.7) |
+| R1 players hit, one sim | 27+ | 24.0 (23.8) | 22.2 (22.0) | 24.1 (24.2) |
+| Right team, one sim | | 2.4 (1.5) | 1.8 (1.6) | 2.8 (1.8) |
+| Exact pick, one sim | | 2.6 (1.7) | 2.0 (1.6) | 2.7 (2.4) |
+| Huddle score, one sim | | 28.8 (26.8) | 25.8 (25.2) | 29.6 (27.7) |
 | R1 players hit, most likely mock | 27+ | 27 (28) | 23 (24) | 28 (27) |
 | Right team, most likely mock | 5+ | 4 (3) | 4 (3) | 3 (4) |
 | Huddle score, most likely mock | about 40 | 35 (34) | 31 (30) | 34 (35) |
-| Real pick inside the AI's 80% range (R1) | 80% | 97% (88%) | 69% (69%) | 81% (81%) |
-| Trades per draft | real 29 / 35 / 42 | 35.8 (34.5) | 36.8 (35.2) | 35.4 (34.1) |
-| Quarterbacks in round 1 | real 6 / 2 / 2 | 4.7 (4.8) | 2.6 (2.7) | 2.4 (2.3) |
-| QB picks ahead of board, total slots | real 14 / 27 / 25 | 5 (3) | 18 (24) | 30 (27) |
-| Specialists drafted | real 4 / 4 / 3 | 5.7 (4.5) | 4.4 (3.0) | 4.0 (2.6) |
-| IOL in round 1 | real 2 / 3 / 2 | 1.7 (1.8) | 0.5 (0.6) | 1.3 (1.4) |
+| Real pick inside the AI's 80% range (R1) | 80% | 94% (88%) | 72% (69%) | 84% (81%) |
+| Trades per draft | real 29 / 35 / 42 | 36.0 (34.5) | 37.6 (35.2) | 35.3 (34.1) |
+| Quarterbacks in round 1 | real 6 / 2 / 2 | 4.7 (4.8) | 2.6 (2.7) | 2.3 (2.3) |
+| QB picks ahead of board, total slots | real 14 / 27 / 25 | 4 (3) | 19 (24) | 29 (27) |
+| Specialists drafted | real 4 / 4 / 3 | 5.9 (4.5) | 4.3 (3.0) | 4.3 (2.6) |
+| IOL in round 1 | real 2 / 3 / 2 | 1.7 (1.8) | 0.6 (0.6) | 1.2 (1.4) |
 | Reaches of 30+ spots | real 19 / 19 / 24 | 23 (24) | 23 (24) | 26 (28) |
-| Falls of 30+ spots | real 2 / 5 / 4 | 5.7 (5.8) | 6.2 (7.2) | 7.1 (7.4) |
+| Falls of 30+ spots | real 2 / 5 / 4 | 5.7 (5.8) | 6.4 (7.2) | 6.9 (7.4) |
 
 Before the tuning in October, reaches / falls were 28 / 7, 27 / 8 and 30 / 8, and trades 35.9, 37.9 and 33.9 (computed). The table used to say "20+ spots", but the backtest counts 30+ (top-100 picks taken 30+ slots ahead of the board; top-50 players who fell 30+).
 

@@ -57,13 +57,13 @@ Backtest with the test version, 200 simulations each (computed; real number in b
 
 | | 2024 | 2025 | 2026 |
 |---|---|---|---|
-| Round 1 players hit, one sim | 24.8 | 23.3 | 24.5 |
-| Right team, one sim | 2.5 | 1.5 | 2.6 |
-| Quarterbacks in round 1 | 5.0 (6) | 2.5 (2) | 1.9 (2) |
-| Reaches of 30+ spots | 20.0 (19) | 18.9 (19) | 21.0 (24) |
-| Falls of 30+ spots | 3.7 (2) | 3.8 (5) | 3.5 (4) |
-| Trades | 35.5 (29) | 36.7 (35) | 34.1 (42) |
-| Real pick inside the 80% range, round 1 | 81% | 72% | 78% |
+| Round 1 players hit, one sim | 24.8 | 23.3 | 24.3 |
+| Right team, one sim | 2.7 | 1.6 | 2.6 |
+| Quarterbacks in round 1 | 4.9 (6) | 2.5 (2) | 1.8 (2) |
+| Reaches of 30+ spots | 19.9 (19) | 19.2 (19) | 20.9 (24) |
+| Falls of 30+ spots | 3.4 (2) | 3.8 (5) | 3.5 (4) |
+| Trades | 36.2 (29) | 36.8 (35) | 33.9 (42) |
+| Real pick inside the 80% range, round 1 | 84% | 69% | 78% |
 
 - The old AI had 24 to 27 reaches and 6 to 7 falls.
 - The ranges are a bit narrow. More noise fixes that but brings back the extra reaches (25 at 1.3 times the noise), so the setting stays and the app says so.

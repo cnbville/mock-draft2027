@@ -9,7 +9,7 @@
 // happens when the team moving up gains more than the team moving down asks, both ways and in every round.
 // Your offers get the same judgement, plus counteroffers, plain reasons, memory and the clock (app/js/ai/offers.js).
 
-import { GROUPS, compile, features, playerFacts, teamFacts, dot, bucketOf, slotOf, SLOT_ROUND, needOf, teamNeeds, tookTerms, topOf } from './ai/model.js';
+import { GROUPS, compile, features, playerFacts, teamFacts, dot, bucketOf, slotOf, SLOT_ROUND, needOf, teamNeeds, tookTerms, topPull } from './ai/model.js';
 import { makeCharts, futureValue, assetValue, isCurrent, label, waiting } from './ai/market.js';
 import { tryMarket } from './ai/trades.js';
 import { evaluateOffer as evalOffer, executeTrade, makeCalls, callStillGood, CLOCK } from './ai/offers.js';
@@ -26,6 +26,10 @@ export const TUNING = {
   // day: the day's own noise by round, against round 1's. Later rounds' picks spread less than one logit fit says
   // (tuned so 30-slot reaches and falls match real drafts 2020-2026 while round 1's 80% ranges stay near 80%).
   noise: { shared: 0.3, team: 0.3, tail: 4, varianceScale: 0.15, scale: 1, day: [1, 0.5, 0.5, 1, 1, 1, 1] },
+  // How much what a team already took at a position counts, against the fitted weights (no quarterbacks). The day's noise is smaller than the
+  // fit's, so at 1 teams spread their picks too evenly: 7% took the same position twice with their first three (of the first 100), 50% with
+  // their first six. Tuned to the drafts of 2017 to 2026: 13% and 62%.
+  again: 0.75,
   // A team whose next pick is at most `window` picks away weighs the two together (ai/market.js, waiting). share: how much of the next pick
   // counts, 1 = as much as this one (estimated: teams have too few such picks to fit it).
   plan: { window: 24, share: 1 },
@@ -177,6 +181,7 @@ export function newDraft({ prospects, teams, chart, model = DEFAULT_MODEL, marke
   const teamIds = Object.keys(teams.teams);
   const declared = prospects.map(p => allDeclare || r() < p.p_declare);
   const C = compile(model);
+  for (const [name, n] of Object.entries(C.idx)) if (/^(taken|again)\|/.test(name) && name !== 'again|QB') C.w[n] *= TUNING.again;
   // Everybody's place on the public boards among the players who are in this draft: the AI learned from boards made after the deadline.
   // The ones on no board come behind them, further back when more of the listed players entered than expected.
   const place = new Map(prospects.map((_, i) => i).filter(i => declared[i] && prospects[i].consensus_rank != null)
@@ -207,8 +212,8 @@ export function newDraft({ prospects, teams, chart, model = DEFAULT_MODEL, marke
     plan: { ...TUNING.plan, ...(model.plan ?? {}) },
     utilitiesFn: utilities, baseFn: baseUtility, base: {},
     dynW: [0, 1, 2].map(b => ({ run: C.w[C.idx[`run|${b}`]], scarce: C.w[C.idx[`scarce|${b}`]] })),
-    took: Object.fromEntries(GROUPS.map(g => [g, [1, 1, 2, 3, 4, 5, 6, 7].map(round => tookTerms(C, g, round))])), qbTop: C.w[C.idx['pos|QB|top']],
-    teamTaken: Object.fromEntries(teamIds.map(t => [t, {}])), recent: [], tradeLog: [], tradesThisRound: 0, round: 1,
+    took: Object.fromEntries(GROUPS.map(g => [g, [1, 1, 2, 3, 4, 5, 6, 7].map(round => tookTerms(C, g, round))])), qbTop: C.w[C.idx['pos|QB|top']], qbAgain: C.w[C.idx['again|QB']],
+    teamTaken: Object.fromEntries(teamIds.map(t => [t, {}])), firstPick: {}, recent: [], tradeLog: [], tradesThisRound: 0, round: 1,
     future: Object.fromEntries(teamIds.map(t => [t, (teams.teams[t].future_picks ?? []).map(f => ({ ...f, owner: t }))])),
     year: year ?? teams.draft_year ?? 2027, trades: trades && noise, firm: {}, clock: { pick: -1, used: 0 }, calls: [], callLog: [], offerLog: [],
     record: record ? [] : null, luck: null,
@@ -263,7 +268,7 @@ export function utilities(state, team, list, round, overall = state.picks[state.
   // What this moment does to every player of a group: the very top for quarterbacks, the team's own picks, a run on the position
   const now = GROUPS.map(g => {
     const tk = state.teamTaken[team][g] ?? 0, [each, once] = state.took[g][round];
-    return { top: round === 1 && g === 'QB' ? state.qbTop * topOf(overall) : 0, took: tk ? each * tk + once : 0, run: W.run * Math.min(4, state.recent.filter(x => x === g).length) };
+    return { top: round === 1 && g === 'QB' ? topPull(state, team, overall) : 0, took: tk ? each * tk + once : 0, run: W.run * Math.min(4, state.recent.filter(x => x === g).length) };
   });
   return list.map(({ i, gr }) => {
     const x = now[P[i].gi], u = base[i * SLOTS + slot];
@@ -328,6 +333,7 @@ export function makePick(state, i, how = 'ai') {
   state.taken.set(i, state.next);
   const tk = state.teamTaken[pick.owner];
   tk[p.group] = (tk[p.group] ?? 0) + 1;
+  state.firstPick[pick.owner] ??= pick.overall;
   state.recent.push(p.group);
   if (state.recent.length > 8) state.recent.shift();
   state.next++;
