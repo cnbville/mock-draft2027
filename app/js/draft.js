@@ -61,11 +61,18 @@ export const TUNING = {
     assetFuss: 0.4,
     futureShare: 0.35,      // how often the buyer puts next year's picks on the table from the start (24% of the real ones have one; tuned)
     slack: 0.3,             // either side gives a little to get a deal done in minutes (share of the price; tuned)
+    // Round 1: [pick, times that], a straight line in between. A team with one of the first picks has several callers and gives less away: the
+    // real deals for picks 1 to 5 run from 0.94 to 1.18 of the chart (p10 to p75 of 12 trades since 2011).
+    slackTop: [[1, 0.2], [5, 0.4], [10, 1]],
     vetRate: [0.04, 0.04, 0.025, 0.015, 0, 0, 0],  // chance per pick of a veteran-for-pick look, by round (estimated)
     callRate: [0.6, 0.5, 0.45, 0.35, 0.35, 0.3, 0.3], // chance an interested AI team calls you, by round (estimated)
     // Chance a team shopping its pick rings you: it calls a few teams, mostly ones close behind it. By round, for the
     // average distance (estimated; about 8 calls in the first 100 picks, where every such team used to call).
+    // In round 1 also times dealTop, so the first picks are hardly ever on offer.
     shopRate: [0.12, 0.1, 0.08, 0.05, 0.05, 0.05, 0.05],
+    // How far below its price it opens (share of the price), by round: not at all on the first two days, where real prices sit close to the
+    // chart; on day 3 the smallest pick you can add is often worth more than the gap, so there it takes the nearest one.
+    openBelow: [0, 0, 0, 0.3, 0.3, 0.3, 0.3],
     // Your offers only (the AI-to-AI market doesn't use these). Tuned on the offers test for 2020-2023 (every real
     // draft-day trade put to the AI both ways, and 15% short) and checked on 2024-2026.
     // callPremium: when you call to move up, the team wasn't shopping its pick, so it takes no deep-tier discount.

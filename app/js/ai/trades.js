@@ -105,6 +105,7 @@ export function tryMarket(state) {
     const pkg = findPackage(state, {
       payer: d.b, payee: s, need: d.sa.ask, cap: d.bm.max, target,
       payerAssets: spareAssets(state, d.b, d.j), payeeAssets: giveBacks(state, s, d.j), freeFuture: state.r() < tr.futureShare,
+      give: tr.slack * (round === 1 ? onLine(tr.slackTop, pk.overall) : 1),
     });
     if (!pkg) continue;
     // Friction: a workable deal still needs both sides to make the call and agree in time. Teams with more

@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import * as D from '../app/js/draft.js';
 import { featureNames, playerFacts } from '../app/js/ai/model.js';
-import { waiting } from '../app/js/ai/market.js';
+import { waiting, assetValue, pickOfValue } from '../app/js/ai/market.js';
 
 const j = f => JSON.parse(fs.readFileSync(new URL(`../app/data/${f}.json`, import.meta.url)));
 const prospects = j('prospects'), teams = j('teams'), chart = j('value_chart');
@@ -188,6 +188,32 @@ test('round 1 trades: the first pick almost never moves, and teams move up as fa
   // Draft days 2011 to 2026: never, and 64 of 84 trades by four spots or more.
   assert.ok(first <= 3, `${first} of 30`);
   assert.ok(far / n > 0.45, `${far} of ${n} by four spots or more`);
+});
+
+test('the first picks: dearer than the rest of the chart, hardly ever offered to you, and never on the cheap', () => {
+  const st0 = draft({ seed: 1 }), v = k => assetValue(st0, '_market', k), { a, b } = market.market_chart;
+  for (let k = 1; k < 257; k++) assert.ok(v(k) < v(k - 1), 'every pick is worth less than the one before');
+  const flat = p => 1000 * Math.exp(-a * (p - 1) ** b);
+  assert.ok(v(0) / flat(1) > 1.2 && v(4) / flat(5) > 1.08 && v(15) / flat(16) < 1.02, 'teams paid 1.2 times the chart for picks 1 to 5, 2011 to 2025');
+  for (const p of [1, 2, 7, 40, 150]) assert.equal(pickOfValue(st0, v(p - 1)), p);
+  // A team that picks 12th is offered a top-five pick about once in four drafts, the first one never, at 90% of its price or more.
+  const user = st0.picks[11].owner; let top = 0, first = 0; const paid = [];
+  for (let s = 1; s <= 25; s++) {
+    const st = draft({ seed: s * 7919, userTeams: [user] });
+    while (st.next < 11) {
+      const r = D.advance(st, {});
+      if (r === 'call') {
+        for (const c of st.calls) if (c.kind === 'sell') {
+          const sum = l => l.reduce((n, x) => n + assetValue(st, '_market', x), 0);
+          paid.push(sum(c.userGives) / sum(c.userGets)); if (st.next < 5) top++; if (st.next === 0) first++;
+        }
+        st.calls = [];
+      } else if (r === 'user') D.makePick(st, D.choices(st, user, 1)[0].i, 'user');
+    }
+  }
+  assert.equal(first, 0);
+  assert.ok(top <= 15, `${top} offers of a top-five pick in 25 drafts`);
+  assert.ok(paid.length > 5 && paid.every(x => x > 0.82), `the cheapest at ${Math.min(...paid).toFixed(2)} of the price`);
 });
 
 test('two picks close together: who won\'t last goes first, and a quarterback never waits', () => {

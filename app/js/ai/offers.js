@@ -4,7 +4,7 @@
 
 import { snapshot, assetValue, sellerAsk, buyerMax, nextPick, picksOf, spareAssets, giveBacks, findPackage, pickOfValue, label,
   isCurrent, isFuture } from './market.js';
-import { executeTrade, propensity } from './trades.js';
+import { executeTrade, propensity, onLine } from './trades.js';
 
 export { executeTrade };
 
@@ -206,10 +206,10 @@ export function makeCalls(state) {
       if (j == null || j - k > W) continue;
       const sa = sellerAsk(state, s, k, j, null);
       if (sa.loss >= sa.gap) continue;     // only a team whose tier is deep shops its pick
-      const near = 2 * (1 - (j - k) / (W + 1));
-      if (state.r() >= tr.shopRate[round - 1] * near * propensity(state, s, 'down')) continue;
+      const near = 2 * (1 - (j - k) / (W + 1)), top = round === 1 ? onLine(tr.dealTop, pk.overall) : 1;      // the first picks are hardly ever for sale
+      if (state.r() >= tr.shopRate[round - 1] * near * top * propensity(state, s, 'down')) continue;
       const pkg = findPackage(state, { payer: user, payee: s, need: sa.ask, payerAssets: spareAssets(state, user, j),
-        payeeAssets: giveBacks(state, s, j) });
+        payeeAssets: giveBacks(state, s, j), give: tr.openBelow[round - 1] });
       if (!pkg) continue;
       calls.push({ id: `${k}-${s}`, kind: 'sell', team: s, user, at: k,
         userGives: [j, ...pkg.extras], userGets: [k, ...pkg.back],

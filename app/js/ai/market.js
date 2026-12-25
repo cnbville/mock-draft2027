@@ -2,7 +2,8 @@
 // your offers (offers.js), so both are judged the same way.
 //
 // The market chart is fitted to real draft-day trades 2011-2023 (pipeline/trade_history.py):
-// V(p) = 1000 exp(-a (p - 1)^b), and a future pick is worth f x V(its likely slot). Each team's chart leans the
+// V(p) = 1000 exp(-a (p - 1)^b), and a future pick is worth f x V(its likely slot). The first picks cost more than that: teams paid about 1.2
+// times it for picks 1 to 5, so the chart starts steeper, x (1 + top exp(-(p - 1) / top_fade)). Each team's chart leans the
 // way its GM has traded (steeper for GMs who pay like the old Jimmy Johnson chart, flatter for ones who pay like
 // the newer charts). A player's value to a team is the market value of the pick his grade is worth to that team
 // ("he's a top-10 player to us"). A pick's situational value is what the team expects to get with it: its top
@@ -10,11 +11,11 @@
 
 import { needOf, topOf } from './model.js';
 
-const DEFAULT_MARKET = { a: 0.079023, b: 0.784641, future_factor: 0.4671 };
+const DEFAULT_MARKET = { a: 0.079023, b: 0.784641, future_factor: 0.4671, top: 0.31, top_fade: 4 };
 
 export function makeCharts(market, teams, value) {
   const mc = { ...DEFAULT_MARKET, ...(market?.market_chart ?? {}) };
-  const make = steep => p => 1000 * Math.exp(-mc.a * steep * Math.pow(Math.max(1, p) - 1, mc.b));
+  const make = steep => p => 1000 * Math.exp(-mc.a * steep * Math.pow(Math.max(1, p) - 1, mc.b)) * (1 + mc.top * Math.exp(-(Math.max(1, p) - 1) / mc.top_fade));
   const base = make(1);
   const per = { _market: { chart: base, future: mc.future_factor, margin: 0 } };
   for (const t of Object.keys(teams.teams)) {
@@ -27,10 +28,10 @@ export function makeCharts(market, teams, value) {
 
 // The pick number a chart value is worth on the market chart (for plain reasons: "about pick 70's value").
 export function pickOfValue(state, v) {
-  const { a, b } = state.charts.mc;
-  if (v >= 1000) return 1;
-  if (v <= 0.5) return 300;
-  return Math.round(1 + Math.pow(-Math.log(v / 1000) / a, 1 / b));
+  const { base } = state.charts;
+  let lo = 1, hi = 300;
+  while (hi - lo > 0.01) { const mid = (lo + hi) / 2; if (base(mid) > v) lo = mid; else hi = mid; }
+  return Math.round(lo);
 }
 
 export const isCurrent = a => typeof a === 'number';
@@ -334,7 +335,7 @@ export function nextPick(state, team, after, skip = []) {
 // (default: `need`) as it can, with up to `max` assets. Teams deal in this year's picks first; 2028 picks come in only when this
 // year's picks can't make it work (or when the payer's GM spends future picks freely, or `freeFuture`), and the team moving down
 // hands back a later pick only when that is what makes it fit. Each extra pick also counts against a package
-// (assetFuss, a share of the price), so simple deals win.
+// (assetFuss, a share of the price), so simple deals win. `give` is how much either side gives a little (TUNING.trades.slack).
 export function findPackage(state, opts) {
   const { payer, payerAssets, payeeAssets = [] } = opts;
   const freeFuture = opts.freeFuture || (state.teams.teams[payer]?.front_office?.profile?.future_tilt ?? 0) < -0.1;
@@ -348,12 +349,12 @@ export function findPackage(state, opts) {
   return null;
 }
 
-function searchPackage(state, { payer, payee, need, cap = Infinity, target = null, payerAssets, payeeAssets = [], max = 3, backOnly = false }) {
+function searchPackage(state, { payer, payee, need, cap = Infinity, target = null, payerAssets, payeeAssets = [], max = 3, backOnly = false, give = state.tuning.slack ?? 0 }) {
   const tr = state.tuning;
   const A = payerAssets.map(a => ({ a, toPayee: assetValue(state, payee, a), toPayer: assetValue(state, payer, a) }));
   const B = [null, ...payeeAssets.map(a => ({ a, toPayee: assetValue(state, payee, a), toPayer: assetValue(state, payer, a) }))];
   const scale = Math.max(1, Math.abs(need));
-  const slack = (tr.slack ?? 0) * scale;
+  const slack = give * scale;
   let best = null;
   const consider = set => {
     let vPayee = 0, vPayer = 0;

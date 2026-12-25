@@ -107,6 +107,8 @@ Picked by Claude, confirm later: the thirteen parts; the top eight players per p
 ## How trades work
 - `app/js/ai/market.js` and `trades.js`.
 - Every team values picks on a chart fitted to 353 real draft-day trades 2011-2023 (computed; 10-90% of real prices 0.91-1.14 of the chart). Each team's GM slants that chart. 2028 picks count at 0.47 of a pick at their likely slot.
+- The first picks cost more than that chart says (computed: teams paid 1.19 times it for picks 1 to 5, 1.07 times for 6 to 8, 1.02 times for 9 to 12; medians of 12, 8 and 13 trades from 2011 to 2025, made before the draft or on draft day, without players). So the chart starts steeper: times 1 + 0.31 x exp(-(pick - 1) / 4), fitted to the 31 of them up to 2023. That cuts the average miss on them from 10% to 6%. Pick 1 is worth 1.31 times the old chart, pick 5 1.11 times, pick 12 1.02 times.
+- A team that offers you its pick opens at its full price in rounds 1 to 3 and within 30% of it on day 3 (`openBelow`), where the smallest pick you can add is often worth more than the gap. In round 1 its chance to call also follows `dealTop`, so the first pick is never on offer and a top-five pick about once in four drafts (before: the first pick in 27 of 100).
 - A buyer moves up when the player it wants will probably be gone by its own pick. It pays at most what it expects to gain, times a round factor fitted to real counts (teams overrate the right to choose; Massey and Thaler 2013).
 - The seller asks the chart gap, plus more if it loves its player, or less if its tier is deep.
 - Most deals that would work still don't happen. The chance per round, and per pick in round 1, is set so that the counts match real drafts.

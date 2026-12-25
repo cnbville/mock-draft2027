@@ -163,6 +163,40 @@ def fit_market(T):
             "mean_abs_log_err": round(float(best.fun), 4)}
 
 
+def fit_top(market):
+    """The first picks cost more than the chart above says: on it, teams paid 1.2 times the price for picks 1 to 5 and 1.07 times for 6 to 8.
+    So the chart gets a steeper start, V(p) x (1 + top x exp(-(p - 1) / top_fade)), fitted to every trade for a top-12 pick from 2011 on, made
+    before the draft or on draft day, without players in it (draft days alone have too few of them)."""
+    tr = pd.read_csv(RAW / "trades.csv", low_memory=False)
+    rows = []
+    for _, x in tr[tr.season.isin(FIT_YEARS)].groupby("trade_id"):
+        Y = int(x.season.iloc[0])
+        x = x[x.pick_season.notna() | x.pfr_name.notna()]
+        if x.pick_season.isna().any():      # a player in it
+            continue
+        cur = x[(x.pick_season == Y) & x.pick_number.notna()]
+        if not len(cur) or cur.pick_number.min() > 12:
+            continue
+        first = cur.loc[cur.pick_number.idxmin()]
+        now, later = {}, {}
+        for side in (first.received, first.gave):
+            mine = x[x.gave == side]
+            now[side] = mine[(mine.pick_season == Y) & mine.pick_number.notna()].pick_number.to_numpy(float)
+            fut = mine[mine.pick_season > Y]
+            later[side] = sum(market["future_factor"] ** (r.pick_season - Y) * chart_curve((market["a"], market["b"]), [(r.pick_round - 1) * 32 + 16])[0]
+                              for r in fut.itertuples())
+        if set(x.gave) != {first.received, first.gave} or not len(now[first.received]):
+            continue
+        rows.append((now[first.received], later[first.received], now[first.gave], later[first.gave]))
+
+    def err(top, fade):
+        v = lambda picks: float((chart_curve((market["a"], market["b"]), picks) * (1 + top * np.exp(-(np.asarray(picks, float) - 1) / fade))).sum())
+        return float(np.mean([abs(np.log((v(a) + fa) / (v(b) + fb))) for a, fa, b, fb in rows]))
+
+    e, top, fade = min((err(t / 100, f), t / 100, f) for t in range(0, 61) for f in (1, 1.5, 2, 2.5, 3, 4, 5, 6, 8))
+    return {"top": top, "top_fade": fade, "top_trades": len(rows), "top_err": round(e, 4), "top_err_without": round(err(0, 1), 4)}
+
+
 def shapes(T, years):
     per = []
     for Y in years:
@@ -194,6 +228,7 @@ def main():
     T = [t for Y in YEARS for t in trades(Y)]
     (BUILD / "real_trades.json").write_text(json.dumps(T))
     market = fit_market(T)
+    market.update(fit_top(market))
     per, agg = shapes(T, range(2018, 2024))
     per_test, agg_test = shapes(T, range(2024, 2026))
     out = {"source": "nflverse trades 2011-2025, draft weekends only (computed)", "market_chart": market,

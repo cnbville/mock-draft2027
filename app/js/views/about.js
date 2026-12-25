@@ -43,9 +43,11 @@ const PLAIN = {
   'trades.assetFuss': 'Penalty for each extra pick in a package',
   'trades.futureShare': 'How often next year\'s picks are on the table from the start',
   'trades.slack': 'Give on either side to close a deal in minutes',
+  'trades.slackTop': 'Round 1: that give is multiplied by this, by pick (a straight line in between)',
   'trades.vetRate': 'Chance of a veteran-for-pick look, by round',
   'trades.callRate': 'Chance an interested team calls you, by round',
   'trades.shopRate': 'Chance a team shopping its pick calls you, by round',
+  'trades.openBelow': 'How far below its price that team opens, by round',
   'trades.callPremium': 'When you call to move up: share over its ask, by round',
   'trades.fairBuy': 'When you call to move back: sweetener a buyer pays, by round',
   'trades.fairRisk': 'Risk level at which that sweetener is paid in full',
@@ -135,7 +137,7 @@ export function view(el, D) {
     D.art?.source && ['Team colours and logos', D.art.source, '', 'published'],
   ].filter(Boolean);
   const fitTrades = tm?.market_chart?.fit_trades, future = tm?.market_chart?.future_factor;
-  const p10 = tm?.market_chart?.p10_ratio, p90 = tm?.market_chart?.p90_ratio;
+  const p10 = tm?.market_chart?.p10_ratio, p90 = tm?.market_chart?.p90_ratio, topTrades = tm?.market_chart?.top_trades;
   const trainYears = ai?.fit?.train_years?.join(', '), testYears = ai?.fit?.test_years?.join(', '), finalYears = ai?.fit?.final_years?.join(', ');
 
   el.innerHTML = String(h`<div class="page narrow below-top">
@@ -175,6 +177,7 @@ export function view(el, D) {
         </ul></div>
         <div class="surface panel ab-prose"><h3>Trading</h3><ul>
           <li>Teams value picks on a chart fitted to ${fitTrades ? int(fitTrades) : 'hundreds of'} real draft-day trades${p10 && p90 ? ` (8 in 10 real prices land within ${pct(p10)} to ${pct(p90)} of it)` : ''}. Each general manager slants it a little. ${src('computed')}</li>
+          ${topTrades ? h`<li>The first picks cost more: teams paid about 1.2 times that chart for picks 1 to 5. So it starts steeper, fitted to ${int(topTrades)} trades for a top-12 pick since 2011, from before the draft and on draft day. ${src('computed')}</li>` : ''}
           ${future ? h`<li>A 2028 pick counts about ${pct(future)} of a 2027 pick in the same slot.</li>` : ''}
           <li>A team moves up when the player it wants will probably be gone by its own pick. It pays at most what it expects to gain. The seller asks the chart gap, more if it loves its player, less if its tier is deep.</li>
           <li>In round 1, deals happen where they do in real drafts. The first pick almost never moves, and most trades come after pick 10.</li>
