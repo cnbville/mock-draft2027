@@ -21,19 +21,23 @@ export const TUNING = {
   perGroup: 4,
   // The day's draw decides between players this close to the first on a team's list, by round, in units of the draw (4: down to one fiftieth of
   // his odds). Whoever is further behind isn't in the talk: before this limit a team took the 35th on its own list now and then. None on day 3,
-  // where the lists are nearly level (estimated).
+  // where it makes no difference (tested on five real drafts).
   dayReach: [4, 4, 4],
   // Noise shares (of the logit's day-to-day spread): the league's view of a player, each team's own view, and
   // the day itself. Fitted in the backtest to real drafts' falls and ranges (ai_model.json overrides these).
   // scale: the whole spread against the fitted logit's. Below 1, the AI is surer than a single-pick fit says: the fit's
   // spread also holds what the model can't see (visits, medicals), which real teams know, so sims spread too wide.
-  // day: the day's own noise by round, against round 1's. Later rounds' picks spread less than one logit fit says
-  // (tuned so 30-slot reaches and falls match real drafts 2020-2026 while round 1's 80% ranges stay near 80%).
-  noise: { shared: 0.3, team: 0.3, tail: 4, varianceScale: 0.15, scale: 1, day: [1, 0.5, 0.5, 1, 1, 1, 1] },
+  // day: the day's own noise by round, against that spread. Below 1 only in round 1, where Raichel saw too many picks nobody understood: at 0.7
+  // the drafts of 2020 to 2026 are as well foretold as at 1, and picks 25 places ahead of the board go from 1.0 to 0.8 a draft (2027 class).
+  noise: { shared: 0.3, team: 0.3, tail: 4, varianceScale: 0.15, scale: 1, day: [0.7, 1, 1, 1, 1, 1, 1] },
   // How much what a team already took at a position counts, against the fitted weights (no quarterbacks). The day's noise is smaller than the
   // fit's, so at 1 teams spread their picks too evenly: 7% took the same position twice with their first three (of the first 100), 50% with
   // their first six. Tuned to the drafts of 2017 to 2026: 13% and 62%.
   again: 0.75,
+  // Round 1, by position: added to the fitted weights (a log: 0.35 is 1.4 times the odds), where many more drafts than those six know better.
+  // Safeties: 3 went in round 1 in the six, 17 in the twelve drafts since 2015, and the eight expert mocks for 2027 have 1.5 each. Between the two.
+  // Tight ends: 12 in the twelve drafts, 1.35 a draft in tests of the six (computed; the sizes are estimated).
+  round1: { S: 0.35, TE: -0.3 },
   // A team whose next pick is at most `window` picks away weighs the two together (ai/market.js, waiting). share: how much of the next pick
   // counts, 1 = as much as this one (estimated: teams have too few such picks to fit it).
   plan: { window: 24, share: 1 },
@@ -41,11 +45,11 @@ export const TUNING = {
     window: [40, 40, 32, 32, 32, 32, 32],      // how far behind a buyer can be, by round (slots; estimated)
     // Chance a workable deal gets done when a team calls, by round (most don't: minutes, few calls, cold feet).
     // Tuned with overconfidence so that each round has as many trades as in the drafts of 2016 to 2026: 5.5, 7, 5.6, 5.6, 5, 3 and 0.8,
-    // and two with a veteran (140 test drafts: 5.5, 7.4, 5.6, 5.6, 4.8, 3.0, 0.8 and 1.9).
-    dealRate: [0.1, 0.09, 0.074, 0.107, 0.185, 0.33, 0.9],
+    // and two more with a veteran (150 test drafts, with those: 5.4, 6.9, 5.6, 6.1, 5.6, 3.2 and 1.1).
+    dealRate: [0.09, 0.124, 0.053, 0.055, 0.09, 0.17, 0.8],
     // Round 1: [pick, times that rate], a straight line in between. A deal is rarest at the top: on the 16 draft days from 2011 to 2026 the
     // first pick never moved, picks 2 to 5 moved 0.4 times a year, 6 to 10 once, 11 to 20 1.1 times and 21 to 32 2.7 times.
-    dealTop: [[1, 0.04], [2, 0.28], [5, 0.52], [8, 1.3], [15, 0.5], [22, 1.05], [32, 1.65]],
+    dealTop: [[1, 0.02], [2, 0.28], [5, 0.55], [8, 1], [15, 0.36], [22, 1], [32, 2.1]],
     // Nobody calls to gain next to nothing: a deal with less room than this share of the pick's value is less likely. Round 1 only, where
     // moves of one or two spots cost little (tuned with overconfidence so that teams move as far as in the 84 real trades since 2011).
     effort: [0.03, 0, 0, 0, 0, 0, 0],
@@ -66,7 +70,7 @@ export const TUNING = {
     // How much a buyer pays over the gain it expects, by round. Teams overrate the right to choose (Massey and
     // Thaler, "The Loser's Curse", 2013), and on day 3 the model's own read of the risk is too calm, so these are
     // fitted: with dealRate they make trade counts, distances and prices match real draft weekends (round 1: 2011-2026, others 2018-2023).
-    overconfidence: [1.8, 2.2, 3.2, 4, 4, 4, 4],
+    overconfidence: [2, 2.6, 5.5, 6, 5, 5, 5],
     trust: 0.5,             // share of its own read a team puts on the line when it values players on its board
     eager: 0.15,            // how much below chart a team with a deep tier takes to move back (share of the gap)
     split: 1,               // they settle anywhere between the seller's ask and the buyer's most
@@ -199,6 +203,7 @@ export function newDraft({ prospects, teams, chart, model = DEFAULT_MODEL, marke
   const declared = prospects.map(p => (allDeclare ? p.p_declare > 0 : r() < p.p_declare));      // 0: you said he stays (calls.js)
   const C = compile(model);
   for (const [name, n] of Object.entries(C.idx)) if (/^(taken|again)\|/.test(name) && name !== 'again|QB') C.w[n] *= TUNING.again;
+  for (const [g, x] of Object.entries(TUNING.round1)) C.w[C.idx[`pos|${g}|r1`]] += x;
   // Everybody's place on the public boards among the players who are in this draft: the AI learned from boards made after the deadline.
   // The ones on no board come behind them, further back when more of the listed players entered than expected.
   const seat = p => (p.league != null ? p.league - 0.5 : p.consensus_rank);      // league: where you said the league has him (calls.js)

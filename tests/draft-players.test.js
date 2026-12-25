@@ -2,8 +2,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as D from '../app/js/draft.js';
-import { needOf, playerFacts, topPull } from '../app/js/ai/model.js';
-import { waiting } from '../app/js/ai/market.js';
+import { compile, needOf, playerFacts, topPull } from '../app/js/ai/model.js';
+import { odds, waiting } from '../app/js/ai/market.js';
 import { parts } from '../app/js/ai/why.js';
 import { prospects, teams, chart, model, market, draft } from './draft-data.js';
 
@@ -102,6 +102,36 @@ test('the very top pulls quarterbacks to the teams that look for one, not to a t
   assert.deepEqual([Math.min(...look), Math.max(...set) > 0], [Math.max(...look), true]);
   assert.ok(Math.max(...set) < 0.4 * look[0], `${Math.max(...set)} against ${look[0]}`);
 });
+test('who is at the top of the boards goes early, and safeties get their lift in round 1 only', () => {
+  // Until 2026-12-25 one player was in a past draft twice, so the AI had learned that the third best of 2020 was left over: 1.5 of the first 20
+  // were still there at pick 29.
+  let left = 0;
+  const N = 30, last = D.classRanks(draft({}));
+  for (let s = 0; s < N; s++) {
+    const st = draft({ seed: 700 + s * 17 });
+    D.advance(st, { stopAtUser: false, until: 28 });
+    for (const i of D.available(st)) if (D.classRanks(st).get(i) <= 20) left++;
+  }
+  assert.ok(last.size > 250 && left / N < 1.3, `${left / N} of the first 20 still there at pick 29`);
+  const st = draft({}), fitted = compile(model), more = name => st.C.w[st.C.idx[name]] - fitted.w[fitted.idx[name]];
+  for (const [g, x] of Object.entries(D.TUNING.round1)) assert.ok(Math.abs(more(`pos|${g}|r1`) - x) < 1e-9);
+  assert.deepEqual(['pos|S|0', 'pos|CB|r1', 'pos|QB|r1'].map(more), [0, 0, 0]);
+});
+
+test('a calmer day: with the same luck nobody further down the list goes, and it changes nothing about trades', () => {
+  let other = 0;
+  for (let seed = 1; seed < 40; seed++) {
+    const at = calm => { const st = draft({ seed, trades: false }); st.dayScale = [calm, 1, 1, 1, 1, 1, 1]; return st; };
+    const [wild, calm] = [1, 0.3].map(at), score = new Map(D.choices(calm, calm.picks[0].owner, 200).map(x => [x.i, x.s])), took = [wild, calm].map(st => { D.advance(st, { stopAtUser: false, until: 1 }); return score.get(st.picks[0].player); });
+    assert.ok(took[1] >= took[0], `seed ${seed}`);
+    if (took[1] > took[0]) other++;
+  }
+  assert.ok(other > 3, `${other} of 39 first picks changed`);
+  // Nobody knows beforehand what kind of day it is, so what a team fears to lose is the same
+  const fear = scale => { const st = draft({ seed: 5 }); st.dayScale = scale; return [...odds(st).cum]; };
+  assert.deepEqual(fear([0.3, 1, 1, 1, 1, 1, 1]), fear([1, 1, 1, 1, 1, 1, 1]));
+});
+
 test('in rounds 1 to 3 nobody goes who is far down the list of the team that takes him', () => {
   let n = 0;
   for (let seed = 300; seed < 306; seed++) {

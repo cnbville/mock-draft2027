@@ -176,6 +176,11 @@ def prospects(Y, P, vpick):
                 fz = P[(P.kc == r.kc) & P.consensus_rank.isna() & (P.k.str.split().str[0] == first)]
                 fz = fz[[r.k.startswith(k) or k.startswith(r.k) or k.split()[-1] in r.k.split() for k in fz.k]]
                 cand = fz
+            if not len(cand):
+                # "Jeffrey Okudah" on the board, "Jeff Okudah" on the roster. Without this he was in the pool twice, and nobody took the third
+                # best player of 2020 in the whole draft.
+                cand = P[(P.kc == r.kc) & P.consensus_rank.isna() & P.k.map(lambda k: same_person(r.k, k))]
+                cand = cand if len(cand) == 1 else cand[:0]
             if len(cand):
                 i = cand.index[0]
                 P.at[i, "consensus_rank"] = int(r.rank)
@@ -205,6 +210,24 @@ def prospects(Y, P, vpick):
     pool["board_rank"] = range(1, len(pool) + 1)
     match_real_picks(pool, Y)
     return pool, unmatched
+
+
+def same_person(a, b):
+    """Two spellings of one name at the same school: a short first name (Jeff, Jeffrey) or one more last name (Tryon, Tryon-Shoyinka)."""
+    a, b = str(a).split(), str(b).split()
+    if len(a) < 2 or len(b) < 2:
+        return False
+    return (a[1:] == b[1:] and a[0][:3] == b[0][:3]) or (a[0] == b[0] and (a == b[:len(a)] or b == a[:len(b)]))
+
+
+def maybe_twice(pool, drafted):
+    """Players on the public board whom nobody took, next to real picks that no board player got, where the two may be one man: the same school
+    and the same first or last name. One of them would teach the AI that a player that good can be left over. drafted: name, college, pick."""
+    ranked = pool[pool.consensus_rank.notna()]
+    free = drafted[~drafted.pick.isin(ranked.pick.dropna())]
+    ends = lambda name: {name.split()[0], name.split()[-1]}
+    return [(p.name, int(p.consensus_rank), d.name, int(d.pick)) for p in ranked[ranked.pick.isna()].itertuples(index=False) for d in free.itertuples(index=False)
+            if p.kc == C.norm_college(d.college) and ends(C.norm_name(p.name)) & ends(C.norm_name(d.name))]
 
 
 def select_pool(P, shares, size=700):
@@ -260,7 +283,10 @@ def match_real_picks(pool, Y):
     d["kc"] = d.college.map(C.norm_college)
     for i in pool.index[pool.pick.isna()]:
         last = str(pool.at[i, "k"]).split()[-1] if isinstance(pool.at[i, "k"], str) else None
-        part = d[(d["last"] == last) & (d.kc == pool.at[i, "kc"]) & ~d.pick.isin(used)]
+        rest = d[(d.kc == pool.at[i, "kc"]) & ~d.pick.isin(used)]
+        part = rest[rest["last"] == last]
+        if not len(part):
+            part = rest[rest.k.map(lambda k: same_person(k, pool.at[i, "k"])).astype(bool)]
         if last and len(part) == 1:
             pool.at[i, "pick"] = int(part.pick.iloc[0])
             pool.at[i, "nfl_team"] = part.team.iloc[0]
@@ -392,6 +418,9 @@ def build(Y, fresh=False, out_dir=OUT, pff=None):
         P = model_rows(Y)
         P.to_pickle(cache)
     pool, unmatched = prospects(Y, P, vpick)
+    real = pd.read_csv(C.RAW / "draft_picks.csv", low_memory=False).query("season == @Y").rename(columns={"pfr_player_name": "name"})
+    for name, rank, other, pick in maybe_twice(pool, real[["name", "college", "pick"]].fillna("?")):
+        print(f"  LOOK: is {name} (No. {rank}, taken by nobody) the same man as {other} (pick {pick})?", file=sys.stderr)
     pros = prospect_records(pool, Y, vpick)
     pk, ntr = picks(Y)
     teams = team_block(Y)

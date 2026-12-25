@@ -164,6 +164,9 @@ export function horizon(state) {
   return state.tuning.window[r - 1] ?? 32;
 }
 
+// How far apart the chances are when a team thinks ahead. It doesn't know what the others will do on the day, so for that no round is calmer.
+const unsure = state => Math.max(0.05, state.scE);
+
 // The chance each upcoming pick takes each candidate. A choice among utilities with Gumbel noise is a softmax, so
 // each pick's odds come from its owner's own board and the day's noise. Players the base projection has gone
 // earlier are left out. Stored as running log-survival per player (cum), so a "still there at pick j" chance is O(1).
@@ -190,7 +193,7 @@ export function odds(state) {
       const list = fade ? snap.of(pk.owner).map(x => (state.P[x.i].group === 'QB' ? { ...x, u: x.u + fade } : x)) : snap.of(pk.owner);
       let mx = -Infinity;
       for (const x of list) if (!gone[x.c] && x.u > mx) { mx = x.u; best = x.i; }
-      const s = Math.max(0.05, state.scE * (state.dayScale?.[pk.round - 1] ?? 1));
+      const s = unsure(state);
       let z = 0;
       for (const x of list) if (!gone[x.c]) z += p[x.c] = Math.exp((x.u - mx) / s);
       for (let c = 0; c < N; c++) p[c] /= z;
@@ -221,7 +224,7 @@ export function waiting(state, team, list) {
   const j = nextPick(state, team, k);
   if (j == null || j - k > window || state.picks[k].round > 3) return null;
   const pk = state.picks[j];
-  const s = Math.max(0.05, state.scE * (state.dayScale?.[pk.round - 1] ?? 1));
+  const s = unsure(state);
   // How likely each player is its choice at the next pick if it doesn't take him now, by its own list and by who will still be there.
   const u = state.utilitiesFn(state, team, list, pk.round, pk.overall);
   const top = Math.max(...u), group = {};

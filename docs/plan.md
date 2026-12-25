@@ -180,6 +180,10 @@ Raichel tried the app on 2026-12-25 and is "pretty happy with the trading aspect
 - If you close it without an answer while that team is on the clock, it waits another 5 seconds (2.5 on Fast), then picks.
 - A team that called gives up half of the room to its limit each time it counters. After three lowballs it hangs up for the round.
 
+The same day Raichel sent a draft where round 1 felt off: safeties too late, the Jets with three other players before a quarterback, a top guard behind two tight ends, a second quarterback for Las Vegas. Most of it came from one mistake: four players were in the past drafts twice, among them the third pick of 2020, so the AI had learned that a player's place on the boards says little. Fixed, and the AI learned again (version 1.2). The numbers: `docs/ai-design.md`, "The second round". Picked by Claude there, confirm later:
+- The luck of the day counts a third less in round 1, so round 1 is a bit tamer than real ones.
+- Safeties get 1.4 times the odds in round 1 and tight ends 0.74 times, on top of what the AI learned. That puts safeties between the last six drafts (hardly any in round 1) and the twelve since 2015.
+
 ## Build status (2026-10-15)
 
 Built tonight and merged to `main`:

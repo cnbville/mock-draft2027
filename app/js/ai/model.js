@@ -86,7 +86,7 @@ export function probit(p) {
 // 28 a draft, 20 of them after pick 200, 7 from 151 to 200, 1 before that (computed; the shape is estimated).
 // Boards list more late quarterbacks than teams want: of the 11 from 251 to 300 one was drafted, against 36% of the others (computed). So for
 // them it starts at 250, with a bigger step.
-export const BOARD = 300, DEEP = { step: 0.3, places: 273, round: [6, 6, 4.5, 1.8, 1, 0.55], QB: { from: 250, step: 0.9 } };
+export const BOARD = 300, DEEP = { step: 0.3, places: 273, round: [6, 6, 4.5, 1.2, 0.5, 0.2], QB: { from: 250, step: 0.9 } };
 const lastOf = g => DEEP[g]?.from ?? BOARD;
 const deep = (g, place) => DEEP.round.map(x => x * ((DEEP[g]?.step ?? DEEP.step) + (place - lastOf(g)) / DEEP.places));
 // When all public boards are short (150 names in the fall), a player they don't reach (guess) was passed over by a list half as long: half of
@@ -94,7 +94,8 @@ const deep = (g, place) => DEEP.round.map(x => x * ((DEEP[g]?.step ?? DEEP.step)
 // about as often as teams did (docs/ai-design.md). Long boards leave out most kickers, punters and long snappers too, so those have their own
 // numbers: four or five go in a test draft, one in two drafts before round 5, as in real ones. A past draft has no guess at all, only on the
 // board or not.
-const SHORT_BOARD = 0.5, SPECIALIST = [0.8, 0.8, 0.8, 0.6, 0.6, 0.6], SPECIALISTS = new Set(['K', 'P', 'LS']), flat = x => SLOT_ROUND.map(() => x);
+export const SPECIALIST = [0.8, 0.8, 0.2, 0.3, 0.3, 0.3];
+const SHORT_BOARD = 0.5, SPECIALISTS = new Set(['K', 'P', 'LS']), flat = x => SLOT_ROUND.map(() => x);
 const offboard = (p, listed, rank) => !listed && p.guess == null ? flat(1) : SPECIALISTS.has(p.group) ? SPECIALIST : p.guess ? flat(SHORT_BOARD) : deep(p.group, rank);
 
 // Per-player facts that don't depend on the team. `rank` is his place on the public boards, or for a player off the board the place his

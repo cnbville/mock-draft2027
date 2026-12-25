@@ -16,6 +16,7 @@ import asof  # noqa: E402
 import board_moves  # noqa: E402
 import class_depth  # noqa: E402
 import decisions  # noqa: E402
+import draft_inputs  # noqa: E402
 from common import norm_college, norm_name  # noqa: E402
 
 
@@ -34,6 +35,28 @@ class Helpers(unittest.TestCase):
         self.assertEqual(norm_college("Ohio St."), "ohio state")
         self.assertEqual(norm_college("Mississippi"), "ole miss")
         self.assertEqual(norm_college("Miami (FL)"), "miami")
+
+
+class PastDrafts(unittest.TestCase):
+    """Two sources spell some names differently. Jeff Okudah, the third pick of 2020, was in that draft twice until 2026-12-25: once as Jeffrey,
+    third on the public board and taken by nobody. From that the AI teams learned that the best players are often left over."""
+
+    def test_two_spellings_of_one_man(self):
+        same = draft_inputs.same_person
+        for a, b in (("jeffrey okudah", "jeff okudah"), ("nick singleton", "nicholas singleton"), ("joe tryon", "joe tryon shoyinka"), ("cam brown", "cameron brown")):
+            self.assertTrue(same(a, b) and same(b, a), (a, b))
+        for a, b in (("cayden green", "cayden lee"), ("chris smith", "jordan smith"), ("tyler davis", "tyrone davis"), ("prince", "prince amukamara"), (None, "jeff okudah")):
+            self.assertFalse(same(a, b), (a, b))
+
+    def test_a_man_who_is_in_twice_is_reported(self):
+        pool = pd.DataFrame([("Jeffrey Okudah", "Ohio State", 3, None), ("Jeff Okudah", "Ohio State", None, 3), ("Hunter Bryant", "Washington", 97, None),
+                             ("Myles Bryant", "Washington", None, 200), ("Chase Young", "Ohio State", 1, 2)], columns=["name", "school", "consensus_rank", "pick"])
+        pool["kc"] = pool.school.map(norm_college)
+        drafted = pd.DataFrame([("Jeff Okudah", "Ohio St.", 3), ("Chase Young", "Ohio St.", 2), ("Myles Bryant", "Washington", 200)], columns=["name", "college", "pick"])
+        found = draft_inputs.maybe_twice(pool, drafted)
+        self.assertIn(("Jeffrey Okudah", 3, "Jeff Okudah", 3), found)
+        self.assertEqual([x[0] for x in found], ["Jeffrey Okudah", "Hunter Bryant"])      # two Bryants from one school: worth a look, too
+        self.assertEqual(draft_inputs.maybe_twice(pool[pool.consensus_rank != 3], drafted[:2]), [])
 
 
 class Starters(unittest.TestCase):
