@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { inflateRawSync } from 'node:zlib';
 import { workbook, crc32, letters } from '../app/js/xlsx.js';
-import { playersFile, statsFile, gamesFile, latestFile, historyFile, compareFile, draftsFile, fileName } from '../app/js/export.js';
+import { playersFile, statsFile, gamesFile, latestFile, historyFile, compareFile, draftsFile, combineFile, fileName } from '../app/js/export.js';
 import { record } from '../app/js/tracker.js';
 
 // Opens an .xlsx again: {file path: text}. Every size, offset and checksum in the zip has to be right for this to work.
@@ -92,6 +92,18 @@ test('export: a history has a sheet of seasons with career rows and a sheet of g
   assert.deepEqual(versus.rows, [[2025, 'FBS', 'Power conference teams', 1, 9, 120]], 'Texas was in a power conference, the other opponent is unknown');
   assert.deepEqual(headings(versus).slice(2), ['Opponents', 'Games', 'Targets', 'Yards']);
   assert.equal(about.name, 'About');
+});
+test('export: the combine as a table, and on its own sheet in a history', () => {
+  const v = { height: 71, weight: 165, forty: 4.21, vertical: 41, broad_jump: 131, bench: null, cone: null, shuttle: null }, pct = { height: 23, weight: 1, forty: 99, vertical: 95, broad_jump: 93 };
+  const row = { year: 2024, id: 5, name: 'Al Pha', pos: 'WR', group: 'WR', college: 'Texas', round: 1, no: 28, team: 'KC', club: 'Kansas City Chiefs', v, pct, score: 6.2 };
+  const [list, about] = combineFile(T, [row, { ...row, id: 0, round: null, no: 0, club: null }]), one = Object.fromEntries(headings(list).map((k, i) => [k, list.rows[0][i]]));
+  assert.deepEqual([one['40-yard dash, seconds'], one['Broad jump, inches'], one['Broad jump, percentile'], one.Pick, one['Athletic score'], one['Bench press, repetitions']], [4.21, 131, 93, 28, 6.2, null]);
+  assert.ok(list.rows.every(r => r.length === list.cols.length));
+  assert.ok(about.rows.some(r => /^40-yard dash/.test(r[0]) && /seconds/.test(r[1])));
+  const sheets = historyFile(T, p, [], [], row), sheet = sheets.find(s => s.name === 'Combine');
+  assert.deepEqual(sheet.rows[2], ['40-yard dash', { v: 4.21, type: 2 }, 'seconds', 99]);
+  assert.equal(sheet.rows.length, 6);
+  for (const label of ['40-yard dash', 'Athletic score', 'Percentile']) assert.ok(sheets.at(-1).rows.some(r => r[0] === label), label);
 });
 test('export: a comparison is the table on screen', () => {
   const rows = [{ col: groups.rec.cols[3], game: true, dec: 2, values: [83.3333, null], pct: [91, null] }, { col: groups.rec.cols[5], dec: 2, values: [2.5, 1.33], pct: [97, null] }];

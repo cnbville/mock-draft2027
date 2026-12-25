@@ -1,12 +1,13 @@
 // What goes into the Excel files of the player tracker: every row of a list, not only the rows on screen, and a sheet that says
 // what each column means and where it comes from. Pure (tests/export.test.js); ui/export.js has the button and saves the file.
 //
-//   playersFile(T, list, facts, drafted, at) / statsFile(T, group, rows, facts, {at, per}) / gamesFile(T, group, rows, facts, {at}) / latestFile(T, rows, facts, {at, diff}) / historyFile(T, p, seasons, groups) / compareFile(T, table) / draftsFile(T, rows, facts)
+//   playersFile(T, list, facts, drafted, at) / statsFile(T, group, rows, facts, {at, per}) / gamesFile(T, group, rows, facts, {at}) / latestFile(T, rows, facts, {at, diff}) / historyFile(T, p, seasons, groups, tested) / compareFile(T, table) / draftsFile(T, rows, facts) / combineFile(T, rows, facts)
 //     -> [sheets] for xlsx.js workbook().   facts: [[label, text]] about the list, such as its filters
 import { find } from './ui/glossary.js';
 import { isCount } from './compare.js';
 import { dateLong } from './ui/fmt.js';
 import { against, strongWords } from './splits.js';
+import { TESTS, event } from './combine.js';
 import { LEVELS, posLabel, confOf, confLabel, norm, statOf, totals, weekLabel } from './tracker.js';
 
 const team = (T, lg, f) => T.meta.teams[lg === 'nfl' ? 'nfl' : 'ncaa'][f];
@@ -88,7 +89,9 @@ export function latestFile(T, rows, facts = [], { at = null, diff }) {
 }
 
 // One player: a sheet per stat group with his seasons, then one with his games. groups: the ones he has, his main one first
-export function historyFile(T, p, seasons, groups) {
+const UNIT = { height: 'inches', weight: 'pounds', forty: 'seconds', vertical: 'inches', broad_jump: 'inches', bench: 'repetitions', cone: 'seconds', shuttle: 'seconds' };
+// tested: his row of combine.js, or null
+export function historyFile(T, p, seasons, groups, tested = null) {
   const sheets = [], all = [], names = s => s.line.t.map(f => team(T, s.lg, f)?.name ?? 'Unknown').join(', ');
   const base = [{ ...COL.season, width: 19, type: 'text' }, { ...COL.team, width: 26 }, COL.conf, COL.level, COL.pos, COL.games];
   for (const g of groups) {
@@ -122,6 +125,12 @@ export function historyFile(T, p, seasons, groups) {
     sheets.push({ name: `${spec.label} by opponent`, cols, filter: false, rows });
     all.push(...cols);
   }
+  if (tested) {
+    const cols = [{ label: event(tested.year), width: 22 }, { label: 'Result', width: 10, type: 0 }, { label: 'Unit', width: 12 }, { label: 'Percentile', width: 11, type: 0, means: find('combine.percentile').text, src: find('combine.percentile').src }];
+    sheets.push({ name: 'Combine', cols, filter: false, rows: [...TESTS.filter(([k]) => tested.v[k] != null).map(([k, label]) => [label, { v: tested.v[k], type: UNIT[k] === 'seconds' ? 2 : tested.v[k] % 1 ? 1 : 0 }, UNIT[k], tested.pct[k] ?? null]),
+      ...(tested.score == null ? [] : [['Athletic score (computed)', { v: tested.score, type: 1 }, 'of 10', null]])] });
+    all.push(...cols, ...TESTS.map(([k, label]) => ({ label, key: `combine.${k}` })), { label: 'Athletic score', key: 'combine.score' });
+  }
   return [...sheets, about(T, [['Player', p.name], ['Position', posLabel(p.pos)], ['Seasons', seasons.filter(s => !s.line.only).length]], all)];
 }
 
@@ -132,6 +141,16 @@ export function draftsFile(T, rows, facts = []) {
     of('bowls', 'Pro Bowls', 8, 0), of('allpro', 'All-Pro', 8, 0), of('value', 'Career value', 9, 0), of('latest', 'Latest NFL grade', 10, 1), of('last', 'Last season', 9, 0), COL.id];
   return [{ name: 'Past drafts', cols, rows: rows.map(k => [k.year, k.round, k.no || null, k.club, k.name, posLabel(k.pos), k.college, k.grade, k.games, k.starts, k.bowls, k.allpro, k.value, k.now, k.last, k.id || null]) },
     about(T, [['Picks', rows.length], ...facts], cols)];
+}
+
+// The combine. rows: those of combine.js with club (the team's name). Jumps and heights in inches, so they can be sorted and averaged
+export function combineFile(T, rows, facts = []) {
+  const DEC = { height: 1, vertical: 1, forty: 2, cone: 2, shuttle: 2 };
+  const of = (key, label, width, type) => ({ label, width, type, means: find(`combine.${key}`).text, src: find(`combine.${key}`).src });
+  const cols = [{ label: 'Combine', width: 9, type: 0 }, COL.player, COL.pos, { label: 'College', width: 24 }, { ...DRAFT.round, means: 'The round in which he was drafted. 0 means undrafted, empty that it is not known.', src: PFR }, DRAFT.no, DRAFT.team, of('score', 'Athletic score', 9, 1),
+    ...TESTS.map(([k, label]) => of(k, `${label}, ${UNIT[k]}`, 11, DEC[k] ?? 0)), ...TESTS.map(([k, label]) => ({ ...of('percentile', `${label}, percentile`, 11, 0) })), COL.id];
+  return [{ name: 'Combine', cols, rows: rows.map(k => [k.year, k.name, posLabel(k.pos), k.college, k.round, k.no || null, k.club, k.score, ...TESTS.map(([t]) => k.v[t]), ...TESTS.map(([t]) => k.pct[t] ?? null), k.id || null]) },
+    about(T, [['Players', rows.length], ...facts], cols)];
 }
 
 // The comparison on screen. table: {group, players: [{name, when, place}], rows: [{col, dec, values, pct, game}]}

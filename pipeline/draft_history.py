@@ -26,12 +26,25 @@ SUPPLEMENTAL = [(2006, 3, "CIN", "Ahmad Brooks"), (2007, 4, "LAC", "Paul Oliver"
 POS = {"RB": "HB", "OT": "T", "OG": "G", "OL": "G", "DE": "ED", "DT": "DI", "NT": "DI", "DL": "DI", "OLB": "LB", "ILB": "LB", "DB": "CB", "SAF": "S", "FS": "S"}
 COLLEGE = {"Boston Col.": "Boston College", "Texas-El Paso": "UTEP", "Ala-Birmingham": "UAB", "Texas-San Antonio": "UTSA", "La-Monroe": "UL Monroe",
            "S.F. Austin": "Stephen F. Austin", "Cal Poly-San Luis Obispo": "Cal Poly", "SE Missouri St.": "Southeast Missouri State",
-           "Sam Houston St.": "Sam Houston", "Nicholls St.": "Nicholls", "Grambling St.": "Grambling"}
+           "Sam Houston St.": "Sam Houston", "Nicholls St.": "Nicholls", "Grambling St.": "Grambling", "Ark-Pine Bluff": "Arkansas-Pine Bluff"}
+
+
+def text(v):
+    return v if isinstance(v, str) else ""
+
+
+def college_names():
+    """A function that turns Pro Football Reference's name of a school into the one the app uses."""
+    schools = {norm_college(s): s for s in json.loads((APP_DATA / "art.json").read_text())["schools"]}
+
+    def college(c):
+        c = text(c).split(";")[-1].strip()
+        return schools.get(norm_college(c)) or COLLEGE.get(c) or re.sub(r"\bSt\.(?= \(|$)", "State", c)
+    return college
 
 
 def main():
     whole = lambda v: None if pd.isna(v) else int(float(v))
-    text = lambda v: v if isinstance(v, str) else ""
     everybody = pd.read_csv(RAW / "players.csv", low_memory=False)
     people = everybody[everybody.pff_id.notna()].copy()
     people["pff_id"] = people.pff_id.astype(float).astype(int)
@@ -40,12 +53,7 @@ def main():
     pff = dict(zip(people.gsis_id, people.pff_id))
     # Some picks of the 2000s have no league id in the list. The name and the first season find them.
     rookies = {(norm_name(r.display_name), int(r.rookie_season)): int(r.pff_id) for r in people[people.draft_year.isna() & people.rookie_season.notna()].itertuples()}
-    schools = {norm_college(s): s for s in json.loads((APP_DATA / "art.json").read_text())["schools"]}
-
-    def college(c):
-        c = text(c).split(";")[-1].strip()
-        return schools.get(norm_college(c)) or COLLEGE.get(c) or re.sub(r"\bSt\.(?= \(|$)", "State", c)
-
+    college = college_names()
     d = pd.read_csv(RAW / "draft_picks.csv", low_memory=False)
     d["pff_id"] = [pff.get(r.gsis_id) or rookies.get((norm_name(r.pfr_player_name), r.season), 0) for r in d.itertuples()]
     d = d[(d.season >= FIRST) | (d.pff_id > 0)]

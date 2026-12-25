@@ -48,6 +48,15 @@ Cain asked for a "complete history" and a "secondary player data searcher" (2026
 - **Where it shows**: the "Past drafts" tab (by year, round, position, team and college, with his last college grade next to his latest NFL grade), a "Drafted" filter in both searches, the top of a player's page (pick, age, size, photo), links from the similar past prospects, and the last three drafts on a team's page.
 - Games and honors are as old as the last `fetch.py`. Starters and career value of the newest class stay empty until the season is over.
 
+## Combine results
+Half of a scout's file on a player is what he ran and jumped (Claude's idea, 2026-12-25).
+- **Data**: `pipeline/combine.py` writes `app/data/combine.json` from nflverse's `combine.csv` (published by Pro Football Reference): everybody at the combine since 2006, and earlier ones of players who still played then. The percentiles are computed against his position group since 2000. Outside linebackers, "DL", "DB" and "OL" go where PFF has the player.
+- 2021 had no combine because of the pandemic ([NFL](https://www.nfl.com/news/nfl-memo-details-different-format-for-combine-individual-workouts-will-be-held-o)), so those are pro day results, and the pages say so.
+- **Join**: by PFF's id through Pro Football Reference's. Some of those ids belong to another man of the same name, so his first NFL season has to fit, or his position when two shared a name in one year. The rest is matched by name and year in the app (`app/js/combine.js`, tested).
+- **Athletic score**: the average of his percentiles, size and tests, on a 0-10 scale, with at least three tests. A fast time is a high percentile. The one on the 2027 draft pages is the same idea with the numbers you type in.
+- **Where it shows**: under "Where he played" on a player's history, as "Combine" in the Past drafts tab (also the undrafted ones, every column sorts, Excel), at the end of Side by side, and on its own sheet in the Excel file of a history.
+- Once a year, after the combine in March: `python3 pipeline/fetch.py --fresh && python3 pipeline/combine.py`.
+
 ## Trying it without PFF files
 `python3 tools/fake_pff.py DIR` makes a made-up PFF folder of the real size: real names, teams and schedules, random grades and stats. `history.py` reads it like the real one (60 MB, 10 seconds on 4 cores), and `TRACKER_DATA=DIR/home/data npm start` shows it.
 

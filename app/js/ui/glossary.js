@@ -211,6 +211,14 @@ const FILM = 'Your own grade, 1 to 10. The app never fills this in';
 const TRAIT = 'Computed from his stats, not film';
 const trait = (title, text) => E(title, `${text} Shown from 1 to 10: his place among drafted players at his position. 10 is the best.`, TRAIT);
 const film = (title, text) => E(title, `${text} Stats can't show this, so it needs film.`, FILM);
+const DRILLS = {
+  forty: ['40-yard dash', 'Time to run 40 yards, in seconds. It shows straight-line speed. Lower is better.'],
+  vertical: ['Vertical jump', 'How high he jumps from a stand, in inches. It shows leg power. Higher is better.'],
+  broad_jump: ['Broad jump', 'How far he jumps forward from a stand, in inches. It shows leg power. Higher is better.'],
+  bench: ['Bench press', 'How many times he lifts 225 pounds. It shows upper-body strength. Higher is better.'],
+  cone: ['3-cone drill', 'Time to run around three cones, in seconds. It shows bend and change of direction. Lower is better.'],
+  shuttle: ['Short shuttle', 'Time to run 5 yards, 10 back and 5 again, in seconds. It shows quickness. Lower is better.'],
+};
 const test = (title, text) => E(title, `${text} The percentile compares him with players at his position at past combines.`, 'Your entry; percentile computed from combines 2000-2026');
 const board = (title, who) => E(title, `His rank on ${who}. 1 is the best prospect.`, 'Published by that board');
 
@@ -260,13 +268,13 @@ const T = {
   weight: E('Weight', 'His weight in pounds from the school listing. The percentile compares him with players at his position at past combines: 90th means heavier than 90% of them.', 'Published by his school; percentile computed'),
   size: E('Height and weight', 'His size in feet, inches and pounds, from the NFL\'s list or, for a college player, his school\'s. School listings are often a little generous.', 'Published by his school'),
   class: E('Class', 'His year in school. Fr is freshman, So sophomore, Jr junior and Sr senior.', 'Published by his school'),
-  '40-yard dash': test('40-yard dash', 'Time to run 40 yards, in seconds. It shows straight-line speed. Lower is better.'),
-  'vertical jump': test('Vertical jump', 'How high he jumps from a stand, in inches. It shows leg power. Higher is better.'),
-  'broad jump': test('Broad jump', 'How far he jumps forward from a stand, in inches. It shows leg power. Higher is better.'),
-  'bench press': test('Bench press', 'How many times he lifts 225 pounds. It shows upper-body strength. Higher is better.'),
-  '3-cone drill': test('3-cone drill', 'Time to run around three cones, in seconds. It shows bend and change of direction. Lower is better.'),
-  'short shuttle': test('Short shuttle', 'Time to run 5 yards, 10 back and 5 again, in seconds. It shows quickness. Lower is better.'),
+  ...Object.fromEntries(Object.values(DRILLS).map(([title, text]) => [title.toLowerCase(), test(title, text)])),
   'athletic score': E('Athletic score', 'Each test you entered as a percentile at his position, averaged and put on a 0-10 scale. 5 is average for the combine.', 'Computed from your entries and combines 2000-2026'),
+  'combine.height': E('Height', 'Measured at the combine, without shoes. The percentile compares him with players at his position at every combine since 2000: 90th means taller than 90% of them.', 'Published by Pro Football Reference; percentile computed'),
+  'combine.weight': E('Weight', 'Measured at the combine, in pounds. The percentile compares him with players at his position at every combine since 2000: 90th means heavier than 90% of them.', 'Published by Pro Football Reference; percentile computed'),
+  ...Object.fromEntries(Object.entries(DRILLS).map(([k, [title, text]]) => [`combine.${k}`, E(title, `${text} The percentile compares him with players at his position at every combine since 2000.`, 'Published by Pro Football Reference; percentile computed')])),
+  'combine.percentile': E('Percentile', 'Where he stands among players at his position at the combine since 2000. 90th means better than 90 of 100. For the three timed runs a low time is good, so it is turned round. Height and weight only say how big he is.', 'Computed from every combine since 2000'),
+  'combine.score': E('Athletic score', 'His percentiles at the combine, size and tests, averaged and put on a 0-10 scale. 5 is average for his position. It takes at least three tests: two good jumps alone say little.', 'Computed from every combine since 2000'),
   // ---- college stats from play-by-play ----
   games: E('Games', 'Games where he had at least one recorded stat. He may have played in more.', PLAYS),
   pass_comp: E('Completions', 'Passes a teammate caught.', PLAYS),

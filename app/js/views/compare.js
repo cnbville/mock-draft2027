@@ -11,6 +11,8 @@ import { MAX, WHEN, parse, format, picks, setPicks, pickLine, perGame, standing,
 import { compareFile, fileName } from '../export.js';
 import { exportBtn, save } from '../ui/export.js';
 import { store } from '../store.js';
+import { loadCombine, TESTS, LOW, event } from '../combine.js';
+import { withUnit } from '../ui/combine-parts.js';
 import { noData, tabs } from './players.js';
 
 const state = { group: '', per: false, trend: '' };
@@ -136,6 +138,35 @@ function screen(el, D, T, arg, alive, offs) {
     tools.insertAdjacentHTML('beforeend', String(exportBtn()));
   }
 
+  // One line of a table: his name for it, a value for each player, whose are the best, and the percentiles as numbers and as dots on a line
+  function row(title, shown, top, pct, tracks) {
+    const dots = pct.map((at, n) => ({ n, at })).filter(d => d.at != null).sort((a, b) => a.at - b.at);
+    // Dots that would cover each other go one under the other, so every place on the line stays true
+    for (let a = 0, z; a < dots.length; a = z) {
+      z = a + 1; while (z < dots.length && dots[z].at - dots[z - 1].at < 6.5) z++;
+      for (let k = a; k < z; k++) dots[k].y = (k - a - (z - a - 1) / 2) * (z - a > 3 ? 13 : 18);
+    }
+    return h`<tr role="row">${title}
+      ${shown.map((x, n) => h`<td role="cell" class="${top.includes(n) ? 'best' : ''}"><span class="v">${x}</span>${top.includes(n) ? h`<span class="sr"> (best)</span>` : ''}${pct[n] != null ? h`<small>${ordinal(pct[n])}</small>` : ''}</td>`)}
+      ${tracks ? h`<td role="cell" class="cmp-track">${dots.length ? h`<span class="cmp-line" role="img" aria-label="Percentiles: ${dots.map(d => `${players[d.n].p.name} ${ordinal(d.at)}`).join(', ')}">${dots.map(d => h`<i class="cmp-key k${d.n + 1}" style="left:${d.at}%;top:calc(50% + ${d.y}px)">${d.n + 1}</i>`)}</span>` : ''}</td>` : ''}</tr>`;
+  }
+  const ENDS = h`<th role="columnheader" scope="col" class="cmp-track" data-tip="percentile"><span>Percentile</span><small class="cmp-ends"><span>1st</span><span>50th</span><span>99th</span></small></th>`;
+
+  // ---------- at the combine ----------
+  async function drawCombine(my) {
+    const C = await loadCombine(), sec = box('.cmp-combine');
+    if (my !== run || !alive() || !C || !sec) return;
+    const rows = players.map(x => C.of(x.p)), did = TESTS.filter(([k]) => rows.some(r => r?.v[k] != null));
+    if (!did.length) return;
+    const best = k => { const v = rows.map(r => r?.v[k] ?? null).filter(x => x != null), top = LOW.has(k) ? Math.min(...v) : Math.max(...v); return k === 'height' || k === 'weight' || v.length < 2 || v.every(x => x === top) ? [] : rows.flatMap((r, n) => (r?.v[k] === top ? [n] : [])); };
+    const score = rows.map(r => r?.score ?? null), high = Math.max(...score.map(x => x ?? 0));
+    sec.innerHTML = String(h`<h3>At the combine</h3><table class="cmp-table" role="table" style="--n:${players.length}"><thead role="rowgroup"><tr role="row"><th role="columnheader" scope="col"><span class="sr">Test</span></th>
+        ${players.map((x, i) => h`<th role="columnheader" scope="col"><span><i class="cmp-key k${i + 1}" aria-hidden="true">${i + 1}</i>${last(x.p.name)}</span><small>${rows[i] ? event(rows[i].year) : 'No results'}</small></th>`)}${ENDS}</tr></thead>
+      <tbody role="rowgroup">${score.some(x => x != null) ? row(h`<th scope="row" role="rowheader" data-tip="combine.score">Athletic score<small>of 10</small></th>`, score.map(x => (x == null ? dash : h`<b>${num(x, 1)}</b>`)), score.filter(x => x != null).length > 1 ? score.flatMap((x, n) => (x === high ? [n] : [])) : [], score.map(() => null), true) : ''}
+        ${did.map(t => row(h`<th scope="row" role="rowheader" data-tip="combine.${t[0]}" data-tip-name="${t[1]}">${t[1]}</th>`, rows.map(r => withUnit(t, r?.v[t[0]] ?? null)), best(t[0]), rows.map(r => r?.pct[t[0]]), true))}</tbody></table>
+      <p class="note">${src('published', 'Pro Football Reference')} ${src('computed', 'Percentiles')} at his own position among everybody at the combine since 2000.${rows.some(r => r?.year === 2021) ? ' There was no combine in 2021, so those are pro day results.' : ''}</p>`);
+  }
+
   // ---------- the table ----------
   async function drawBody(my) {
     if (!players.length) { body.innerHTML = String(h`<p class="note cmp-hint">Search for a player above, or press Compare on any player in <a class="u" href="#players">Find a player</a> or on any season in <a class="u" href="#players/stats">Search by stats</a>.</p>`); return; }
@@ -153,15 +184,7 @@ function screen(el, D, T, arg, alive, offs) {
       const v = vals.map(x => x?.[i] ?? null);
       if (v.every(x => x == null || (!x && isRole(group, c[0])))) return '';
       const top = best(v, group, c, enough), game = state.per && isCount(c), dec = game ? (Math.max(...v.map(x => x ?? 0)) < 10 ? 2 : 1) : c[3];
-      const dots = place.map((p, n) => ({ n, at: p?.pct[c[0]] })).filter(d => d.at != null).sort((a, b) => a.at - b.at);
-      // Dots that would cover each other go one under the other, so every place on the line stays true
-      for (let a = 0, z; a < dots.length; a = z) {
-        z = a + 1; while (z < dots.length && dots[z].at - dots[z - 1].at < 6.5) z++;
-        for (let k = a; k < z; k++) dots[k].y = (k - a - (z - a - 1) / 2) * (z - a > 3 ? 13 : 18);
-      }
-      return h`<tr role="row"><th scope="row" role="rowheader" data-tip="${group}.${c[0]}" data-tip-name="${c[2]}">${short(c[2])}${game ? h`<small>per game</small>` : ''}</th>
-        ${v.map((x, n) => h`<td role="cell" class="${top.includes(n) ? 'best' : ''}"><span class="v">${cell(c[0], x, dec)}${x != null && isShare(c[0]) ? '%' : ''}</span>${top.includes(n) ? h`<span class="sr"> (best)</span>` : ''}${place[n]?.pct[c[0]] != null ? h`<small>${ordinal(place[n].pct[c[0]])}</small>` : ''}</td>`)}
-        ${tracks ? h`<td role="cell" class="cmp-track">${dots.length ? h`<span class="cmp-line" role="img" aria-label="Percentiles: ${dots.map(d => `${players[d.n].p.name} ${ordinal(d.at)}`).join(', ')}">${dots.map(d => h`<i class="cmp-key k${d.n + 1}" style="left:${d.at}%;top:calc(50% + ${d.y}px)">${d.n + 1}</i>`)}</span>` : ''}</td>` : ''}</tr>`;
+      return row(h`<th scope="row" role="rowheader" data-tip="${group}.${c[0]}" data-tip-name="${c[2]}">${short(c[2])}${game ? h`<small>per game</small>` : ''}</th>`, v.map(x => h`${cell(c[0], x, dec)}${x != null && isShare(c[0]) ? '%' : ''}`), top, place.map(p => p?.pct[c[0]]), tracks);
     };
     const quality = cols.map((c, i) => (isRole(group, c[0]) ? '' : line(c, i))), role = cols.map((c, i) => (isRole(group, c[0]) ? line(c, i) : ''));
     const shown = i => String(quality[i]) || String(role[i]), at = l => (!l ? '' : l.season ? `${l.season} ${LEVELS[l.lg]}` : l.lg === 'nfl' ? 'NFL career' : 'college career');
@@ -172,12 +195,13 @@ function screen(el, D, T, arg, alive, offs) {
     const about = l => (!l ? 'Did not play there' : l.season ? `${l.season} · ${LEVELS[l.lg]} · ${plural(l.g, 'game')}` : `${plural(l.years, 'season')} · ${plural(l.g, 'game')}`);
     body.innerHTML = String(h`<section class="cmp-sec"><table class="cmp-table" role="table" style="--n:${players.length}"><thead role="rowgroup"><tr role="row"><th role="columnheader" scope="col"><span class="sr">Stat</span></th>
         ${players.map((x, i) => h`<th role="columnheader" scope="col" data-tip="compare.pick"><span><i class="cmp-key k${i + 1}" aria-hidden="true">${i + 1}</i>${last(x.p.name)}</span><small>${about(lines[i])}</small></th>`)}
-        ${tracks ? h`<th role="columnheader" scope="col" class="cmp-track" data-tip="percentile"><span>Percentile</span><small class="cmp-ends"><span>1st</span><span>50th</span><span>99th</span></small></th>` : ''}</tr></thead>
+        ${tracks ? ENDS : ''}</tr></thead>
       <tbody role="rowgroup">${quality.some(x => String(x)) || role.some(x => String(x)) ? quality : h`<tr role="row"><td role="cell" colspan="${wide}" class="muted">No ${spec.label.toLowerCase()} in what you picked. Choose another season or other stats.</td></tr>`}
         ${role.some(x => String(x)) ? h`<tr role="row" class="cmp-split"><th role="rowheader" scope="rowgroup" colspan="${wide}">Role and workload</th></tr>${role}` : ''}</tbody></table>
       <p class="note">${src('published', 'PFF')} · ${notes(lines, place, small, group, one)}</p></section>
-      <section class="cmp-sec cmp-trend"></section>`);
+      <section class="cmp-sec cmp-trend"></section><section class="cmp-sec cmp-combine"></section>`);
     drawTrend(group, cols);
+    drawCombine(my).catch(console.error);
   }
   function notes(lines, place, small, group, one) {
     const pools = [...new Set(place.map((p, i) => (p ? `${p.n} ${LEVELS[lines[i].lg]} players at ${posLabel(lines[i].pos)} in ${lines[i].season} with at least ${p.min} ${T.meta.groups[group].cols.find(c => c[0] === p.key)[2].toLowerCase()}` : '')).filter(Boolean))];

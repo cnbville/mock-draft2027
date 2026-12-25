@@ -6,12 +6,14 @@ import { face } from '../ui/face.js';
 import { roomColors, teamArt } from '../ui/art.js';
 import { loadTracker, history, mainGroup, posLabel, totals, LEVELS } from '../tracker.js';
 import { loadDrafts, pickText } from '../past-drafts.js';
+import { loadCombine } from '../combine.js';
 import { mark, cell, teamOf, homeOf } from '../ui/tracker-parts.js';
 import { nextFact } from '../ui/game-parts.js';
+import { combineBlock } from '../ui/combine-parts.js';
 import { cmpBtn, initCompareBar } from '../ui/compare-bar.js';
 import { historyFile, fileName } from '../export.js';
 import { exportBtn, save } from '../ui/export.js';
-import { followBtn, wireFollow, noData, openDraft } from './players.js';
+import { followBtn, wireFollow, noData, openDraft, openCombine } from './players.js';
 import { upClose } from './history-season.js';
 
 const names = (T, s) => s.line.t.map(f => teamOf(T, s.lg, f)?.name ?? 'Unknown').join(', ');
@@ -29,8 +31,8 @@ export function view(el, D, arg) {
       el.innerHTML = String(h`<div class="page below-top">${empty({ title: 'Player not found', text: 'He is not in your PFF files.', action: '<a class="btn small" href="#players">Search players</a>' })}</div>`);
       return;
     }
-    const [seasons, past] = await Promise.all([history(p, T), loadDrafts()]);
-    if (live) draw(el, D, T, p, seasons, offs, past);
+    const [seasons, past, combine] = await Promise.all([history(p, T), loadDrafts(), loadCombine()]);
+    if (live) draw(el, D, T, p, seasons, offs, past, combine?.of(p));
   })().catch(e => {
     console.error(e);
     if (live) el.innerHTML = String(h`<div class="page below-top">${empty({ title: 'His history could not be read', text: `${e.message}. Open the tracker again to rebuild it.` })}</div>`);
@@ -40,7 +42,7 @@ export function view(el, D, arg) {
 
 const years = born => (/^\d{4}-/.test(born) ? Math.floor((Date.now() - new Date(born)) / 31556952000) : null);
 
-function draw(el, D, T, p, seasons, offs, past) {
+function draw(el, D, T, p, seasons, offs, past, tested) {
   const w = homeOf(p), t = teamOf(T, w.lg, w.f), prospect = D.byId.get(T.prospectOf.get(p.id));
   document.title = `${p.name} · Players`;
   roomColors(el, t?.c1, t?.c2);
@@ -78,6 +80,7 @@ function draw(el, D, T, p, seasons, offs, past) {
       <section><h3>Where he played</h3><ol class="tk-path">${stops.map(s => h`<li>${mark(T, s.lg, s.f, 40)}<span><b>${teamOf(T, s.lg, s.f)?.name ?? 'Unknown'}</b><small>${s.from === s.to ? s.from : `${s.from}-${s.to}`} · ${LEVELS[s.lg]}</small></span></li>`)}</ol>
         ${said ? h`<p class="note">${status === 'in' ? 'He enters the 2027 draft' : 'He plays another college season and is not in the 2027 draft'}. ${said}.</p>` : ''}
         ${stars.length ? h`<p class="note">All-star games: ${stars.join(', ')}. PFF adds the all-star game to that season's totals.</p>` : ''}</section>
+      ${tested ? combineBlock(tested) : ''}
       <div class="tk-groups"></div>
       <section><h3>Season by season</h3><div class="tbl" id="tkSeasons"></div><p class="note">${src('published', 'PFF')} · The NFL and College rows add up the counting stats and work out the rates from them (computed). Hover a stat to see what it means, click a season to see it up close.</p></section>
       <div class="tk-close"></div>
@@ -100,7 +103,7 @@ function draw(el, D, T, p, seasons, offs, past) {
   };
   const close = upClose(el.querySelector('.tk-close'), { T, D, p, past, seasons, names });
   el.querySelector('.tk-groups').append(chips(groups.map(g => ({ value: g, label: T.meta.groups[g].label })), group, v => { group = v; drawSeasons(); close.group(v); }, 'Stats'));
-  offs.push(close.stop, wireFollow(el, T), on(el, 'click', '[data-season]', (e, b) => close.season(seasons.find(s => `${s.lg}${s.season}` === b.dataset.season))), on(el, 'click', '[data-draft]', (e, a) => openDraft(a.dataset.draft)), on(el, 'click', '[data-export]', () => save(fileName(p.name, 'history'), historyFile(T, p, seasons, groups), `${p.name}'s history`)));
+  offs.push(close.stop, wireFollow(el, T), on(el, 'click', '[data-season]', (e, b) => close.season(seasons.find(s => `${s.lg}${s.season}` === b.dataset.season))), on(el, 'click', '[data-draft]', (e, a) => openDraft(a.dataset.draft)), on(el, 'click', '[data-combine]', (e, a) => openCombine(a.dataset.combine)), on(el, 'click', '[data-export]', () => save(fileName(p.name, 'history'), historyFile(T, p, seasons, groups, tested), `${p.name}'s history`)));
   initCompareBar(T);
   drawSeasons(); close.group(group);
 }

@@ -2,15 +2,16 @@
 // Tabs: #players (names), #players/stats, #players/latest, #players/drafts, #players/following. #compare (views/compare.js) and #watch (views/watch.js) share the row of tabs.
 import { h, on, icon } from '../ui/dom.js';
 import { seg, empty, src } from '../ui/parts.js';
-import { int, dateLong, date, plural, dash } from '../ui/fmt.js';
+import { int, num, ordinal, dateLong, date, plural, dash } from '../ui/fmt.js';
 import { loadTracker, search, near, leaders, applyFilters, sortRows, history, seasonsOf, mainGroup, posLabel, weekLabel, result,
   singleGames, latest, whereTest, nthTest, NTH, conferences, confOf, confLabel, statOf, LEVELS, LGS, POS_LIST, START, GAME_START, lowGood } from '../tracker.js';
 import { isCount } from '../compare.js';
 import { mark, homeOf, head, span, levelText, cell, teamOf, didLine } from '../ui/tracker-parts.js';
 import { cmpBtn, initCompareBar } from '../ui/compare-bar.js';
-import { playersFile, statsFile, gamesFile, latestFile, draftsFile, fileName } from '../export.js';
+import { playersFile, statsFile, gamesFile, latestFile, draftsFile, combineFile, fileName } from '../export.js';
+import { loadCombine, TESTS, LOW, show } from '../combine.js';
 import { loadDrafts, collegeGrades, fits, pickText, DRAFTED } from '../past-drafts.js';
-import { logo, teamArt } from '../ui/art.js';
+import { logo, schoolLogo, teamArt } from '../ui/art.js';
 import { exportBtn, save } from '../ui/export.js';
 import { norm } from '../names.js';
 import { store } from '../store.js';
@@ -20,7 +21,7 @@ const PAGE = 60;
 const state = { q: '', list: '', pos: '', level: 'college', season: '', nth: '', school: '', conf: '', drafted: '', order: 'board',
   group: 'rec', slist: '', lgs: 'fbs', years: '', snth: '', spos: '', sschool: '', sconf: '', sdrafted: '', week: '', conds: null, sort: null, dir: -1, unit: 'all', other: null,
   llist: 'class', llgs: 'college', lweek: '', lpos: '', lsort: 'grade',
-  dyear: '', dround: '', dpos: '', dteam: '', dcollege: '', dsort: 'no', ddir: 1 };
+  dview: '', dyear: '', dround: '', dpos: '', dteam: '', dcollege: '', dsort: 'no', ddir: 1 };
 // The filters live as long as the tab, so a reload keeps them
 try { Object.assign(state, JSON.parse(sessionStorage.getItem('md27.players') ?? '{}')); } catch (e) { /* private window */ }
 const keep = () => { try { sessionStorage.setItem('md27.players', JSON.stringify(state)); } catch (e) { /* private window */ } };
@@ -58,6 +59,8 @@ function boardOf(T, D) {
   const on = key => (key === 'class' ? { has: id => at(id) != null } : key === 'mine' ? new Set(store.get().board.map(p => +T.links[p])) : key === 'follow' ? new Set(store.get().follow) : null);
   return { at, on };
 }
+// "Show more" goes away with the click, so the keyboard goes on with the first new row
+const firstNew = (el, from) => el.querySelectorAll('.tk-row, tbody tr')[from]?.querySelector('a, button')?.focus({ preventScroll: true });
 const facts = list => list.filter(([, v]) => v);
 const days = (a, b) => (a === b ? date(a) : a.slice(0, 7) === b.slice(0, 7) ? `${date(a)}-${+b.slice(8, 10)}` : `${date(a)} to ${date(b)}`);
 const drafted = past => past && (p => { const k = past.of(p); return k === 'none' ? [null, null, 'Undrafted'] : k ? [k.round, k.no || null, teamArt(k.team).name] : [null, null, null]; });
@@ -65,7 +68,9 @@ const ANY = { list: '', pos: '', level: '', season: '', nth: '', school: '', con
 // The next visit to Find a player looks for this name among everybody
 export const openNames = q => { Object.assign(state, { q, ...ANY }); keep(); };
 // The next visit to Past drafts opens that year's draft
-export const openDraft = year => { Object.assign(state, { dyear: String(year), dround: '', dpos: '', dteam: '', dcollege: '', dsort: 'no', ddir: 1 }); keep(); };
+export const openDraft = year => { Object.assign(state, { dview: '', dyear: String(year), dround: '', dpos: '', dteam: '', dcollege: '', dsort: 'no', ddir: 1 }); keep(); };
+// The same for that year's combine
+export const openCombine = year => { openDraft(year); state.dview = 'combine'; keep(); };
 const slot = k => (!k ? h`<span class="nil">${dash}</span>` : k === 'none' ? 'Undrafted' : h`<span title="${pickText(k)}, ${teamArt(k.team).name}">${k.year}, ${k.no ? `No. ${k.no}` : `round ${k.round}`}</span>`);
 
 export const followBtn = (id, name) => {
@@ -157,7 +162,7 @@ function names(el, T, alive, past, board) {
   const change = (e, x) => { state[x.dataset.k] = x.value; if (['level', 'season'].includes(x.dataset.k)) confs(); shown = PAGE; clearTimeout(timer); timer = setTimeout(draw, 90); };
   const about = () => facts([['Name', state.q], ['Players', state.list && LISTS.find(([v]) => v === state.list)[1]], ['Position', posLabel(state.pos)], ['Level', LEVEL.find(([v]) => v === state.level)[1]], ['Played in', state.season], ['Experience', nthSaid(state.nth)], ['Team', state.school], ['Conference', confLabel(state.conf)], ['Drafted', state.drafted && DRAFTED.find(([v]) => v === state.drafted)[1]],
     ['Order', `${state.q ? 'Best name match first, then: ' : ''}${says()}`]]);
-  const offs = [on(el, 'input', '[data-k]', change), on(el, 'click', '[data-more]', () => { shown += PAGE; draw(); }),
+  const offs = [on(el, 'input', '[data-k]', change), on(el, 'click', '[data-more]', () => { const from = shown; shown += PAGE; draw(); firstNew(el, from); }),
     on(el, 'click', '[data-export]', () => save(fileName('players', state.list && LISTS.find(([v]) => v === state.list)[1], state.q, posLabel(state.pos), state.school, confLabel(state.conf), state.season, nthSaid(state.nth)), playersFile(T, hits, about(), drafted(past), board.at), plural(hits.length, 'player'))),
     on(el, 'click', '[data-wide]', () => refill(ANY)),
     on(el, 'click', '[data-team]', () => refill({ q: '', school: state.q })), wireFollow(el, T)];
@@ -277,7 +282,7 @@ function stats(el, T, alive, past, board) {
     const k = b.dataset.sort;
     state.dir = k === state.sort ? -state.dir : lowGood(state.group, k) ? 1 : -1;
     state.sort = k; draw();
-  }), on(table, 'click', '[data-more]', () => { shown += PAGE; draw(); }));
+  }), on(table, 'click', '[data-more]', () => { const from = shown; shown += PAGE; draw(); firstNew(el, from); }));
   drawFilters(); drawConds(); load();
   return () => { run++; clearTimeout(timer); offs.forEach(f => f()); };
 }
@@ -331,7 +336,7 @@ function games(el, T, alive, past, board) {
   const label = (opts, v) => opts.find(([x]) => x === v)[1];
   const about = () => facts([['Players', label(LISTS, state.llist)], ['Games', got.week && `${said(got.week)}${got.week.to ? `, ${got.week.to.slice(0, 4)}` : ''}`], ['Position', posLabel(state.lpos)], ['Order', label(SORTS, state.lsort)]]);
   const offs = [on(el, 'input', '[data-k]', (e, x) => { state[x.dataset.k] = x.value; if (x.dataset.k === 'llgs') state.lweek = ''; if (['llgs', 'lweek'].includes(x.dataset.k)) load(); else { shown = PAGE; draw(); } }),
-    on(el, 'click', '[data-more]', () => { shown += PAGE; draw(); }), on(el, 'click', '[data-before]', () => { state.lweek = before().id; load(); }), wireFollow(el, T),
+    on(el, 'click', '[data-more]', () => { const from = shown; shown += PAGE; draw(); firstNew(el, from); }), on(el, 'click', '[data-before]', () => { state.lweek = before().id; load(); }), wireFollow(el, T),
     on(el, 'click', '[data-export]', () => save(fileName('games', got.week.id === 'last' ? got.week.to : got.week.id, state.llist && label(LISTS, state.llist), posLabel(state.lpos)), latestFile(T, hits, about(), { at: board.at, diff }), plural(hits.length, 'player')))];
   load();
   return () => { run++; offs.forEach(f => f()); };
@@ -347,52 +352,75 @@ const DCOLS = [
   ['value', 'Career value', 'past.value', k => k.value, k => k.value, -1], ['latest', 'Latest NFL grade', 'past.latest', k => k.now, k => cell('grade', k.now, 1), -1],
   ['last', 'Last season', 'past.last', k => k.last, k => k.last, -1],
 ];
+// The same table for the combine: everybody who was there, drafted or not
+const short = { height: 'Height', weight: 'Weight', forty: '40', vertical: 'Vertical', broad_jump: 'Broad', bench: 'Bench', cone: '3-cone', shuttle: 'Shuttle' };
+const CCOLS = [['no', 'Pick', 'draft slot', k => (k.round ? k.year * 1000 + k.no : null), k => (k.round ? h`${k.no}<small>Round ${k.round}</small>` : k.round === 0 ? h`<span class="tk-un">Undrafted</span>` : null), 1],
+  ['score', 'Athletic score', 'combine.score', k => k.score, k => (k.score == null ? null : h`<b>${num(k.score, 1)}</b>`), -1],
+  ...TESTS.map(([t]) => [t, short[t], `combine.${t}`, k => k.v[t], k => (k.v[t] == null ? null : h`${show(t, k.v[t])}${k.pct[t] == null ? '' : h`<small>${ordinal(k.pct[t])}</small>`}`), LOW.has(t) ? 1 : -1])];
 function drafts(el, T, alive, past) {
   if (!past) { el.innerHTML = String(h`<div class="surface">${empty({ title: 'The past drafts could not be read', text: 'Open the app again. If this stays, install it again.' })}</div>`); return null; }
   const real = past.picks.filter(k => k.year >= past.first), years = [...new Set(real.map(k => k.year))].sort((a, b) => b - a), groups = [...new Set(real.map(k => k.pos))];
-  if (state.dyear !== 'all' && !years.includes(+state.dyear)) state.dyear = String(years[0]);
   const teams = [...new Set(real.map(k => k.team))].sort((a, b) => teamArt(a).name.localeCompare(teamArt(b).name)), pick = (key, label, opts) => h`<label><span class="label">${label}</span><select class="select" data-k="${key}">${opts.map(([v, l]) => option(v, l, state[key]))}</select></label>`;
-  el.innerHTML = String(h`<div class="surface tk-filters">
-      ${pick('dyear', 'Draft', [...years.map(y => [y, y]), ['all', `Every draft (${years.at(-1)}-${years[0]})`]])}
-      ${pick('dround', 'Round', [['', 'All'], ...[1, 2, 3, 4, 5, 6, 7].map(r => [r, `Round ${r}`])])}
+  const ran = () => state.dview === 'combine', cols = () => (ran() ? CCOLS : DCOLS);
+  let combine = null, rows = [], hits = [], shown = PAGE, run = 0, timer = null;
+  el.innerHTML = String(h`<div class="surface tk-filters"></div>${bar(h`<div data-view></div>`)}<div class="tbl tk-table tk-drafts"></div><p class="note"></p>`);
+  const [filters, top, table, foot] = el.children, count = top.firstElementChild, out = top.lastElementChild;
+  const drawFilters = () => {
+    const ys = ran() && combine ? combine.years.filter(y => y >= past.first) : years, rounds = ran() ? DRAFTED : [['', 'All'], ...[1, 2, 3, 4, 5, 6, 7].map(r => [String(r), `Round ${r}`])];
+    if (state.dyear !== 'all' && !ys.includes(+state.dyear)) state.dyear = String(ys[0]);
+    if (!rounds.some(([v]) => v === state.dround)) state.dround = '';
+    if (!cols().some(c => c[0] === state.dsort)) Object.assign(state, { dsort: 'no', ddir: 1 });
+    filters.innerHTML = String(h`${pick('dyear', ran() ? 'Combine' : 'Draft', [...ys.map(y => [y, y]), ['all', `Every ${ran() ? 'year' : 'draft'} (${ys.at(-1)}-${ys[0]})`]])}
+      ${pick('dround', ran() ? 'Drafted' : 'Round', rounds)}
       ${pick('dpos', 'Position', [['', 'All'], ...POS_LIST.filter(p => groups.includes(p)).map(p => [p, posLabel(p)])])}
       ${pick('dteam', 'Drafted by', [['', 'All teams'], ...teams.map(t => [t, teamArt(t).name])])}
-      <label><span class="label">College</span><input class="input" type="search" data-k="dcollege" value="${state.dcollege}" placeholder="Any college" autocomplete="off" spellcheck="false"></label>
-    </div>${bar()}<div class="tbl tk-table tk-drafts"></div><p class="note">${src('published', `Picks, games and honors: Pro Football Reference, through ${dateLong(past.read)}`)} ${src('published', 'Grades: PFF, from your files, which hold college seasons since 2014')}</p>`);
-  const [, top, table] = el.children, count = top.firstElementChild, out = top.lastElementChild;
-  let rows = [], hits = [], shown = PAGE, run = 0, timer = null;
+      <label><span class="label">College</span><input class="input" type="search" data-k="dcollege" value="${state.dcollege}" placeholder="Any college" autocomplete="off" spellcheck="false"></label>`);
+    foot.innerHTML = String(ran() ? h`${src('published', `Results and picks: Pro Football Reference, through ${dateLong(combine?.read ?? past.read)}`)} ${src('computed', 'The small numbers are percentiles at his position since 2000')} 2021 had no combine, so those are the players' own pro days.`
+      : h`${src('published', `Picks, games and honors: Pro Football Reference, through ${dateLong(past.read)}`)} ${src('published', 'Grades: PFF, from your files, which hold college seasons since 2014')}`);
+  };
   const draw = () => {
     keep();
-    const val = DCOLS.find(c => c[0] === state.dsort)[3], q = norm(state.dcollege), whole = rows.some(k => norm(k.college) === q);      // "Texas" is not Texas Tech
-    hits = rows.filter(k => (!state.dround || k.round === +state.dround) && (!state.dpos || k.pos === state.dpos) && (!state.dteam || k.team === state.dteam)
+    const val = cols().find(c => c[0] === state.dsort)[3], q = norm(state.dcollege), whole = rows.some(k => norm(k.college) === q), slot = k => (k.round ? k : k.round === 0 ? 'none' : null);      // "Texas" is not Texas Tech
+    hits = rows.filter(k => fits(slot(k), state.dround) && (!state.dpos || k.pos === state.dpos) && (!state.dteam || k.team === state.dteam)
       && (!q || (whole ? norm(k.college) === q : norm(k.college).includes(q))))
-      .sort((a, b) => { const x = val(a), y = val(b); return (x == null) - (y == null) || (x - y) * state.ddir || b.year - a.year || a.no - b.no; });
+      .sort((a, b) => { const x = val(a), y = val(b); return (x == null) - (y == null) || (x - y) * state.ddir || b.year - a.year || (a.no || 999) - (b.no || 999); });
     out.disabled = !hits.length;
-    count.textContent = `${plural(hits.length, 'pick')}. Click a column to sort by it.`;
-    table.innerHTML = String(hits.length ? h`<table><thead><tr><th class="l">Player</th>${state.dyear === 'all' ? h`<th data-tip="draft slot">Draft</th>` : ''}${DCOLS.map(([k, label, tip]) => h`<th data-tip="${tip}" data-tip-name="${label}" aria-sort="${k === state.dsort ? (state.ddir < 0 ? 'descending' : 'ascending') : 'none'}"><button type="button" data-sort="${k}">${label}${k === state.dsort ? (state.ddir < 0 ? ' ▼' : ' ▲') : ''}</button></th>`)}</tr></thead><tbody>
+    count.textContent = `${plural(hits.length, ran() ? 'player' : 'pick')}. Click a column to sort by it.`;
+    table.innerHTML = String(hits.length ? h`<table><thead><tr><th class="l">Player</th>${state.dyear === 'all' ? h`<th data-tip="draft slot">${ran() ? 'Year' : 'Draft'}</th>` : ''}${cols().map(([k, label, tip]) => h`<th data-tip="${tip}" data-tip-name="${label}" aria-sort="${k === state.dsort ? (state.ddir < 0 ? 'descending' : 'ascending') : 'none'}"><button type="button" data-sort="${k}">${label}${k === state.dsort ? (state.ddir < 0 ? ' ▼' : ' ▲') : ''}</button></th>`)}</tr></thead><tbody>
       ${hits.slice(0, shown).map(k => {
-        const who = h`${logo(k.team, 28)}<span><b>${k.name}</b><small>${posLabel(k.pos)} · ${k.college} · ${teamArt(k.team).nick}</small></span>`;
+        const who = h`${k.team ? logo(k.team, 28) : schoolLogo(k.college, 28)}<span><b>${k.name}</b><small>${posLabel(k.pos)} · ${k.college}${k.team ? ` · ${teamArt(k.team).nick}` : ''}</small></span>`;
         return h`<tr><td class="l"><div class="tk-pick">${k.id ? h`<a class="tk-who" href="#history/${k.id}">${who}</a>${cmpBtn(k.id, k.name, { small: true })}` : h`<span class="tk-who">${who}</span>`}</div></td>${state.dyear === 'all' ? h`<td>${k.year}</td>` : ''}
-          ${DCOLS.map(([key, , , , show]) => { const v = show(k); return h`<td class="${key === state.dsort ? 'on' : ''}">${v ?? h`<span class="nil">${dash}</span>`}</td>`; })}</tr>`;
+          ${cols().map(([key, , , , show]) => { const v = show(k); return h`<td class="${key === state.dsort ? 'on' : ''}">${v ?? h`<span class="nil">${dash}</span>`}</td>`; })}</tr>`;
       })}</tbody></table>${hits.length > shown ? h`<button type="button" class="btn small ghost tk-more" data-more>Show more</button>` : ''}`
-      : empty({ title: 'No pick matches', text: 'Clear a filter or choose another draft.', iconName: 'search' }));
+      : empty({ title: `No ${ran() ? 'player' : 'pick'} matches`, text: 'Clear a filter or choose another year.', iconName: 'search' }));
   };
   const load = async () => {
-    const my = ++run, list = real.filter(k => state.dyear === 'all' || k.year === +state.dyear);
+    const my = ++run;
     count.textContent = 'Loading…'; out.disabled = true;
     let grades = new Map();
-    try { grades = await collegeGrades(T, list); } catch (e) { console.error(e); }
+    if (ran() && !combine) {
+      const C = await loadCombine();
+      if (my !== run || !alive()) return;
+      if (!C) { count.textContent = ''; table.innerHTML = String(empty({ title: 'The combine results could not be read', text: 'Open the app again. If this stays, install it again.' })); return; }
+      combine = C;
+    }
+    drawFilters();
+    const inYear = k => state.dyear === 'all' || k.year === +state.dyear, list = ran() ? combine.rows.filter(k => k.year >= past.first && inYear(k)) : real.filter(inYear);
+    if (!ran()) try { grades = await collegeGrades(T, list); } catch (e) { console.error(e); }
     if (my !== run || !alive()) return;
-    rows = list.map(k => ({ ...k, club: teamArt(k.team).name, grade: grades.get(k.id) ?? null, now: T.byId.get(k.id)?.pro.length ? T.byId.get(k.id).grade : null }));
+    rows = ran() ? list : list.map(k => ({ ...k, club: teamArt(k.team).name, grade: grades.get(k.id) ?? null, now: T.byId.get(k.id)?.pro.length ? T.byId.get(k.id).grade : null }));
     shown = PAGE;
     draw();
   };
-  const about = () => facts([['Draft', state.dyear === 'all' ? `${years.at(-1)}-${years[0]}` : state.dyear], ['Round', state.dround], ['Position', posLabel(state.dpos)], ['Drafted by', state.dteam && teamArt(state.dteam).name], ['College', state.dcollege],
-    ['Picks and careers', `Pro Football Reference, by way of nflverse, read ${dateLong(past.read)}`]]);
+  const about = () => facts([[ran() ? 'Combine' : 'Draft', state.dyear === 'all' ? `${(ran() ? combine.years.filter(y => y >= past.first) : years).at(-1)}-${years[0]}` : state.dyear], ['Drafted', state.dround && DRAFTED.find(([v]) => v === state.dround)[1]], ['Position', posLabel(state.dpos)], ['Drafted by', state.dteam && teamArt(state.dteam).name], ['College', state.dcollege],
+    [ran() ? 'Results' : 'Picks and careers', `Pro Football Reference, by way of nflverse, read ${dateLong(ran() ? combine.read : past.read)}`]]);
+  top.querySelector('[data-view]').append(seg([{ value: 'career', label: 'Careers' }, { value: 'combine', label: 'Combine' }], ran() ? 'combine' : 'career', v => { state.dview = v === 'combine' ? v : ''; Object.assign(state, { dsort: 'no', ddir: 1 }); load(); }, 'What the table shows'));
   const offs = [on(el, 'input', '[data-k]', (e, x) => { state[x.dataset.k] = x.value; if (x.dataset.k === 'dyear') load(); else { shown = PAGE; clearTimeout(timer); timer = setTimeout(draw, 90); } }),
-    on(top, 'click', '[data-export]', () => save(fileName('drafts', state.dyear, state.dround && `round ${state.dround}`, posLabel(state.dpos), state.dteam && teamArt(state.dteam).nick, state.dcollege), draftsFile(T, hits, about()), plural(hits.length, 'pick'))),
-    on(table, 'click', '[data-sort]', (e, b) => { const k = b.dataset.sort; state.ddir = k === state.dsort ? -state.ddir : DCOLS.find(c => c[0] === k)[5]; state.dsort = k; draw(); }),
-    on(table, 'click', '[data-more]', () => { shown += PAGE; draw(); })];
+    on(top, 'click', '[data-export]', () => save(fileName(ran() ? 'combine' : 'drafts', state.dyear, state.dround && DRAFTED.find(([v]) => v === state.dround)[1], posLabel(state.dpos), state.dteam && teamArt(state.dteam).nick, state.dcollege),
+      ran() ? combineFile(T, hits.map(k => ({ ...k, club: k.team ? teamArt(k.team).name : null })), about()) : draftsFile(T, hits, about()), plural(hits.length, ran() ? 'player' : 'pick'))),
+    on(table, 'click', '[data-sort]', (e, b) => { const k = b.dataset.sort; state.ddir = k === state.dsort ? -state.ddir : cols().find(c => c[0] === k)[5]; state.dsort = k; draw(); }),
+    on(table, 'click', '[data-more]', () => { const from = shown; shown += PAGE; draw(); firstNew(el, from); })];
+  drawFilters();
   load();
   return () => { run++; clearTimeout(timer); offs.forEach(f => f()); };
 }

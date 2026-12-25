@@ -18,9 +18,9 @@ const mean = list => list.reduce((a, b) => a + b, 0) / list.length;
 // host gets the two sections. pick(season, group) shows one; on(name) is called when he chooses another season in the list
 export function upClose(host, { T, D, p, past, seasons, names }) {
   const list = seasons.filter(s => s.line.w || Object.keys(s.line.s).length);
-  let at = list[0], group = '', stat = '', run = 0, sees = null, resize = null, shown = FIRST, like = null;
+  let at = list.find(s => !s.line.only) ?? list[0], group = '', stat = '', run = 0, sees = null, resize = null, shown = FIRST, like = null;
   host.innerHTML = String(h`<section class="tk-up" ${list.length ? '' : raw('hidden')}><div class="tk-ghead"><h3>One season up close</h3>
-      <select class="select" id="tkYear" aria-label="Season">${list.map((s, i) => h`<option value="${i}">${s.season} · ${LEVELS[s.lg]} · ${names(T, s)}</option>`)}</select></div>
+      <select class="select" id="tkYear" aria-label="Season">${list.map((s, i) => h`<option value="${i}" ${s === at ? raw('selected') : ''}>${s.season} · ${s.line.only ? 'All-star game' : LEVELS[s.lg]} · ${names(T, s)}</option>`)}</select></div>
       <div class="tk-ranks"></div><div class="tk-ghead tk-gtop"><h4>Game by game</h4><select class="select" id="tkStat" aria-label="Stat in the chart"></select></div>
       <div class="tk-chart k1"></div><div class="tbl" id="tkGames"></div><div class="tk-split"></div></section>
     <section class="tk-like"></section>`);
@@ -52,8 +52,11 @@ export function upClose(host, { T, D, p, past, seasons, names }) {
       table.innerHTML = String(h`<p class="muted">${cols.length ? `No ${spec().label.toLowerCase()} in the ${at.season} games.` : `${spec().label} is kept by season only.`}</p>`);
       return;
     }
-    if (!spec().game.includes(stat)) stat = spec().game[0];
-    stats.innerHTML = String(h`${cols.map(c => h`<option value="${c[0]}" ${c[0] === stat ? raw('selected') : ''}>${short(c[2])}</option>`)}`);
+    // A chart takes two games and a stat that isn't zero in all of them
+    const drawn = rows.length < 2 ? [] : cols.filter(c => { const i = spec().game.indexOf(c[0]); return rows.some(r => r[7][group][i]); });
+    stats.hidden = !drawn.length;
+    if (!drawn.some(c => c[0] === stat)) stat = drawn[0]?.[0] ?? spec().game[0];
+    stats.innerHTML = String(h`${drawn.map(c => h`<option value="${c[0]}" ${c[0] === stat ? raw('selected') : ''}>${short(c[2])}</option>`)}`);
     table.innerHTML = String(h`<table><thead><tr><th class="l">Date</th><th class="l">Week</th><th class="l">Opponent</th><th class="l">Result</th>${cols.map(c => h`<th data-tip="${group}.${c[0]}" data-tip-name="${c[2]}">${c[1]}</th>`)}</tr></thead>
       <tbody>${rows.map(([wk, , opp, home, day, us, them, st]) => h`<tr><td class="l">${day ? date(day) : ''}</td><td class="l">${weekLabel(at.lg, wk)}</td>
         <td class="l"><span class="tk-opp">${opp ? mark(T, at.lg, opp, 24) : ''}${opp ? `${home ? 'vs' : 'at'} ${teamOf(T, at.lg, opp)?.name ?? 'Unknown'}` : 'Unknown'}</span></td><td class="l">${result(us, them)}</td>
@@ -124,10 +127,12 @@ export function upClose(host, { T, D, p, past, seasons, names }) {
       el.innerHTML = String(h`<h3>Players like him</h3><p class="muted">He has too few plays in ${at.season} for a fair comparison. It takes ${need ? `${need.min} ${colOf(need.key)[2].toLowerCase()}` : 'more'}.${list.length > 1 ? ' Choose another season above.' : ''}</p>`);
       return;
     }
+    // Who was already there in the first season of the files has earlier seasons nobody can count, so for him only the fourth and later ones say something
+    const begin = Math.min(...all.map(s => s.season)), nth = (q, years, season) => { const n = years.indexOf(season) + 1; return years[0] === begin && n < 4 && !(nfl && q.draft === begin) ? null : n; };
     const last = q => Math.max(...q.fbs, ...q.fcs), newest = Math.max(...T.meta.seasons.filter(s => s.lg !== 'nfl').map(s => s.season)), of = r => T.byId.get(r.id);
     const extra = r => {
       const q = of(r), years = nfl ? q.pro : [...new Set([...q.fbs, ...q.fcs])].sort((a, b) => a - b), body = nfl ? past?.person(q) : null;      // sizes are only known for players who reached the NFL, so in college they would favor those
-      return { stage: years.indexOf(r.season) + 1, tier: nfl ? null : confOf(teamOf(T, r.lg, r.team), r.season)?.[2], height: body?.height, weight: body?.height ? body.weight : null };
+      return { stage: nth(q, years, r.season), tier: nfl ? null : confOf(teamOf(T, r.lg, r.team), r.season)?.[2], height: body?.height, weight: body?.height ? body.weight : null };
     };
     // College: only players who have left, so there is something to say about what became of them
     const got = alike(rows, me, { group, extra, fits: r => { const q = of(r); return !!q && (nfl || q.pro.length > 0 || last(q) < newest); } });
@@ -172,7 +177,7 @@ export function upClose(host, { T, D, p, past, seasons, names }) {
   const draw = () => { const my = ++run; drawRanks(my).catch(console.error); drawGames(); drawSplit(); wait(my); };
   year.addEventListener('change', () => { at = list[+year.value]; draw(); });
   stats.addEventListener('change', () => { stat = stats.value; drawChart(); });
-  const off = on(host, 'click', '[data-like]', () => { shown += MORE; drawLike(); });
+  const off = on(host, 'click', '[data-like]', () => { const from = shown; shown += MORE; drawLike(); host.querySelectorAll('.tk-like tbody tr')[from + 1]?.querySelector('a').focus({ preventScroll: true }); });
   let w = 0;
   resize = new ResizeObserver(() => { if (chart.clientWidth && Math.abs(chart.clientWidth - w) > 2) { w = chart.clientWidth; if (group && !chart.hidden) drawChart(); } });
   resize.observe(chart);
