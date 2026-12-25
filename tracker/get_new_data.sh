@@ -25,8 +25,9 @@ LAST="$KEEP/before-last-update"; OLD="$LAST.new"
 # The files this run replaces take the place of the last run's, once there are any
 keep_old() { if [ -d "$OLD" ]; then rm -rf "$LAST"; mv "$OLD" "$LAST"; fi; }
 keep_old
-NEW="$(mktemp -d)"; trap 'rm -rf "$NEW"; keep_old' EXIT
-LOG="$KEEP/update-log.txt"; echo "--- run $(date), season $SEASON" >> "$LOG"
+NEW="$(mktemp -d)"; trap 'cat "$LOG" >> "$KEEP/update-log.txt"; rm -rf "$NEW"; keep_old' EXIT
+# pff_lib.sh writes to the log too. It gets one without a space in its path, because the one that stays has two ("Application Support/Player Tracker")
+LOG="$NEW/log.txt"; echo "--- run $(date), season $SEASON" > "$LOG"
 export ROOT NEW OLD LOG
 caffeinate -i -w $$ 2> /dev/null &   # the Mac stays awake until this is done
 
@@ -88,8 +89,8 @@ jobs_list() {
 }
 jobs_list | grep -F -- "${ONLY:-/}" > "$NEW/jobs.txt"
 echo "To fetch: $(($(wc -l < "$NEW/out.txt") + $(wc -l < "$NEW/jobs.txt"))) files."
-xargs -P 5 -L 1 bash -c 'refresh "$1" "$2"' _ < "$NEW/jobs.txt" | tee -a "$NEW/out.txt"
+[ -s "$NEW/jobs.txt" ] && xargs -P 5 -L 1 bash -c 'refresh "$1" "$2"' _ < "$NEW/jobs.txt" | tee -a "$NEW/out.txt"
 n() { grep -c "^$1" "$NEW/out.txt"; }
 echo; echo "Done: $(n updated) files updated, $(n 'no rows yet') had no games, $(n failed) failed."
-[ "$(n failed)" -gt 0 ] && echo "The old files are still there for the ones that failed. See $LOG, or run this again later."
+[ "$(n failed)" -gt 0 ] && echo "The old files are still there for the ones that failed. See $KEEP/update-log.txt, or run this again later."
 echo "The tracker reads the new files by itself when it opens."
