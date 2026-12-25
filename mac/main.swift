@@ -189,7 +189,7 @@ final class Tracker: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuIt
     private let tallBar = NSToolbar()                             // empty: it puts the window buttons in the middle of the page's top bar
     private var job: Job?
     private var lastLook = Date.distantPast
-    let updates = Updates()
+    @MainActor let updates = Updates()
 
     /// What the page shows: phase (idle, look, fetch or read), done and total while it works, and error, updated and failed once it is over.
     /// folder is true when the error is about the PFF folder, so the page offers to choose another one.

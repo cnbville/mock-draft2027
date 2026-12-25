@@ -114,7 +114,7 @@ struct Release: Decodable {
             }
             watch = task.progress.observe(\.fractionCompleted) { [weak card = self.card] progress, _ in
                 let share = progress.fractionCompleted
-                DispatchQueue.main.async { card?.share = share }
+                DispatchQueue.main.async { [weak card] in card?.share = share }
             }
             task.resume()
         }
