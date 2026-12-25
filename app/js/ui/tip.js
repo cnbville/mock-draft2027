@@ -117,7 +117,7 @@ function hide() {
 function show(stat, x, y) {
   const { host, entry } = stat;
   if (!entry || host === shownFor) return;
-  const more = takeTitles(host);
+  const more = takeTitles(host) || (heading(host)?.dataset.tipMore ?? '');
   hide();
   box.innerHTML = String(h`<b>${entry.title}</b>${more && more !== entry.title ? h`<p class="now">${more}</p>` : ''}<p>${entry.text}</p>${entry.src ? h`<small>${entry.src}</small>` : ''}`);
   // A dialog hides everything outside it from screen readers, so the box goes where the stat is.

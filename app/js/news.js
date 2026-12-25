@@ -11,7 +11,7 @@ export const NEWS = [{
       ['One season up close', 'On a player\'s page: where he ranks that year and since 2014, every game in a chart, his numbers next to those of drafted players, and the past seasons most like his.', '#history/{player}', 'pff'],
       ['Past drafts and combines', 'Every pick since 2006 with his career and his PFF grades, and every combine since 2000.', '#players/drafts', 'pff'],
       ['Latest games', 'Who played well in the last seven days: the 2027 class, My Board, the players you follow, or everybody.', '#players/latest', 'pff'],
-      ['More ways to search by stats', 'Single games, this season against last season, percentiles in color, and two stats against each other in a chart.', '#players/stats', 'pff'],
+      ['More ways to search by stats', 'Whole careers, single games, this season against last season, percentiles in color, and two stats in a chart.', '#players/stats', 'pff'],
       ['Transfers and first seasons', 'The Experience filter: a player\'s first season to his fourth or later, and who came from another team.', '#players', 'pff'],
       ['Games against strong opponents', 'Below the games on a player\'s page: power conference teams next to all the others.', '#history/{player}', 'pff'],
       ['A page for every team\'s season', 'Its units, its players by position and its games. Click a team\'s name to open it.', '#roster/{school}', 'pff'],

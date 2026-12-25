@@ -1,11 +1,12 @@
 // What goes into the Excel files of the player tracker: every row of a list, not only the rows on screen, and a sheet that says
 // what each column means and where it comes from. Pure (tests/export.test.js); ui/export.js has the button and saves the file.
 //
-//   playersFile(T, list, facts, drafted, at, note) / statsFile(T, group, rows, facts, {at, per, rank}) / changesFile(T, group, rows, facts, {at}) / gamesFile(T, group, rows, facts, {at}) / latestFile(T, rows, facts, {at, diff}) / historyFile(T, p, seasons, groups, tested, note) / compareFile(T, table) / draftsFile(T, rows, facts) / combineFile(T, rows, facts) / rosterFile(T, team, units)
+//   playersFile(T, list, facts, drafted, at, note) / statsFile(T, group, rows, facts, {at, per, rank}) / careersFile(T, group, rows, facts, {at}) / changesFile(T, group, rows, facts, {at}) / gamesFile(T, group, rows, facts, {at}) / latestFile(T, rows, facts, {at, diff}) / historyFile(T, p, seasons, groups, tested, note) / compareFile(T, table) / draftsFile(T, rows, facts) / combineFile(T, rows, facts) / rosterFile(T, team, units)
 //     -> [sheets] for xlsx.js workbook().   facts: [[label, text]] about the list, such as its filters
 import { find } from './ui/glossary.js';
 import { isCount, unmarked } from './compare.js';
 import { valueOf } from './changes.js';
+import { isAverage } from './careers.js';
 import { dateLong } from './ui/fmt.js';
 import { against, strongWords } from './splits.js';
 import { TESTS, event } from './combine.js';
@@ -68,6 +69,18 @@ export function statsFile(T, group, rows, facts = [], { at = null, per = false, 
   const line = r => { const his = rank?.(r); return spec.flatMap((c, i) => { const v = statOf(r, c[0], game[i]); return ranked[i] ? [v, his && !his.few ? his.of(c) : null] : [v]; }); };
   return [{ name: T.meta.groups[group].label, cols, rows: rows.map(r => [T.byId.get(r.id)?.name ?? 'Unknown', r.season, LEVELS[r.lg], posLabel(r.pos), team(T, r.lg, r.team)?.name, conf(T, r.lg, r.team, r.season), r.g,
     ...line(r), ...(at ? [at(r.id)] : []), r.id]) }, about(T, [['Player seasons', rows.length], ...facts], [...cols, ...(rank ? [{ label: 'Percentile', key: 'percentile' }] : [])])];
+}
+
+// Whole careers (careers.js): one row for each player
+export function careersFile(T, group, rows, facts = [], { at = null } = {}) {
+  const spec = T.meta.groups[group].cols, says = c => find(`${group}.${c[0]}`, c[2])?.text ?? '';
+  const stats = spec.map(c => (isAverage(group, c, spec) ? { label: `${c[2]}, average`, width: 12.5, type: Math.max(1, c[3]), means: `${says(c)} Here it is the average of his seasons, each counted by how much he played.`, src: 'Computed from your PFF files' }
+    : { label: c[2], width: 12.5, type: c[3], means: says(c), src: 'Computed from your PFF files' }));
+  const cols = [COL.player, COL.pos, { label: 'Latest team', width: 24 }, { label: 'Teams before', width: 28 }, COL.level, { label: 'First season', width: 9, type: 0, means: 'His first season at this level in your PFF files. They start in 2014 for college and in 2006 for the NFL.' }, { label: 'Last season', width: 9, type: 0 },
+    { label: 'Seasons', width: 9, type: 0, means: 'Seasons with stats of this kind.' }, { ...COL.games, means: 'Games he played in, all these seasons together.' }, ...stats, ...(at ? [BOARD] : []), COL.id];
+  const names = r => [...new Set(r.seasons.map(s => s.team))].filter(f => f !== r.team).map(f => team(T, r.lg, f)?.name ?? 'Unknown').join(', ');
+  return [{ name: `${T.meta.groups[group].label} careers`, cols, rows: rows.map(r => [T.byId.get(r.id)?.name ?? 'Unknown', posLabel(r.pos), team(T, r.lg, r.team)?.name, names(r), [...new Set(r.seasons.map(s => LEVELS[s.lg]))].join(', '), r.first, r.season, new Set(r.seasons.map(s => s.season)).size, r.g,
+    ...spec.map(c => r.v[c[0]]), ...(at ? [at(r.id)] : []), r.id]) }, about(T, [['Careers', rows.length], ...facts], cols)];
 }
 
 // A season against the one before (changes.js): for every stat the season before, the newer one and the change

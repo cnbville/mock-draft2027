@@ -2,7 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { inflateRawSync } from 'node:zlib';
 import { workbook, crc32, letters } from '../app/js/xlsx.js';
-import { playersFile, statsFile, changesFile, gamesFile, latestFile, historyFile, compareFile, draftsFile, combineFile, rosterFile, fileName } from '../app/js/export.js';
+import { together } from '../app/js/careers.js';
+import { playersFile, statsFile, careersFile, changesFile, gamesFile, latestFile, historyFile, compareFile, draftsFile, combineFile, rosterFile, fileName } from '../app/js/export.js';
 import { record } from '../app/js/tracker.js';
 import { changes } from '../app/js/changes.js';
 
@@ -125,6 +126,17 @@ test('export: the combine as a table, and on its own sheet in a history', () => 
   assert.equal(sheet.rows.length, 6);
   for (const label of ['40-yard dash', 'Athletic score', 'Percentile']) assert.ok(sheets.at(-1).rows.some(r => r[0] === label), label);
 });
+test('export: whole careers, one row for each player', () => {
+  const year = (season, team, g, v) => ({ id: 5, team, pos: 'WR', g, season, lg: 'fbs', v });
+  const [list, about] = careersFile(T, 'rec', together([year(2023, 4, 10, { grade: 60, yds: 300, routes: 100 }), year(2024, 1, 12, { grade: 75, yds: 900, routes: 200 })], 'rec', groups.rec.cols), [], { at: () => 14 }), row = Object.fromEntries(headings(list).map((k, i) => [k, list.rows[0][i]]));
+  assert.equal(list.rows.length, 1);
+  assert.equal(list.rows[0].length, list.cols.length);
+  assert.deepEqual([row['First season'], row['Last season'], row.Seasons, row.Games, row['Receiving yards'] ?? row.Yards], [2023, 2024, 2, 22, 1200]);
+  const grade = headings(list).find(x => /grade, average/.test(x));
+  assert.ok(row[grade] >= 60 && row[grade] <= 75);
+  assert.ok(about.rows.some(r => r[0] === grade && /average of his seasons/.test(r[1]) && /^Computed/.test(r[2])));
+});
+
 test('export: a team season with its players, games and units', () => {
   const v = { grade: 80.1, tgt: 90, rec: 60, yds: 900, yprr: 2.25 }, him = { id: 5, who: p, pos: 'WR', g: 12, snaps: 700, nth: '2nd season', from: 'from Texas', to: 'Drafted No. 5, Broncos', by: { rec: v } };
   const line = { id: 5, pos: 'WR', grade: 91.2, snaps: 60 }, game = { w: 1, opp: 4, home: 1, day: '2025-08-30', us: 14, them: 7, best: { off: line, def: null } };

@@ -27,17 +27,26 @@ For finding the players of the next drafts, and for the question every scout ask
 - **Strong opponents**: his games against power conference teams next to all the others (`app/js/splits.js`). For FCS players the strong ones are the FBS teams. The conference of that season counts. Sums and rates as in the career rows. PFF has no grade for half a season, so a grade there is the average of his game grades, weighted by his plays. All-star games are left out. It stands below the games on a player's history (One season up close), for the season you look at and for all his seasons at that level, and on its own sheets in the Excel file of his history.
 
 ## Against last season
-Who broke out, and who fell off (Claude's idea, 2026-12-25). A fourth choice next to Totals, Per game and Single games in Search by stats.
+Who broke out, and who fell off (Claude's idea, 2026-12-25). Another choice next to Totals, Per game and Single games in Search by stats.
 - One row for everybody who also played the season right before, at the chosen level. A missed year in between means no row. With the level on FBS both seasons were in FBS; "All college" also has who moved up from FCS.
 - Every stat shows the change (computed), with both numbers under it. Counting stats come per game, so a season in progress compares with a whole one. Only the sorted column is green or red, and never for stats that just show a role (`unmarked` in `app/js/compare.js`).
 - A stat filter says which season it looks at: both, the newer one, the one before, or the change. Playing time and other counts start with both, grades and rates with the newer one. "At most 65 in the season before" next to "at least 80 in the newer season" finds the breakouts.
 - The seasons in a row open both next to each other in Side by side. The Excel file has three columns per stat.
 - Code: `app/js/changes.js` (tested) and `changeCell` in `app/js/ui/tracker-parts.js`.
 
+## Careers
+Who had the most yards, pressures or stops of all since 2014, and in the NFL since 2006 (Claude's idea, 2026-12-25). A choice next to Totals, Per game and Single games in Search by stats.
+- One row for each player with all his seasons at the chosen level (computed). "All college" puts FBS and FCS seasons together.
+- Counting stats are added up, and the rates that follow from them are worked out again, as in the career rows of a player's page. Grades and the rest have no honest total: they are the average of his seasons, each counted by the plays it is about (dropbacks for a passing grade, coverage snaps for a coverage grade). These columns carry a ø.
+- "Played in" keeps everybody who played in that year, with his whole career. Team, conference and experience have to fit one season of it.
+- It starts with its own minimums (`CAREER_START`). The Excel file has the first and last season, the number of seasons and the teams before.
+- College files start in 2014 and NFL files in 2006, so a career that began earlier is not whole. The line above the table says so.
+- Code: `app/js/careers.js` (tested).
+
 ## Single games and latest games
 For the weekly update: who played well last week, and who ever had such a game (Claude's idea, 2026-12-25).
 - **Single games**: a third choice next to Totals and Per game in Search by stats. One row per player and game, with the stats PFF keeps by game, their own starting minimums (`GAME_START` in `tracker.js`), a week filter, and Excel. Ties go to the better grade.
-- **Latest games** (`#players/latest`): the games of the last seven days or of one week in the newest season, for the 2027 class, My Board, the players you follow or everybody. His overall grade in the game, the stats that say most at his position (`sayOf`), and how far the grade is above or below his whole season (computed). Players with fewer than 20 snaps come last.
+- **Latest games** (`#players/latest`): the games of the last seven days or of one week in the newest season, for the 2027 class, My Board, the players you follow or everybody. It opens on the newest games in which somebody on that list played, and says so. His overall grade in the game, the stats that say most at his position (`sayOf`), and how far the grade is above or below his whole season (computed). Players with fewer than 20 snaps come last.
 - A week runs from Tuesday to Monday (`gameWeeks`), because PFF counts a whole bowl season as one week.
 - **Data**: `gm-<group>.json` per season (`history.py`): the game once, then a line per player. About 20 MB more for two seasons of college games.
 
