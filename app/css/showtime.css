@@ -448,7 +448,7 @@ textarea.input{height:auto;min-height:88px;padding:10px 14px;line-height:1.5;res
 .sh-hero::after{content:"";position:absolute;inset:auto 0 0 0;height:60%;background:linear-gradient(transparent, var(--raised));z-index:-1;pointer-events:none}
 .sh-in{padding:28px clamp(18px, 4vw, 44px);display:grid;gap:12px;width:100%}
 /* the name stays left of the face in the photo: --len is its longest word */
-.sh-in h2{max-width:58%;font-size:min(clamp(40px, 6vw, 80px), min(100vw, 1080px) * .8 / var(--len, 8));line-height:.9;letter-spacing:-.03em}
+.sh-in :is(h1,h2){max-width:58%;font-size:min(clamp(40px, 6vw, 80px), min(100vw, 1080px) * .8 / var(--len, 8));line-height:.9;letter-spacing:-.03em}
 .sh-body{padding:8px clamp(18px, 4vw, 44px) 44px;display:grid;grid-template-columns:minmax(0,1fr);gap:34px}
 .sh-body > *{min-width:0}
 .sh-body h3{font-size:13px;letter-spacing:.12em;text-transform:uppercase;color:var(--fg3);margin-bottom:12px;font-weight:700}

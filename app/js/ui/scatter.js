@@ -22,7 +22,7 @@ export function drawScatter(el, { rows, x, y, change = false, mark, marked = '',
   const at = spots(dots);
   for (const s of at) { s.px = px(s.x); s.py = py(s.y); s.r = size(s.dots.length, s.on); }
   const dec = a => (a.step >= 1 ? 0 : a.step >= 0.1 ? 1 : 2), sign = v => (change && v > 0 ? '+' : ''), said = c => `${c.name}${change ? ', change' : ''}${c.low ? ' (less is better)' : ''}`;
-  const alone = at.filter(s => s.dots.length === 1), names = place(standouts(alone, small ? 8 : 18, { lowX: x.low, lowY: y.low }).map(d => ({ d, x: d.px, y: d.py, text: name(d.dots[0].r) })), { left: L, right: W - R, top: TOP, bottom: H - LOW });
+  const alone = at.filter(s => s.dots.length === 1), names = place(standouts(alone, small ? 8 : 18, { lowX: x.low, lowY: y.low }).map(d => ({ d, x: d.px, y: d.py, on: d.on, text: name(d.dots[0].r) })), { left: L, right: W - R, top: TOP, bottom: H - LOW });
   const mx = px(middle(dots.map(d => d.x))), my = py(middle(dots.map(d => d.y))), on = dots.filter(d => d.on);
   el.innerHTML = String(h`<div class="sc-key">${marked ? h`<span><i class="on"></i>${marked} (${int(on.length)})</span>` : ''}<span><i></i>${marked ? 'Everybody else' : 'Everybody'} (${int(dots.length - on.length)})</span><span><i class="mid"></i>Middle: half of them on each side</span></div>
     <div class="sc-plot"><svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="${said(y)} against ${said(x)}, ${int(dots.length)} dots. The table has the numbers.">

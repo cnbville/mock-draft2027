@@ -34,6 +34,7 @@
 .v-player .tiles .note{color:var(--fg3);font-size:11.5px}
 .v-player .tiles .src{font-size:10.5px}
 .v-player .pl-my{background:color-mix(in oklab, var(--gold) 12%, transparent) !important}
+.v-player .pl-my .note{color:var(--fg2)}
 
 /* landing range */
 .v-player .pl-range{padding:26px 4px 2px}

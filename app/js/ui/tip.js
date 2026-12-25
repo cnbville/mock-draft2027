@@ -155,7 +155,7 @@ function statAt(x, y) {
 function reach(root) {
   const list = [...(root.matches?.(FOCUS) ? [root] : []), ...root.querySelectorAll(FOCUS)];
   for (const el of list) {
-    if (el.hasAttribute('tabindex') || el.closest(LINK) || el.querySelector('button,a,input,select')) continue;
+    if (el.hasAttribute('tabindex') || el.closest(LINK) || el.closest('[aria-hidden="true"]') || el.querySelector('button,a,input,select')) continue;
     if (statOf(el)?.host === el) el.tabIndex = 0;
   }
 }

@@ -39,12 +39,12 @@ export function spots(dots) {
   return [...at.values()].map(list => ({ x: list[0].x, y: list[0].y, on: list.some(d => d.on), dots: [...list.filter(d => d.on), ...list.filter(d => !d.on)] }));
 }
 
-// wanted: [{x, y, text}] in pixels, the most important first. One letter is about 6.4 pixels wide at this size
-const LETTER = 6.4, HIGH = 14, GAP = 9;
+// wanted: [{x, y, text, on}] in pixels, the most important first. A letter is up to 6.7 pixels wide at this size, and 7.1 in the bold of a marked name
+const LETTER = 6.7, BOLD = 7.1, HIGH = 14, GAP = 9;
 export function place(wanted, { left, right, top, bottom }) {
   const out = [], boxes = [], hits = b => b.x0 < left || b.x1 > right || b.y0 < top || b.y1 > bottom || boxes.some(a => a.x0 < b.x1 && b.x0 < a.x1 && a.y0 < b.y1 && b.y0 < a.y1);
   for (const dot of wanted) {
-    const w = dot.text.length * LETTER, at = [[GAP, 0, 'start'], [-GAP, 0, 'end'], [0, -GAP - 3, 'middle'], [0, GAP + 5, 'middle']];
+    const w = dot.text.length * (dot.on ? BOLD : LETTER), at = [[GAP, 0, 'start'], [-GAP, 0, 'end'], [0, -GAP - 3, 'middle'], [0, GAP + 5, 'middle']];
     for (const [dx, dy, end] of at) {
       const x = dot.x + dx, y = dot.y + dy, x0 = end === 'start' ? x : end === 'end' ? x - w : x - w / 2, b = { x0, x1: x0 + w, y0: y - HIGH / 2, y1: y + HIGH / 2 };
       if (hits(b)) continue;

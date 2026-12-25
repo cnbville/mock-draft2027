@@ -380,7 +380,7 @@ function seasons(p) {
   const cell = (s, k, d) => (share(k) ? (s[k] == null ? '–' : pct(s[k])) : num(k === 'tackles' ? tackles(s) : s[k], d ?? (k === 'sacks' && s[k] % 1 ? 1 : 0)));
   const elo = p.seasons?.some(s => s.opp_elo != null);
   return h`<div class="pl-head"><h3 id="plSeasonsH">College seasons</h3>${(p.pff ? src('published', 'PFF') : src('computed', 'College play-by-play'))}</div>
-    ${p.seasons?.length ? h`<div class="tbl pl-tbl" tabindex="0" role="region" aria-labelledby="plSeasonsH"><table><thead><tr><th>Season</th><th class="l">Team</th><th data-tip="games">G</th>${cols.map(([k, l, name, tip]) => h`<th data-tip="${tip ?? k}"${tip ? raw(` data-tip-name="${name}"`) : ''}>${l}</th>`)}${elo ? h`<th>Opp. Elo</th>` : ''}</tr></thead>
+    ${p.seasons?.length ? h`<div class="tbl pl-tbl" tabindex="0" role="region" aria-label="Table of his seasons"><table><thead><tr><th>Season</th><th class="l">Team</th><th data-tip="games">G</th>${cols.map(([k, l, name, tip]) => h`<th data-tip="${tip ?? k}"${tip ? raw(` data-tip-name="${name}"`) : ''}>${l}</th>`)}${elo ? h`<th>Opp. Elo</th>` : ''}</tr></thead>
       <tbody>${p.seasons.map(s => h`<tr><td>${s.season}</td><td class="l">${s.team}</td><td>${s.games}</td>${cols.map(([k, , , , d]) => h`<td>${cell(s, k, d)}</td>`)}${elo ? h`<td>${num(s.opp_elo)}</td>` : ''}</tr>`)}</tbody></table></div>`
       : h`<div class="pl-card"><p class="note">No recorded stats. Linemen have none in this data.</p></div>`}
     <p class="note pl-after">${p.pff ? 'From your PFF files, through the last weekly update. Tackles and shares of the team are worked out from them (computed). A dash means not recorded.' : 'From play-by-play: no tackles, pressures or snaps in the free data, and it misses some touchdowns and pass breakups. A dash means not recorded. G counts games with a recorded stat.'}${elo ? ` Opp. Elo is the average pre-game strength of the opponents he had stats against (1500 is an average FBS team)${p.pff ? ', from the free data' : ''}.` : ''}</p>`;
@@ -416,7 +416,7 @@ function comps(p, D) {
   const alias = D.art?.nfl_alias ?? {};
   return h`<div class="pl-head"><h3 id="plCompsH">Most similar past prospects</h3>${src('computed', fromPffModel() ? 'Drafted 2015-2026' : 'Drafted 2017-2026')}</div>
     <p class="note pl-lede">The closest drafted ${lowPlural(p.group)} by ${fromPffModel() ? 'size, PFF grade, snaps, traits and how early they go' : 'size, production shares, level and team strength'}. Recent picks have short careers so far.</p>
-    ${p.comps?.length ? h`<div class="pl-comps">${p.comps.map(c => {
+    ${p.comps?.length ? h`<div class="pl-comps" tabindex="0" role="group" aria-labelledby="plCompsH">${p.comps.map(c => {
       const ab = alias[c.nfl_team] ?? c.nfl_team;
       return h`<div class="pl-comp">
         <div class="pl-comp-h">${logo(ab, 42)}<span><b>${c.name}</b><small>${c.school}</small></span></div>

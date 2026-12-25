@@ -36,8 +36,8 @@ test('chart: players with the same numbers share one spot, the marked ones first
 
 test('chart: a name covers no other name and stays inside', () => {
   const box = { left: 50, right: 600, top: 30, bottom: 400 }, wanted = [];
-  for (let i = 0; i < 200; i++) wanted.push({ x: 50 + (90 + i * 137) % 550, y: 30 + (60 + i * 71) % 370, text: 'Somebody With A Name'.slice(0, 6 + i % 14) });
-  const got = place(wanted, box), wide = t => t.length * 6.4, boxes = got.map(n => { const w = wide(n.dot.text), x0 = n.end === 'start' ? n.x : n.end === 'end' ? n.x - w : n.x - w / 2; return [x0, x0 + w, n.y - 11, n.y + 3]; });
+  for (let i = 0; i < 200; i++) wanted.push({ x: 50 + (90 + i * 137) % 550, y: 30 + (60 + i * 71) % 370, on: i % 3 === 0, text: 'Somebody With A Name'.slice(0, 6 + i % 14) });
+  const got = place(wanted, box), wide = d => d.text.length * (d.on ? 7 : 6.6), boxes = got.map(n => { const w = wide(n.dot), x0 = n.end === 'start' ? n.x : n.end === 'end' ? n.x - w : n.x - w / 2; return [x0, x0 + w, n.y - 11, n.y + 3]; });
   assert.ok(got.length > 20 && got.length < 200);
   assert.equal(got[0].dot, wanted[0], 'the first one asked for is there');
   for (const [i, a] of boxes.entries()) {

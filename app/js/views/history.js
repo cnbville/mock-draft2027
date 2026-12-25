@@ -73,7 +73,7 @@ function draw(el, D, T, p, seasons, offs, past, tested) {
     : p.draft && nfl ? `Entered the NFL in ${p.draft}` : '';
   el.innerHTML = String(h`<header class="sh-hero tk-hero">
       ${prospect ? h`<div class="sh-photo">${face(prospect, 'cut')}</div>` : h`<div class="tk-mark">${mark(T, w.lg, w.f, 190)}</div>${who?.photo ? h`<div class="sh-photo">${face({ id: `pff${p.id}`, headshot: who.photo }, 'cut')}</div>` : ''}`}
-      <div class="sh-in page"><p class="label">${posLabel(p.pos)} · ${t?.name ?? ''}</p><h2 class="wide">${p.name}</h2>
+      <div class="sh-in page"><p class="label">${posLabel(p.pos)} · ${t?.name ?? ''}</p><h1 class="wide">${p.name}</h1>
         ${facts([jersey ? `#${String(jersey).replace(/^\D*0*(?=\d)/, '')}` : '', col ? plural(col, 'college season') : '', nfl ? plural(nfl, 'NFL season') : '', entered, age && ['Age', age], who?.height && who.weight ? size(who) : '',
           said ? ['2027 draft', h`<span title="${said}">${status === 'in' ? 'Enters' : 'Plays on in college'}</span>`] : '', nextFact(D, prospect)].filter(Boolean))}
         <div class="actions">${followBtn(p.id, p.name)}${cmpBtn(p.id, p.name)}${prospect ? h`<a class="btn small glass" href="#player/${prospect.id}">2027 draft page</a>` : ''}${exportBtn('glass')}<a class="btn small glass" href="#players">All players</a></div></div></header>
