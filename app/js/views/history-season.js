@@ -1,5 +1,5 @@
 // One season up close, on a player's history (views/history.js): where he ranks at his position, a chart of his games over the table with them,
-// the strong opponents apart (js/splits.js), and the past seasons that look most like it (js/similar.js).
+// the strong opponents apart (js/splits.js), the players who were drafted (js/tiers.js), and the past seasons that look most like it (js/similar.js).
 import { h, raw, on } from '../ui/dom.js';
 import { src } from '../ui/parts.js';
 import { date, num, ordinal, plural, dash } from '../ui/fmt.js';
@@ -7,15 +7,16 @@ import { leaders, weekLabel, result, posLabel, confOf, LEVELS } from '../tracker
 import { standing, sample, isCount } from '../compare.js';
 import { alike, profile } from '../similar.js';
 import { against, strongWords } from '../splits.js';
+import { tiers } from '../tiers.js';
 import { nice } from '../scatter.js';
 import { pickText } from '../past-drafts.js';
-import { mark, cell, teamOf, teamLink } from '../ui/tracker-parts.js';
+import { mark, cell, tint, teamOf, teamLink } from '../ui/tracker-parts.js';
 
 const RANKS = 10, FIRST = 8, MORE = 12, CLOSEST = 20;
 const short = name => name.replace(/ \(.*\)$/, '');
 const mean = list => list.reduce((a, b) => a + b, 0) / list.length;
 
-// host gets the two sections. pick(season, group) shows one; on(name) is called when he chooses another season in the list
+// host gets the three sections. pick(season, group) shows one; on(name) is called when he chooses another season in the list
 export function upClose(host, { T, D, p, past, seasons, names }) {
   const list = seasons.filter(s => s.line.w || Object.keys(s.line.s).length);
   let at = list.find(s => !s.line.only) ?? list[0], group = '', stat = '', run = 0, sees = null, resize = null, shown = FIRST, like = null;
@@ -23,7 +24,7 @@ export function upClose(host, { T, D, p, past, seasons, names }) {
       <select class="select" id="tkYear" aria-label="Season">${list.map((s, i) => h`<option value="${i}" ${s === at ? raw('selected') : ''}>${s.season} · ${s.line.only ? 'All-star game' : LEVELS[s.lg]} · ${names(T, s)}</option>`)}</select></div>
       <div class="tk-ranks"></div><div class="tk-ghead tk-gtop"><h4>Game by game</h4><select class="select" id="tkStat" aria-label="Stat in the chart"></select></div>
       <div class="tk-chart k1"></div><div class="tbl" id="tkGames"></div><div class="tk-split"></div></section>
-    <section class="tk-like"></section>`);
+    <section class="tk-tiers"></section><section class="tk-like"></section>`);
   const box = s => host.querySelector(s), year = box('#tkYear'), stats = box('#tkStat'), chart = box('.tk-chart');
   const spec = () => T.meta.groups[group], colOf = k => spec().cols.find(c => c[0] === k), valueOf = (s, k) => s.line.s[group]?.[spec().cols.findIndex(c => c[0] === k)] ?? null;
 
@@ -112,10 +113,28 @@ export function upClose(host, { T, D, p, past, seasons, names }) {
     svg.addEventListener('pointerleave', () => { tip.hidden = true; bars.forEach(b => b.classList.remove('on')); });
   }
 
+  // ---------- next to players who were drafted ----------
+  function drawTiers(rows, me, made, gone) {
+    const round = r => { const q = T.byId.get(r.id), k = q && past.of(q); return !q ? null : k === 'none' ? 0 : k ? k.round : !q.pro.length && gone(q) ? 0 : null; };
+    const got = tiers(rows, me, { group, keys: [...new Set(['grade', ...made.good, ...made.made])].filter(colOf), went: round }), el = box('.tk-tiers');
+    if (!got) { el.innerHTML = ''; return; }
+    const { groups, stats } = got, many = n => (Math.round(n) ? `${Math.round(n)}%` : 'none'), all = stats.length > 1 ? `Averaged over these ${stats.length} stats, his` : 'His';
+    const says = groups.filter(g => g.label !== 'Not drafted').map((g, i) => `${many(g.beat)} ${g.label === 'Drafted' ? 'of the players who were drafted' : `${i ? '' : 'of the players '}from ${g.label.toLowerCase()}`}`);
+    // tabindex -1: explained on hover, but forty more stops for the keyboard would be in the way
+    const cells = (tip, of, text, title) => of.map((x, i) => h`<td class="tk-pc" data-tip="${tip}" tabindex="-1" title="${title(x, groups[i])}" style="background:${tint(x.beat)}">${text(x)}</td>`);
+    el.innerHTML = String(h`<h3>Next to players who were drafted</h3><p class="tk-says">${all} ${at.season} season was better than the last ${LEVELS[at.lg]} season of ${says.length > 1 ? `${says.slice(0, -1).join(', ')} and ${says.at(-1)}` : says[0]}.</p>
+      <div class="tbl tk-table"><table><thead><tr><th class="l">Stat</th><th>His ${at.season}</th>${groups.map(g => h`<th data-tip="tier.group">${g.label}<small>${plural(g.n, 'player')}</small></th>`)}</tr></thead><tbody>
+      ${stats.length > 1 ? h`<tr class="hi"><td class="l"><b data-tip="tier.all">All ${stats.length} together</b></td><td></td>${cells('tier.all', groups, g => `${Math.round(g.beat)}%`, (g, { label }) => `${label}: better than ${many(g.beat)} of them, averaged over the stats below`)}</tr>` : ''}
+      ${stats.map(s => { const c = colOf(s.key); return h`<tr><td class="l"><span data-tip="${group}.${c[0]}" data-tip-name="${c[2]}">${short(c[2])}</span></td><td data-tip="${group}.${c[0]}" data-tip-name="${c[2]}" tabindex="-1">${cell(c[0], s.mine, c[3])}</td>${cells('tier.beat', s.of, x => h`${num(x.mid, c[3])}<small>${Math.round(x.beat)}%</small>`,
+        (x, { label }) => `${label}: he was better than ${many(x.beat)} of them. The middle half ran from ${num(x.low, c[3])} to ${num(x.high, c[3])}`)}</tr>`; })}</tbody></table></div>
+      <p class="note tk-legend">${src('computed', 'Compared')} with everyone at ${posLabel(at.line.pos)} who has left college, in his last ${LEVELS[at.lg]} season with enough plays, ${got.from === got.to ? got.from : `${got.from} to ${got.to}`}. For ${at.season} that is ${got.min} ${colOf(got.key)[2].toLowerCase()}. The number is the middle of each group. The small one says how many of them he was better than:
+        <i style="background:${tint(99)}"></i>most of them, <i style="background:${tint(1)}"></i>few of them. The typical player of a group would be at 50%.</p>`);
+  }
+
   // ---------- players like him ----------
   async function findLike(my) {
-    const el = box('.tk-like'), made = profile(group, at.line.pos), nfl = at.lg === 'nfl', v = at.line.s[group];
-    el.innerHTML = ''; like = null; shown = FIRST;
+    const el = box('.tk-like'), near = box('.tk-tiers'), made = profile(group, at.line.pos), nfl = at.lg === 'nfl', v = at.line.s[group];
+    el.innerHTML = near.innerHTML = ''; like = null; shown = FIRST;
     if (!made || !v || at.line.only) return;
     el.innerHTML = String(h`<h3>Players like him</h3><p class="muted">Going through every season…</p>`);
     const all = T.meta.seasons.filter(s => s.lg === at.lg).map(s => ({ lg: s.lg, season: s.season })), [rows, ...others] = await Promise.all([group, ...made.also].map(g => leaders(T, g, all, at.line.pos)));
@@ -129,13 +148,15 @@ export function upClose(host, { T, D, p, past, seasons, names }) {
     }
     // Who was already there in the first season of the files has earlier seasons nobody can count, so for him only the fourth and later ones say something
     const begin = Math.min(...all.map(s => s.season)), nth = (q, years, season) => { const n = years.indexOf(season) + 1; return years[0] === begin && n < 4 && !(nfl && q.draft === begin) ? null : n; };
-    const last = q => Math.max(...q.fbs, ...q.fcs), newest = Math.max(...T.meta.seasons.filter(s => s.lg !== 'nfl').map(s => s.season)), of = r => T.byId.get(r.id);
+    const newest = Math.max(...T.meta.seasons.filter(s => s.lg !== 'nfl').map(s => s.season)), of = r => T.byId.get(r.id);
+    const gone = q => q.pro.length > 0 || (Math.max(...q.fbs, ...q.fcs) < newest && !T.prospectOf.has(q.id));      // a prospect who missed this season hasn't left yet
     const extra = r => {
       const q = of(r), years = nfl ? q.pro : [...new Set([...q.fbs, ...q.fcs])].sort((a, b) => a - b), body = nfl ? past?.person(q) : null;      // sizes are only known for players who reached the NFL, so in college they would favor those
       return { stage: nth(q, years, r.season), tier: nfl ? null : confOf(teamOf(T, r.lg, r.team), r.season)?.[2], height: body?.height, weight: body?.height ? body.weight : null };
     };
     // College: only players who have left, so there is something to say about what became of them
-    const got = alike(rows, me, { group, extra, fits: r => { const q = of(r); return !!q && (nfl || q.pro.length > 0 || last(q) < newest); } });
+    const got = alike(rows, me, { group, extra, fits: r => { const q = of(r); return !!q && (nfl || gone(q)); } });
+    if (!nfl && past) drawTiers(rows, me, made, gone);
     if (!got.length) { el.innerHTML = ''; return; }
     const byKey = new Map(rows.map(r => [key(r), r]));
     like = { me, list: got.slice(0, CLOSEST), all: got, show: made.show.map(colOf), nfl, next: r => byKey.get(`${r.lg}${r.season + 1}.${r.id}`) ?? null };
@@ -168,6 +189,7 @@ export function upClose(host, { T, D, p, past, seasons, names }) {
   function wait(my) {
     sees?.disconnect();
     const el = box('.tk-like');
+    box('.tk-tiers').innerHTML = '';
     el.innerHTML = '<div class="tk-hold"></div>';
     if (!('IntersectionObserver' in window)) { findLike(my).catch(console.error); return; }
     sees = new IntersectionObserver(es => { if (es.some(e => e.isIntersecting)) { sees.disconnect(); if (my === run) findLike(my).catch(e => { console.error(e); el.innerHTML = ''; }); } }, { rootMargin: '300px 0px' });
