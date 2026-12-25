@@ -326,7 +326,8 @@ class Art(unittest.TestCase):
             self.assertIn("c1", S.get(n, {}), f"top-100 prospect's school without colours: {n}")
 
     def test_meta_schema(self):
-        self.assertEqual(load("meta")["schema"], 1)
+        page = (ROOT / "app/js/platform.js").read_text()
+        self.assertEqual(load("meta")["schema"], int(re.search(r"DATA_SCHEMA = (\d+);", page)[1]))
 
     def test_logos_really_transparent(self):
         try:

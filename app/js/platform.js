@@ -22,7 +22,7 @@ export const tracker = native && { ...window.__TRACKER__, call: (cmd, args) => n
 export const isApp = !!TAURI;
 export const isMac = typeof navigator !== 'undefined' &&
   /Mac|iPhone|iPad/i.test(navigator.userAgentData?.platform || navigator.platform || navigator.userAgent || '');
-export const DATA_SCHEMA = 1;
+export const DATA_SCHEMA = 2;
 export const REMOTE = 'https://raw.githubusercontent.com/cnbville/mock-draft2027/main/app/data/';
 
 const invoke = (cmd, args) => TAURI.core.invoke(cmd, args);

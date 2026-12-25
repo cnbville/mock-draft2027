@@ -346,8 +346,9 @@ def main():
             "flags": flags(r, line), "seasons": line, **{k: v for k, v in (("decision", r.decision), ("invite", given(r.invite)), ("news", r.news)) if v},
             "ai": None if pd.isna(r.stock) else {"model_rank": round(r.stock, 1), "guess": bool(r.guess)},  # ai_inputs.py adds the rest
         })
-    # "schema" is the shape of the app data; the Mac app only uses a downloaded data set with its own schema.
-    meta = {"schema": 1, "built": pd.Timestamp.now().strftime("%Y-%m-%d %H:%M"), "boards": BOARDS,
+    # "schema" is the shape of the app data; the Mac app only uses a downloaded data set with its own schema. Raise it here and in
+    # app/js/platform.js when something that is in the files goes away or changes its form. Copies out there then keep the data they have.
+    meta = {"schema": 2, "built": pd.Timestamp.now().strftime("%Y-%m-%d %H:%M"), "boards": BOARDS,
             "pool_size": len(out), "unmatched_board_players": unmatched, "staying": staying,
             "plays_on": sorted(([d["name"], d["school"]] for d in decisions.load() if d["status"] == "out"), key=lambda d: d[0].split()[-1]), "decided_by": max(d["date"] for d in decisions.load()), "groups": GROUPS,
             "traits": {g: [t[0] for t in v] for g, v in TRAITS.items()}}
