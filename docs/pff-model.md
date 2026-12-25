@@ -87,6 +87,8 @@ python3 tracker/train_model.py $PFF --ai /tmp/ai.json --out "$DATA/draft-model.j
 python3 tracker/train_model.py $PFF --out /tmp/x.json --october <folder>   # only prints; needs the backtest files from above
 ```
 
+When a mistake in the past drafts is put right (`pipeline/draft_inputs.py`), set `LEARNED` in `app/js/ai/model.js` to that day and fit both versions again. The app then ignores weights from before it and uses the free ones.
+
 `--october` prints `TAKEN` and `MIDDLE`, the chance to be drafted. Its folder holds public boards from the end of October as text files, such as `2025-teets.txt` with one `12. Colston Loveland, Michigan` a line. The three used so far are linked above; the lists themselves are not in the repo.
 
 The `--ai` command also prints `DECLARE` and `DEEP`. Copy all four into `tracker/draft_model.py`. `DEEP` comes from `build/drafts`, so run `draft_inputs.py` before it. Start a new `data/decisions-<year>.csv`.

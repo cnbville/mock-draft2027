@@ -1,7 +1,7 @@
 // Where the mock draft's prospects come from. With the user's PFF files on this computer (tracker/history.py), their stats,
 // model numbers, traits and comparisons are made from PFF. Without them they are the free play-by-play in app/data/prospects.json, which lacks some stats altogether
 // in some seasons (2026 has no passing touchdowns, for example): those show as unknown, never as 0.
-import { QB_ROUNDS } from './ai/model.js';
+import { LEARNED, QB_ROUNDS } from './ai/model.js';
 
 const SHARES = { rec_td: 'sh_dominator', sacks: 'sh_sacks' };
 const CHECK = ['pass_td', 'rush_td', 'rec_td', 'pass_int', 'sacks', 'ints', 'pbu', 'ff', 'fg_made'];
@@ -26,8 +26,9 @@ export function blankMissing(prospects) {
   };
 }
 
-// Weights fitted for an older draft AI lack what it has learned since, such as what a quarterback's situation does. The free version's do better then.
-const upToDate = ai => QB_ROUNDS.every(r => `qb|${r}` in (ai?.weights ?? {}));
+// Weights fitted for an older draft AI lack what it has learned since, such as what a quarterback's situation does, or come from past drafts with
+// mistakes in them. The free version's do better then.
+const upToDate = ai => ai?.learned >= LEARNED && QB_ROUNDS.every(r => `qb|${r}` in (ai.weights ?? {}));
 
 // cls: tracker/history.py's class.json, or null. With the PFF model it also brings the AI teams' weights and the test report. It also says
 // how good each NFL team's starters are, by their PFF grades: a need fact for the AI teams, and a grade next to the starter's name.

@@ -14,6 +14,9 @@ export const NEED_FEATURES = ['pay', 'ped', 'snap', 'snap_prev', 'old', 'exp_now
 // A quarterback plays alone, so his team's need is one number per round: what his level, his age and the quarterbacks drafted lately did to
 // a team's odds of taking one in every draft since 2006 (pipeline/quarterbacks.py). It counts as it is, so its weight should be near 1.
 export const QB_ROUNDS = ['r1', 'r2', 'late'];
+// The day the past drafts were last put right. Weights learned from them before that are wrong (four players were in them twice), so the app
+// doesn't use them (stats.js).
+export const LEARNED = '2026-12-25';
 const qbRound = round => QB_ROUNDS[Math.min(round, 3) - 1];
 // A second quarterback in the same draft, as a log of the odds: of the 91 teams that took one in round 1 since 1994, none took another before
 // round 4 and 7 did after it, against 26% of the teams without one (computed; for rounds 1 and 2 as low as "never in 91" allows).

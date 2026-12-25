@@ -1,5 +1,6 @@
 {
  "source": "conditional logit fitted on the 2020, 2021, 2023, 2024, 2025, 2026 drafts with their consensus boards (computed). The test: the same fit on 2020, 2021, 2023, scored on 2024, 2025, 2026",
+ "learned": "2026-12-25",
  "needs": {
   "mean": {
    "QB": {

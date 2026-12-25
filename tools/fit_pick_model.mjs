@@ -8,7 +8,7 @@
 //   [--start FILE]         the need weights to start from (pipeline/needs_model.py), data/need-weights.json unless given
 //   [--final]              after the test, fit the weights that ship on the train and test drafts together
 import fs from 'node:fs';
-import { GROUPS, NEED_FEATURES, QB_ROUNDS, compile, features, featureNames, playerFacts, teamFacts, dot } from '../app/js/ai/model.js';
+import { GROUPS, LEARNED, NEED_FEATURES, QB_ROUNDS, compile, features, featureNames, playerFacts, teamFacts, dot } from '../app/js/ai/model.js';
 
 const arg = (k, d) => { const i = process.argv.indexOf(k); return i > 0 ? process.argv[i + 1] : d; };
 const TRAIN = arg('--train', '2024,2025').split(',').map(Number);
@@ -178,6 +178,6 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     const source = FINAL ? `conditional logit fitted on the ${res.final_years.join(', ')} drafts with their consensus boards (computed). The test: the same fit on ${TRAIN.join(', ')}, scored on ${TEST.join(', ')}`
       : `conditional logit fitted on the ${TRAIN.join(', ')} drafts with their consensus boards (computed); tested on ${TEST.join(', ')}`;
     const notes = [`Not fitted but set (estimated, reasons in tools/fit_pick_model.mjs): ${Object.entries(HELD).map(x => x.join(' ')).join(', ')}.`];
-    fs.writeFileSync(OUT, JSON.stringify({ ...prev, source, needs: shipNeeds, weights, fit: res, notes }, null, 1));
+    fs.writeFileSync(OUT, JSON.stringify({ ...prev, source, learned: LEARNED, needs: shipNeeds, weights, fit: res, notes }, null, 1));
   }
 }
