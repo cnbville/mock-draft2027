@@ -130,8 +130,8 @@ final class Pages: NSObject, WKURLSchemeHandler {
             }
         }
         DispatchQueue.global(qos: .userInitiated).async {
-            if let r = url.absoluteString.range(of: "://localhost/img/") {
-                return loadImage(String(url.absoluteString[r.upperBound...]).removingPercentEncoding ?? "", answer)
+            if let r = url.absoluteString.range(of: "://localhost/img/https") {       // the app's own pictures are under img/ too
+                return loadImage(("https" + url.absoluteString[r.upperBound...]).removingPercentEncoding ?? "", answer)
             }
             let local = url.path.hasPrefix("/local/")
             let name = String(url.path.dropFirst(local ? 7 : 1))
@@ -180,10 +180,11 @@ final class Job {
 
 // MARK: - The app
 
-final class Tracker: NSObject, NSApplicationDelegate, NSMenuItemValidation, WKNavigationDelegate, WKUIDelegate, WKScriptMessageHandlerWithReply {
+final class Tracker: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuItemValidation, WKNavigationDelegate, WKUIDelegate, WKScriptMessageHandlerWithReply {
     var window: NSWindow!
     var web: WKWebView!
     private let pages = Pages()
+    private let tallBar = NSToolbar()                             // empty: it puts the window buttons in the middle of the page's top bar
     private var job: Job?
     private var lastLook = Date.distantPast
 
@@ -217,10 +218,14 @@ final class Tracker: NSObject, NSApplicationDelegate, NSMenuItemValidation, WKNa
         web.pageZoom = max(0.5, min(2, UserDefaults.standard.object(forKey: "zoom") as? Double ?? 1))
 
         let room = NSScreen.main?.visibleFrame.size ?? NSSize(width: 1440, height: 928)
-        window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: min(1440, room.width), height: min(900, room.height - 28)), styleMask: [.titled, .closable, .miniaturizable, .resizable], backing: .buffered, defer: false)
+        window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: min(1440, room.width), height: min(900, room.height - 28)), styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView], backing: .buffered, defer: false)
         window.title = "Player Tracker"
         window.titleVisibility = .hidden
-        window.titlebarAppearsTransparent = true
+        window.titlebarAppearsTransparent = true                  // the page's own top bar is the title bar
+        window.titlebarSeparatorStyle = .none
+        window.toolbarStyle = .unified
+        window.toolbar = tallBar
+        window.delegate = self
         window.appearance = NSAppearance(named: .darkAqua)
         window.backgroundColor = NSColor(srgbRed: 7 / 255, green: 8 / 255, blue: 11 / 255, alpha: 1)
         window.minSize = NSSize(width: 1100, height: 720)
@@ -231,6 +236,9 @@ final class Tracker: NSObject, NSApplicationDelegate, NSMenuItemValidation, WKNa
         window.setFrameAutosaveName("main")
         window.makeFirstResponder(web)
         #if SELFTEST
+        window.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]        // also over an app in full screen: a covered page draws no fades
+        window.level = .floating
+        web.setValue(false, forKey: "windowOcclusionDetectionEnabled")               // and when it is covered all the same
         window.orderFrontRegardless()                             // in sight, without taking the keyboard from someone at work
         #else
         window.makeKeyAndOrderFront(nil)
@@ -238,6 +246,16 @@ final class Tracker: NSObject, NSApplicationDelegate, NSMenuItemValidation, WKNa
         #endif
         web.load(URLRequest(url: URL(string: "tracker://localhost/")!))
         look()
+    }
+
+    // In full screen the window buttons are away, and an empty toolbar would leave a black strip.
+    func windowWillEnterFullScreen(_ note: Notification) { window.toolbar = nil; dress(full: true) }
+    func windowWillExitFullScreen(_ note: Notification) { window.toolbar = tallBar; dress(full: false) }
+
+    /// Tells the page how much room the window buttons take (app/css/app.css).
+    private func dress(full: Bool? = nil) {
+        let full = full ?? window.styleMask.contains(.fullScreen)
+        web.evaluateJavaScript("document.documentElement.classList.toggle('app-full', \(full)); document.documentElement.style.setProperty('--app-zoom', '\(web.pageZoom)')", completionHandler: nil)
     }
 
     /// Back in front after a while: there may be new files in the folder.
@@ -351,12 +369,14 @@ final class Tracker: NSObject, NSApplicationDelegate, NSMenuItemValidation, WKNa
 
     // MARK: Calls from the page
 
-    func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage, replyHandler: @escaping (Any?, String?) -> Void) {
+    @MainActor func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage, replyHandler: @escaping (Any?, String?) -> Void) {
         let m = message.body as? [String: Any] ?? [:], text = { (key: String) in m[key] as? String ?? "" }
         switch text("cmd") {
         case "state": replyHandler(state, nil)
         case "get": getNew(); replyHandler(true, nil)
         case "folder": if !busy { chooseFolder() }; replyHandler(true, nil)
+        case "drag": if let press = NSApp.currentEvent { window.performDrag(with: press) }; replyHandler(true, nil)
+        case "zoom": window.performZoom(nil); replyHandler(true, nil)
         case "board":
             do {
                 try FileManager.default.createDirectory(at: Place.home, withIntermediateDirectories: true)
@@ -377,6 +397,7 @@ final class Tracker: NSObject, NSApplicationDelegate, NSMenuItemValidation, WKNa
             #endif
         #if SELFTEST
         case "shot": SelfTest.shot(self, text("name")) { replyHandler($0, nil) }
+        case "hit": replyHandler(SelfTest.hit(self, m["x"] as? Double ?? 0, m["y"] as? Double ?? 0), nil)
         #endif
         default: replyHandler(nil, "Unknown command")
         }
@@ -404,9 +425,12 @@ final class Tracker: NSObject, NSApplicationDelegate, NSMenuItemValidation, WKNa
 
     func webViewWebContentProcessDidTerminate(_ webView: WKWebView) { webView.reload() }
 
-    #if SELFTEST
-    func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) { SelfTest.run(self) }
-    #endif
+    @MainActor func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+        dress()
+        #if SELFTEST
+        SelfTest.run(self)
+        #endif
+    }
 
     // MARK: Menu
 
@@ -473,6 +497,7 @@ final class Tracker: NSObject, NSApplicationDelegate, NSMenuItemValidation, WKNa
     private func zoom(to size: Double) {
         web.pageZoom = max(0.5, min(2, size))
         UserDefaults.standard.set(Double(web.pageZoom), forKey: "zoom")
+        dress()
     }
 }
 

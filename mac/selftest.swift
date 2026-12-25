@@ -1,7 +1,8 @@
 // Only in the test build (mac/build.sh --test). It opens the app as usual, waits until the app has looked for new PFF files, runs the script in
 // $TRACKER_TEST inside the page (such as mac/selftest.js), writes what the script returns to result.json next to it, and quits. Files that the
 // page saves land there too, without a panel. The script can call window.webkit.messageHandlers.tracker.postMessage({cmd: 'shot', name}) for a
-// picture of the window (name.png) and one of the page alone (name-page.png). Script errors on the page are collected in window.__errors.
+// picture of the window (name.png) and one of the page alone (name-page.png), and {cmd: 'hit', x, y} to learn which view a click there would
+// reach. Script errors on the page are collected in window.__errors.
 import AppKit
 import WebKit
 
@@ -42,6 +43,14 @@ enum SelfTest {
     /// What the page saves lands next to the script.
     static func save(_ data: Data, _ name: String) -> String {
         do { try data.write(to: folder.appendingPathComponent(name)); return name } catch { return "not saved: \(error.localizedDescription)" }
+    }
+
+    /// Which view a click lands on, that many points from the top left of the page. In the page's own top bar it has to be the page.
+    @MainActor static func hit(_ tracker: Tracker, _ x: Double, _ y: Double) -> String {
+        guard let frame = tracker.web.superview else { return "no window" }
+        let inWindow = tracker.web.convert(NSPoint(x: x, y: tracker.web.isFlipped ? y : tracker.web.bounds.height - y), to: nil)
+        guard let view = frame.hitTest(frame.superview?.convert(inWindow, from: nil) ?? inWindow) else { return "nothing" }
+        return view.isDescendant(of: tracker.web) ? "page" : String(describing: type(of: view))
     }
 
     @MainActor static func shot(_ tracker: Tracker, _ name: String, _ done: @escaping (String) -> Void) {

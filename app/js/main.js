@@ -9,7 +9,7 @@
 // the sheet was opened by navigation, else the address is set back to the screen underneath.
 
 import './ui/compat.js';
-import { isApp, isMac, loadData, checkForUpdate } from './platform.js';
+import { isApp, isMac, tracker, loadData, checkForUpdate } from './platform.js';
 import { $, $$, h, toast, sheet, bottomSheet, closeAll, icon } from './ui/dom.js';
 import { initArt } from './ui/art.js';
 import { initFaces } from './ui/face.js';
@@ -33,6 +33,9 @@ const DRAFT_YEAR = 2027; // the season fetched live is the one before; data/team
 
 if (isApp) document.documentElement.classList.add('app');
 if (isApp && isMac) document.documentElement.classList.add('app-mac');
+const NAME = tracker ? 'Player Tracker' : 'Mock Draft 2027';
+// The page's top bar is the title bar of the Player Tracker window: drag it, or double-click it.
+if (tracker) document.addEventListener('mousedown', e => { if (!e.button && e.target.hasAttribute?.('data-tauri-drag-region')) tracker.call(e.detail === 2 ? 'zoom' : 'drag'); });
 
 const ROUTES = {
   home: { mod: 'home', title: 'Home', tab: 'home' },
@@ -99,7 +102,7 @@ function setChrome(r) {
   document.body.classList.toggle('nofoot', !showFoot);
   document.body.dataset.route = r?.name ?? 'home';
   const t = r?.name === 'team' && D?.teams?.teams?.[r.arg] ? D.teams.teams[r.arg].name : cfg.title;
-  document.title = r?.name === 'home' ? 'Mock Draft 2027' : `${t} · Mock Draft 2027`;
+  document.title = r?.name === 'home' ? NAME : `${t} · ${NAME}`;
   refreshCompareBar();
 }
 
@@ -144,7 +147,7 @@ async function openPlayer(id) {
   }
   player.id = id;
   player.section = section;
-  document.title = `${label} · Mock Draft 2027`;
+  document.title = `${label} · ${NAME}`;
   runView(mod, section, id, player);
 }
 
@@ -207,7 +210,7 @@ function setPill(ready, busy) {
 function renderFoot() {
   const boards = (D.meta.boards ?? []).map(b => `${b.label} (${b.date})`).join(', ');
   $('#foot').innerHTML = String(h`
-    <div class="foot-row"><a class="brand wide" href="#home">Mock Draft <span>2027</span></a>
+    <div class="foot-row"><a class="brand wide" href="${tracker ? '#players' : '#home'}">${tracker ? h`Player <span>Tracker</span>` : h`Mock Draft <span>2027</span>`}</a>
       <nav aria-label="More"><a href="#about">Model and data</a><a href="#sims">Simulations</a><a href="#mine">My Board</a></nav></div>
     <p>${dataStatus().long} ${standingsLine(D.teams)} The draft order is the season so far plus ${(D.teams.sims ?? 2000).toLocaleString('en-US')} simulations of the rest (computed).</p>
     <p>Sources: cfbfastR-data (college stats and rosters), nflverse (drafts, combine, rosters, snaps, contracts, games, trades) and the public big boards: ${boards}. ${D.art?.source ? `Logos and colours: ${D.art.source.replace(/\.$/, '')}.` : ''} Player photos load from ESPN. Not affiliated with the NFL, any team, or any of these sources.</p>`);

@@ -137,6 +137,7 @@ kbd{font:600 11px/1 var(--sans);padding:3px 6px;border-radius:6px;background:var
 .btn svg{width:18px;height:18px}
 .btn.primary{background:var(--fg);color:var(--on-fg)}
 /* .btn.glass also matches the .glass panel rule below, so it resets the panel's shadow and radius */
+.glass .btn.glass,.glass .glass,.sheet .glass,.bsheet .glass,.moment .glass{backdrop-filter:none;-webkit-backdrop-filter:none} /* blurring twice does nothing, and WebKit can paint it white */
 .btn.glass{background:rgba(255,255,255,.14);color:#fff;backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);box-shadow:none;border-radius:var(--radius-md)}
 .btn.small.glass{border-radius:var(--radius-sm)}
 .btn.glass:hover{background:rgba(255,255,255,.22)}
@@ -308,6 +309,7 @@ textarea.input{height:auto;min-height:88px;padding:10px 14px;line-height:1.5;res
 .logo > .mono{font-stretch:80%;font-weight:900;font-size:calc(var(--s) * .34);letter-spacing:-.02em;line-height:1;text-transform:uppercase;user-select:none}
 .logo > img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;display:block}
 .logo.img-ok{background:#fff}
+.logo.img-ok > .mono{visibility:hidden} /* most logos are see-through */
 .logo.school.img-ok{background:#fff}
 .logo.school > img{inset:12%;width:76%;height:76%}
 .logo.bare{background:none;box-shadow:none;border-radius:0}
@@ -410,6 +412,7 @@ textarea.input{height:auto;min-height:88px;padding:10px 14px;line-height:1.5;res
 
 /* ---------- tables ---------- */
 .tbl,.tablewrap{overflow-x:auto;max-width:100%;scrollbar-width:thin}
+.tbl.more,.tablewrap.more{-webkit-mask-image:linear-gradient(90deg, #000 calc(100% - 64px), rgba(0,0,0,.12));mask-image:linear-gradient(90deg, #000 calc(100% - 64px), rgba(0,0,0,.12))} /* more columns this way (parts.js) */
 .tbl table,.tablewrap table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;font-size:14px}
 .tbl th,.tablewrap th{font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--fg3);font-weight:700;text-align:right;padding:8px 10px;border-bottom:1px solid var(--hair);white-space:nowrap;position:sticky;top:0;background:var(--ground)}
 .tbl td,.tablewrap td{padding:11px 10px;text-align:right;border-bottom:1px solid var(--hair);white-space:nowrap}
@@ -444,7 +447,8 @@ textarea.input{height:auto;min-height:88px;padding:10px 14px;line-height:1.5;res
 .sh-photo.drop{outline:3px dashed rgba(255,255,255,.75);outline-offset:-10px}
 .sh-hero::after{content:"";position:absolute;inset:auto 0 0 0;height:60%;background:linear-gradient(transparent, var(--raised));z-index:-1;pointer-events:none}
 .sh-in{padding:28px clamp(18px, 4vw, 44px);display:grid;gap:12px;width:100%}
-.sh-in h2{font-size:clamp(40px, 6vw, 80px);line-height:.9;letter-spacing:-.03em}
+/* the name stays left of the face in the photo: --len is its longest word */
+.sh-in h2{max-width:58%;font-size:min(clamp(40px, 6vw, 80px), min(100vw, 1080px) * .8 / var(--len, 8));line-height:.9;letter-spacing:-.03em}
 .sh-body{padding:8px clamp(18px, 4vw, 44px) 44px;display:grid;grid-template-columns:minmax(0,1fr);gap:34px}
 .sh-body > *{min-width:0}
 .sh-body h3{font-size:13px;letter-spacing:.12em;text-transform:uppercase;color:var(--fg3);margin-bottom:12px;font-weight:700}

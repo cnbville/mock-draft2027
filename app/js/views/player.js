@@ -226,7 +226,7 @@ function hero(p) {
     <div class="sh-photo" id="plPhoto">${face(p, 'cut')}</div>
     <div class="sh-in">
       <div class="pl-kick">${schoolLogo(p.school, 46)}<p class="label">${posName(p.group)} · ${p.school}${p.conference ? ` · ${p.conference}` : ''}</p></div>
-      <h2 class="wide">${p.name}</h2>
+      <h2 class="wide" style="--len:${Math.max(...p.name.split(/[\s-]+/).map(w => w.length))}">${p.name}</h2>
       ${sub ? h`<p class="pl-sub">${sub}</p>` : ''}
       ${facts([className(p.class_year), `${ht(p.height)} · ${wt(p.weight)}`, p.home ? `From ${p.home}` : '',
         ['Consensus', p.consensus_rank ? rank(p.consensus_rank) : 'Not ranked'], ['Model', rank(p.model_rank)], ['Declares', p.decision ? h`<span title="${reported(p.decision)}">Yes</span>` : pct(p.p_declare)]])}

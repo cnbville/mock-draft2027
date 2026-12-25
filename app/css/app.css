@@ -8,7 +8,9 @@
   --page-narrow:960px; /* reading width (Model and data, forms) */
   --app-left:0px;      /* room for the macOS window buttons in the app */
 }
-html.app-mac{--app-left:88px}
+html.app-mac{--app-left:calc(88px / var(--app-zoom, 1))} /* mac/main.swift says how far the page is zoomed; the window buttons aren't */
+html.app-tracker{--top-h:max(56px, 56px / var(--app-zoom, 1))} /* the window buttons sit 26px from the top */
+html.app-full{--app-left:0px} /* full screen: no window buttons */
 html{scroll-padding-top:calc(var(--top-h) + 12px)}
 html.locked,html.locked body{overflow:hidden}
 body{min-height:100vh;min-height:100dvh;display:flex;flex-direction:column}

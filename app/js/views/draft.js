@@ -312,7 +312,11 @@ async function go(mode = 'auto') {
     if (st === 'call' || st === 'user') continue;
     if (mode === 'one') { running = null; S.paused = true; paint(); return; }
     if (pace === 'instant') {
-      if (n % 6 === 0 || openLayers()) { paintFeed(); paintOtc(); if (!(await hold(0, my))) return; }
+      if (n % 6 === 0 || openLayers()) {
+        paintFeed(); paintOtc();
+        if (performance.now() - heavy > 600) { paintCards(); paintWar(); heavy = performance.now(); }      // the cards belong to the same pick as the clock
+        if (!(await hold(0, my))) return;
+      }
     } else {
       paintFeed(); paintOtc(); paintCtrl();
       const now = performance.now();

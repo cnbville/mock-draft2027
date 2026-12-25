@@ -2,8 +2,10 @@
 // players still on the board. Uses the engine's own feature code (app/js/ai/model.js), so the app runs exactly
 // what was fitted.
 //
-// node tools/fit_pick_model.mjs --train 2020,2021,2023 --test 2024,2025,2026 [--l2 2] [--out app/data/ai_model.json]
+// node tools/fit_pick_model.mjs --dir build/drafts-free --train 2020,2021,2023 --test 2024,2025,2026 --max-pick 2021:64 --l2 2
+//   --l2-for 'pos|QB|top:0.1' --final --out app/data/ai_model.json     the free version. The one on PFF files: docs/pff-model.md
 //   [--max-pick 2021:64]   only the first 64 picks of 2021 count (its public board has 130 players)
+//   [--start FILE]         the need weights to start from (pipeline/needs_model.py), data/need-weights.json unless given
 //   [--final]              after the test, fit the weights that ship on the train and test drafts together
 import fs from 'node:fs';
 import { GROUPS, NEED_FEATURES, QB_ROUNDS, compile, features, featureNames, playerFacts, teamFacts, dot } from '../app/js/ai/model.js';
@@ -12,14 +14,17 @@ const arg = (k, d) => { const i = process.argv.indexOf(k); return i > 0 ? proces
 const TRAIN = arg('--train', '2024,2025').split(',').map(Number);
 const TEST = arg('--test', '2026').split(',').filter(Boolean).map(Number);
 const L2 = Number(arg('--l2', '2'));
-// --l2-for again|:1 pulls the features that start with "again|" towards 0 by 1 in place of --l2 (rare events need it to show at all)
-const L2_FOR = (arg('--l2-for', '') || '').split(',').filter(Boolean).map(x => [x.slice(0, x.lastIndexOf(':')), Number(x.slice(x.lastIndexOf(':') + 1))]);
+// A pull of their own, in place of --l2. --l2-for 'pos|QB|top:0.1': rare events, such as quarterbacks at the very top, need a light hand to
+// show at all. The need facts are held close to what 17 drafts say about them: on six they fit noise (held out, 0.013 per pick better than
+// a pull of 2 towards 0).
+const PULL = [...(arg('--l2-for', '') || '').split(',').filter(Boolean).map(x => [x.slice(0, x.lastIndexOf(':')), Number(x.slice(x.lastIndexOf(':') + 1))]), ['need|', 60]];
 const OUT = arg('--out', null);
 const DIR = arg('--dir', 'build/drafts');
 const FINAL = process.argv.includes('--final');
 // What a quarterback's situation does, and one already taken, is learned from many more drafts (pipeline/quarterbacks.py, model.js), so these
-// weights start from 1, not 0.
-const START = { ...Object.fromEntries(QB_ROUNDS.map(r => [`qb|${r}`, 1])), 'again|QB': 1 };
+// weights start from 1, not 0. The need facts start from the weights of pipeline/needs_model.py: for the test, from the drafts before it.
+const NEEDS = JSON.parse(fs.readFileSync(arg('--start', 'data/need-weights.json'), 'utf8'));
+const start = weights => ({ ...Object.fromEntries(QB_ROUNDS.map(r => [`qb|${r}`, 1])), 'again|QB': 1, ...weights });
 // Public medical and character flags: too few flagged players a year to fit, and the boards mostly price them in. Estimated.
 const OFF = ['flag_med', 'flag_char'];
 const MAX_PICK = Object.fromEntries((arg('--max-pick', '') || '').split(',').filter(Boolean).map(x => x.split(':').map(Number)));
@@ -103,10 +108,10 @@ function nll(w, data, grad) {
   return -ll;
 }
 
-export function fit(data, n, l2 = L2, iters = 600) {
+export function fit(data, n, from0 = start(NEEDS.before.weights), l2 = L2, iters = 600) {
   // Adam on the penalised negative log-likelihood (convex, so it converges to the one optimum).
   const w = new Float64Array(n), g = new Float64Array(n), m = new Float64Array(n), v = new Float64Array(n);
-  const pull = featureNames().map(f => L2_FOR.find(([k]) => f.startsWith(k))?.[1] ?? l2), from = featureNames().map(f => START[f] ?? 0);
+  const pull = featureNames().map(f => PULL.find(([k]) => f.startsWith(k))?.[1] ?? l2), from = featureNames().map(f => from0[f] ?? 0);
   w.set(from);
   let lr = 0.05;
   for (let t = 1; t <= iters; t++) {
@@ -139,6 +144,7 @@ export function score(w, data) {
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {
+  if (TEST.some(Y => Y < NEEDS.before.year)) throw new Error(`the need weights for the test come from drafts before ${NEEDS.before.year}: test on ${NEEDS.before.year} and later`);
   const needs = needStats(TRAIN);
   const model = { needs, weights: {} };
   const C = compile(model);
@@ -158,7 +164,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     const all = [...TRAIN, ...TEST].sort();
     shipNeeds = needStats(all);
     const m = { needs: shipNeeds, weights: {} }, F = compile(m);
-    shipped = fit(all.flatMap(Y => situations(load(Y), m, F)), F.names.length);
+    shipped = fit(all.flatMap(Y => situations(load(Y), m, F)), F.names.length, start(NEEDS.weights));
     res.final_years = all;
   }
   const weights = Object.fromEntries(names.map((n, i) => [n, OFF.includes(n) ? 0 : +shipped[i].toFixed(5)]).filter(([n, v]) => v !== 0 || OFF.includes(n)));

@@ -1,180 +1,160 @@
-"""Needs learned from real drafts.
+"""Needs learned from real drafts: how much the facts about a roster changed what teams drafted.
 
-A team's need at a position is not a guess: it is how much the facts about its roster (starters' pay and
-pedigree, snaps, age, expiring deals, depth, recent picks) changed what real teams drafted. Quarterbacks have
-their own study (pipeline/quarterbacks.py).
-A conditional logit is fitted on every pick of the 2015-2023 drafts: at each pick the team chooses one of 13
-position groups, with group base rates by round and the roster facts as features. Drafts 2024-2026 are kept
-out to test it. The fitted model gives each team a need multiplier per group and round.
+A team's need at a position is not a guess. For every pick since 2010 we know the facts about that team's roster on draft eve (starters' pay
+and pedigree, snaps, age, expiring deals, depth, recent picks and, with the owner's PFF files, how good the starters were). A conditional
+logit is fitted on those picks: the team chooses one of ten position groups, with base rates by group and round and the roster facts as
+features. Quarterbacks have their own study (pipeline/quarterbacks.py), kickers and punters are left out.
 
-Output: build/need_features.csv, build/need_model.json, docs/needs-model.md (a study: the draft AI fits needs
-itself, together with talent and position, in tools/fit_pick_model.mjs)
+The draft AI's own fit (tools/fit_pick_model.mjs) starts from these weights: it needs public boards, so it has six drafts, and here there are
+17. It is tested on the last three, so it also gets the weights from the drafts before those ("before").
+
+python3 pipeline/needs_model.py                              -> data/need-weights.json, docs/needs-model.md
+python3 pipeline/needs_model.py --pff DIR --out FILE.json    with the tracker's data/s folder: also the starters' PFF grades. Only the file,
+                                                             and never into the repo
 """
+import argparse
 import json
-import sys
+from multiprocessing import Pool
 
 import numpy as np
 import pandas as pd
 from scipy.optimize import minimize
 
 import asof
-from common import APP_DATA, BUILD, RAW, ROOT
+import build_app          # noqa: F401  puts tracker/ on the path
+from common import BUILD, DATA, RAW, ROOT
 from players import DRAFT_POS
 
-GROUPS = list(asof.STARTERS)
-FEATS = asof.NEED_FEATURES + ["taken"]
-BUCKETS = [(1, 2), (3, 4), (5, 7)]
-TRAIN = list(range(2015, 2024))
-TEST = [2024, 2025, 2026]
-L2 = 1.0
+GROUPS = [g for g in asof.STARTERS if g not in ("QB", "K", "P")]
+YEARS = list(range(2010, 2027))
+TEST = [2024, 2025, 2026]                                    # the drafts that the pick model is tested on
+SINCE = {"snap": 2014, "open": 2014, "snap_prev": 2015}      # the first draft with that fact: snap counts start in 2013
+SCALE = 2020                                                 # spreads from the drafts that the pick model is fitted on
+BUCKETS = [(1, 2), (3, 4), (5, 7)]                           # as in app/js/ai/model.js
+L2 = 5.0
 
 
-def bucket(rnd):
-    return next(i for i, (a, b) in enumerate(BUCKETS) if a <= rnd <= b)
+def one_year(Y):
+    return asof.need_features(Y)
 
 
-def all_features():
-    f = BUILD / "need_features.csv"
+def all_features(pff=None):
+    f = BUILD / "need_features.pkl"
     if f.exists():
-        return pd.read_csv(f)
-    parts = []
-    for Y in TRAIN + TEST:
-        nf = asof.need_features(Y).drop(columns=["starters", "odds"], errors="ignore")
-        parts.append(nf)
-        print("need features", Y, len(nf), file=sys.stderr)
-    out = pd.concat(parts)
-    out.to_csv(f, index=False)
-    return out
+        F = pd.read_pickle(f)
+    else:
+        with Pool(4) as pool:
+            F = pd.concat(pool.map(one_year, YEARS), ignore_index=True)
+        F.to_pickle(f)
+    for k, first in SINCE.items():
+        F.loc[F.year < first, k] = np.nan
+    if pff:
+        import nfl_level
+        for Y in YEARS:
+            level = nfl_level.players(pff, Y - 1)[0]
+            now = F.year == Y
+            F.loc[now, "level"] = [np.mean([level.get(p.get("pff"), 0.0) for p in s]) if s else np.nan for s in F.loc[now, "starters"]]
+    return F
 
 
-def picks(years):
+def picks():
     d = pd.read_csv(RAW / "draft_picks.csv", low_memory=False)
-    d = d[d.season.isin(years)].copy()
+    d = d[d.season.isin(YEARS)].copy()
     d["team"] = d.team.map(asof.fix)
     d["group"] = d.position.map(DRAFT_POS).replace({"OL": "IOL", "DL": "DT", "DB": "CB"})
-    d = d[d.group.isin(GROUPS)].sort_values(["season", "pick"])
-    return d
+    return d[d.group.isin(GROUPS)].sort_values(["season", "pick"])
 
 
-def design(F, d):
-    """Stack choice situations: X[n, g, f] features, y[n] chosen group, b[n] round bucket."""
-    idx = {(r.year, r.team, r.group): r for r in F.itertuples()}
-    mu = F.groupby("group")[asof.NEED_FEATURES].mean()
-    sd = F[asof.NEED_FEATURES].std().replace(0, 1)
-    X, y, b = [], [], []
-    for (Y, t), part in d.groupby(["season", "team"]):
-        taken = {g: 0 for g in GROUPS}
+def design(F, d, facts):
+    """The choices: X[pick, group, fact] (standardised, 0 where it is unknown), y the group taken, b the round bucket, and year and round."""
+    X = np.zeros((len(d), len(GROUPS), len(facts) + 1))
+    row = {k: i for i, k in enumerate(zip(F.year, F.team, F.group))}
+    at, y, b, taken = [], [], [], []
+    for (Y, t), part in d.groupby(["season", "team"], sort=False):
+        n = {g: 0 for g in GROUPS}
         for r in part.itertuples():
-            rows = []
-            for g in GROUPS:
-                q = idx.get((Y, t, g))
-                v = [(getattr(q, f) - mu.at[g, f]) / sd[f] if q is not None else 0.0 for f in asof.NEED_FEATURES]
-                rows.append(v + [float(taken[g])])
-            X.append(rows)
+            at.append([row[(Y, t, g)] for g in GROUPS])
+            taken.append([n[g] for g in GROUPS])
             y.append(GROUPS.index(r.group))
-            b.append(bucket(int(r.round)))
-            taken[r.group] += 1
-    return np.array(X), np.array(y), np.array(b), mu, sd
+            b.append(next(i for i, (lo, hi) in enumerate(BUCKETS) if lo <= r.round <= hi))
+            n[r.group] += 1
+    at = np.array(at)
+    for j, f in enumerate(facts):
+        z = (F[f] - F.groupby("group")[f].transform("mean")) / (F.loc[F.year >= SCALE, f].std() or 1.0)
+        X[:, :, j] = z.fillna(0.0).values.astype(float)[at]
+    X[:, :, -1] = taken
+    order = np.concatenate([p.index.values for _, p in d.groupby(["season", "team"], sort=False)])
+    return X, np.array(y), np.array(b), d.season.loc[order].values, d["round"].loc[order].values
 
 
-def unpack(theta, nb, ng, nf):
-    a = theta[:nb * ng].reshape(nb, ng)
-    w = theta[nb * ng:].reshape(nb, nf)
-    return a, w
+def fit(X, y, b, needs=True):
+    nb, (n, ng, nf) = len(BUCKETS), X.shape
+    real = np.eye(ng)[y]
+
+    def loss(th):
+        a, w = th[:nb * ng].reshape(nb, ng), th[nb * ng:].reshape(nb, nf) * needs
+        p = chances((a, w), X, b)
+        miss = real - p
+        ga, gw = np.zeros((nb, ng)), np.zeros((nb, nf))
+        np.add.at(ga, b, miss)
+        np.add.at(gw, b, np.einsum("ng,ngf->nf", miss, X))
+        return (-np.log(p[np.arange(n), y]).sum() + L2 * (w ** 2).sum() + 0.05 * (a ** 2).sum(),
+                np.concatenate([(0.1 * a - ga).ravel(), ((2 * L2 * w - gw) * needs).ravel()]))
+
+    th = minimize(loss, np.zeros(nb * (ng + nf)), jac=True, method="L-BFGS-B", options={"maxiter": 1000}).x
+    return th[:nb * ng].reshape(nb, ng), th[nb * ng:].reshape(nb, nf)
 
 
-def nll(theta, X, y, b, with_needs=True):
-    nb, ng, nf = len(BUCKETS), X.shape[1], X.shape[2]
-    a, w = unpack(theta, nb, ng, nf)
-    if not with_needs:
-        w = w * 0
-    u = a[b] + np.einsum("ngf,nf->ng", X, w[b])
-    u = u - u.max(axis=1, keepdims=True)
-    lse = np.log(np.exp(u).sum(axis=1))
-    ll = u[np.arange(len(y)), y] - lse
-    pen = L2 * (w ** 2).sum()
-    return -ll.sum() + pen
-
-
-def fit(X, y, b):
-    nb, ng, nf = len(BUCKETS), X.shape[1], X.shape[2]
-    theta0 = np.zeros(nb * ng + nb * nf)
-    res = minimize(nll, theta0, args=(X, y, b), method="L-BFGS-B", options={"maxiter": 2000})
-    base = minimize(lambda t: nll(np.concatenate([t, np.zeros(nb * nf)]), X, y, b, False), np.zeros(nb * ng),
-                    method="L-BFGS-B")
-    return res.x, np.concatenate([base.x, np.zeros(nb * nf)])
-
-
-def probs(theta, X, b):
-    nb, ng, nf = len(BUCKETS), X.shape[1], X.shape[2]
-    a, w = unpack(theta, nb, ng, nf)
-    u = a[b] + np.einsum("ngf,nf->ng", X, w[b])
+def chances(m, X, b):
+    u = m[0][b] + np.einsum("ngf,nf->ng", X, m[1][b])
     e = np.exp(u - u.max(axis=1, keepdims=True))
     return e / e.sum(axis=1, keepdims=True)
 
 
+def left_out(X, y, b, year, needs=True):
+    """The chances of every pick from a fit on the other drafts, a sixth of the drafts at a time."""
+    p = np.empty(X.shape[:2])
+    for i in range(6):
+        out = np.isin(year, YEARS[i::6])
+        p[out] = chances(fit(X[~out], y[~out], b[~out], needs), X[out], b[out])
+    return p
+
+
+def named(m, facts):
+    return {f"need|{f}|{k}": round(float(m[1][k, j]), 4) for j, f in enumerate(facts) for k in range(len(BUCKETS))}
+
+
 def main():
-    F = all_features()
-    dtr, dte = picks(TRAIN), picks(TEST)
-    Xtr, ytr, btr, mu, sd = design(F, dtr)
-    theta, base = fit(Xtr, ytr, btr)
-    Xte, yte, bte, _, _ = design(F, dte)
-    # Held-out check: log-likelihood per pick with needs vs group base rates alone, and how often the real pick
-    # was one of the team's top-3 needs (by the model's need multiplier) in rounds 1-3.
-    nte = len(yte)
-    ll_needs = -nll(theta, Xte, yte, bte) - L2 * 0  # penalty is on weights; report raw below
-    p = probs(theta, Xte, bte)
-    p0 = probs(base, Xte, bte)
-    ll1 = float(np.log(p[np.arange(nte), yte]).mean())
-    ll0 = float(np.log(p0[np.arange(nte), yte]).mean())
-    nb, ng, nf = len(BUCKETS), Xte.shape[1], Xte.shape[2]
-    a, w = unpack(theta, nb, ng, nf)
-    need_u = np.einsum("ngf,nf->ng", Xte, w[bte])
-    rank = (-need_u).argsort(axis=1).argsort(axis=1)
-    r13 = bte == 0
-    top3 = float((rank[np.arange(nte), yte] < 3)[r13].mean())
-    hits = float((p.argmax(axis=1) == yte).mean()), float((p0.argmax(axis=1) == yte).mean())
-    report = {"train": TRAIN, "test": TEST, "picks_train": int(len(ytr)), "picks_test": int(nte),
-              "test_loglik_per_pick_with_needs": round(ll1, 4), "test_loglik_per_pick_base_rates_only": round(ll0, 4),
-              "test_top3_need_share_rounds_1_2": round(top3, 3), "test_top1_hit": [round(h, 3) for h in hits]}
-    print(json.dumps(report, indent=1), file=sys.stderr)
-    _ = ll_needs
-    out = {"source": "conditional logit on every pick of the 2015-2023 drafts (computed); tested on 2024-2026",
-           "groups": GROUPS, "features": FEATS, "buckets": BUCKETS,
-           "weights": [[round(float(x), 4) for x in row] for row in w],
-           "base": [[round(float(x), 4) for x in row] for row in a],
-           "mean": {g: {f: round(float(mu.at[g, f]), 4) for f in asof.NEED_FEATURES} for g in GROUPS},
-           "sd": {f: round(float(sd[f]), 4) for f in asof.NEED_FEATURES}, "report": report}
-    (BUILD / "need_model.json").write_text(json.dumps(out, indent=1))
-    lines = ["# Needs model", "", "Computed by `pipeline/needs_model.py`. Fitted on every pick of the 2015-2023 drafts and tested on 2024-2026.", "",
-             "| Held-out check (2024-2026) | Value |", "|---|---|",
-             f"| Picks tested | {nte} |",
-             f"| Log-likelihood per pick, with needs | {ll1:.3f} |",
-             f"| Same, group base rates only | {ll0:.3f} |",
-             f"| Rounds 1-2: real pick was one of the team's top-3 needs | {top3:.0%} (chance about 23%) |", "",
-             "Weights per round bucket (standardised features; positive = more likely to draft the group):", "",
-             "| Feature | " + " | ".join(f"Rounds {x}-{y}" for x, y in BUCKETS) + " |", "|---|" + "---|" * len(BUCKETS)]
-    for j, f in enumerate(FEATS):
-        lines.append(f"| {f} | " + " | ".join(f"{w[i, j]:+.2f}" for i in range(len(BUCKETS))) + " |")
-    (ROOT / "docs" / "needs-model.md").write_text("\n".join(lines) + "\n")
-
-
-def need_multipliers(nf_row_by_group, model, taken=None):
-    """exp(weights . standardised features) per group and round bucket, mean-centred by the model's league means."""
-    out = {}
-    for g in model["groups"]:
-        q = nf_row_by_group.get(g)
-        mults = []
-        for i in range(len(model["buckets"])):
-            u = 0.0
-            for j, f in enumerate(model["features"]):
-                if f == "taken":
-                    continue
-                v = (q[f] - model["mean"][g][f]) / model["sd"][f] if q is not None else 0.0
-                u += model["weights"][i][j] * v
-            mults.append(u)
-        out[g] = mults
-    return out
+    a = argparse.ArgumentParser()
+    a.add_argument("--pff")
+    a.add_argument("--out", default=str(DATA / "need-weights.json"))
+    a = a.parse_args()
+    facts = asof.NEED_FEATURES + (["level"] if a.pff else [])
+    F = all_features(a.pff)
+    X, y, b, year, rnd = design(F, picks(), facts)
+    m = fit(X, y, b)
+    early = year < TEST[0]
+    out = {"source": f"conditional logit on the {len(y)} picks of the {YEARS[0]}-{YEARS[-1]} drafts, quarterbacks and specialists left out (computed)",
+           "weights": named(m, facts), "before": {"year": TEST[0], "weights": named(fit(X[early], y[early], b[early]), facts)}}
+    with open(a.out, "w") as f:
+        json.dump(out, f, indent=1)
+    mine, base = left_out(X, y, b, year), left_out(X, y, b, year, needs=False)
+    at = np.arange(len(y))
+    score = lambda p, w: float(np.log(p[at, y])[w].mean())
+    need = np.einsum("ngf,nf->ng", X, m[1][b])
+    top3 = ((-need).argsort(1).argsort(1)[at, y] < 3)
+    parts = [("Round 1", rnd == 1), ("Round 2", rnd == 2), ("Rounds 3-4", b == 1), ("Rounds 5-7", b == 2), ("All", rnd > 0)]
+    lines = ["# Needs model", "",
+             f"Made by `pipeline/needs_model.py` (computed). Fitted on the {len(y)} picks of the {YEARS[0]}-{YEARS[-1]} drafts, without quarterbacks and specialists. "
+             "Each draft is tested with weights from the other drafts.", "",
+             "| Test | Picks | Log-likelihood per pick, base rates only | With needs | Real pick was one of the team's three biggest needs of ten |", "|---|---|---|---|---|",
+             *[f"| {n} | {int(w.sum())} | {score(base, w):.3f} | {score(mine, w):.3f} | {top3[w].mean():.0%} |" for n, w in parts], "",
+             "Weights by round (per standard deviation of the fact; above 0 means the team drafts the position more often):", "",
+             "| Fact | " + " | ".join(f"Rounds {lo}-{hi}" for lo, hi in BUCKETS) + " |", "|---|" + "---|" * len(BUCKETS),
+             *[f"| {f} | " + " | ".join(f"{m[1][k, j]:+.2f}" for k in range(len(BUCKETS))) + " |" for j, f in enumerate(facts + ["taken"])]]
+    print("\n".join(lines[4:]))
+    if not a.pff:
+        (ROOT / "docs" / "needs-model.md").write_text("\n".join(lines) + "\n")
 
 
 if __name__ == "__main__":

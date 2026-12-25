@@ -11,7 +11,7 @@ const until = async (test, ms = 20000) => {
 };
 const app = (cmd, more) => window.webkit.messageHandlers.tracker.postMessage({ cmd, ...more });
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
-const out = { screens: {}, agent: navigator.userAgent, size: [innerWidth, innerHeight, devicePixelRatio] };
+const out = { screens: {}, visible: document.visibilityState, agent: navigator.userAgent, size: [innerWidth, innerHeight, devicePixelRatio] };
 
 out.loaded = await until(() => window.__md27);
 const D = window.__md27;
@@ -96,6 +96,12 @@ out.kept = { board: JSON.parse(store.exportJSON()).board.length, storage: Object
 await photos.remove('selftest');
 store.importJSON(had);
 await wait(800);
+
+// The page's top bar is the title bar too: clicks on it have to reach the page, and the window buttons need their room
+const middle = s => { const r = $(s).getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; };
+out.bar = { height: $('.top').offsetHeight, brand: Math.round($('.brand').getBoundingClientRect().left), hits: {} };
+for (const s of ['.brand', '.tab:nth-child(2)', '.tab:last-child', '#q', '#datapill']) out.bar.hits[s] = await app('hit', middle(s));
+out.bar.hits.buttons = await app('hit', { x: 26, y: 26 });
 
 // Edit > Find puts you in the search box
 document.dispatchEvent(new CustomEvent('md:search'));

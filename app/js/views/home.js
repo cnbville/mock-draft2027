@@ -26,6 +26,8 @@ const ICON_PAUSE = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="tr
 // Board names for sentences: "CBS Sports (Mike Renner)" -> "CBS Sports"
 const boardName = label => String(label ?? '').replace(/\s*\(.*\)\s*$/, '');
 
+const COUNT = { 2: 'two', 3: 'three', 4: 'four', 5: 'five', 6: 'six' };
+
 function listJoin(parts) {
   if (parts.length < 2) return parts.join('');
   return `${parts.slice(0, -1).join(', ')} and ${parts[parts.length - 1]}`;
@@ -37,7 +39,7 @@ function boardLine(p, D) {
   const ranks = boards.map(b => [boardName(b.label), p.board_ranks?.[b.label]]).filter(([, v]) => v != null);
   if (!ranks.length) return `Not on the public boards yet. No. ${p.board_rank} on our board.`;
   if (ranks.length === boards.length && ranks.every(([, v]) => v === ranks[0][1])) {
-    return `No. ${ranks[0][1]} on all ${boards.length === 3 ? 'three' : boards.length} public boards.`;
+    return `No. ${ranks[0][1]} on all ${COUNT[boards.length] ?? boards.length} public boards.`;
   }
   const missing = boards.length - ranks.length;
   return `Ranked ${listJoin(ranks.map(([b, v]) => `${v} by ${b}`))}.${missing ? ` Not on the other ${missing === 1 ? 'board' : 'boards'} yet.` : ''}`;
@@ -45,7 +47,7 @@ function boardLine(p, D) {
 
 // The shelf markup from ui/parts.js shelf(), with room for a source note and a link at once.
 function shelfX({ title, note = '', link, items, id = '', cls = '' }) {
-  return h`<section class="shelf ${cls}"${id ? raw(` id="${id}"`) : ''} aria-label="${title}">
+  return !items.length ? '' : h`<section class="shelf ${cls}"${id ? raw(` id="${id}"`) : ''} aria-label="${title}">
     <div class="shelf-head wrap"><h2>${title}</h2><span class="hm-note">${note}${link ? h`<a href="${link.href}">${link.label}${icon('right')}</a>` : ''}</span></div>
     <div class="rail-wrap"><div class="rail">${items}</div>
       <button class="rail-btn prev" type="button" aria-label="Scroll back" disabled tabindex="-1">${icon('left')}</button>
@@ -60,7 +62,7 @@ export function view(el, D) {
   const byCons = P.filter(p => p.consensus_rank).sort((a, b) => a.consensus_rank - b.consensus_rank);
   const byBoard = P.slice().sort((a, b) => a.board_rank - b.board_rank);
   const boards = D.meta.boards ?? [];
-  const boardNames = listJoin(boards.map(b => boardName(b.label)));
+  const boardNames = listJoin(boards.map(b => boardName(b.label).replace(/^Consensus/, 'a consensus')));
   const feat = byCons.slice(0, SLIDES);
 
   // ---------- shelves ----------
@@ -117,9 +119,9 @@ export function view(el, D) {
     </section>
     <div class="hm-shelves">
       <div id="hm-mine-slot">${mineShelf()}</div>
-      ${shelfX({ title: 'Top 10 on the consensus board', note: src('computed', `Consensus of ${boardNames}`), link: { href: '#board', label: 'Big Board' }, items: topTen.map(p => ranked(p, p.consensus_rank)), cls: 'hm-top10' })}
+      ${shelfX({ title: 'Top 10 on the consensus board', note: src('computed', `Our average of the public boards: ${boardNames}`), link: { href: '#board', label: 'Big Board' }, items: topTen.map(p => ranked(p, p.consensus_rank)), cls: 'hm-top10' })}
       ${shelfX({ title: 'Quarterbacks', note: 'In Big Board order', items: qbs })}
-      ${shelfX({ title: 'Where the boards disagree', note: src('published', 'Biggest gap between the three public boards'), items: splits })}
+      ${shelfX({ title: 'Where the boards disagree', note: src('published', `Biggest gap between the ${COUNT[boards.length] ?? boards.length} public boards`), items: splits })}
       ${shelfX({ title: 'Pick your team', note: src('computed', `In projected 2027 draft order, from ${int(D.teams.sims ?? 2000)} simulations`), items: teams, cls: 'hm-teams' })}
       ${shelfX({ title: 'Best at each position', note: 'No. 1 at each spot on the Big Board', items: bestAt })}
       ${shelfX({ title: 'Who can still go back to school', note: src('estimated', 'Chance to declare: from who came back in past years. The deadline is January 19'), items: open })}

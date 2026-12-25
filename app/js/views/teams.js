@@ -79,7 +79,7 @@ function tile({ t, slot, x, first }, D) {
     ${logo(t, 60)}
     <span class="tm-tile-name"><b>${a.nick}</b><small>${x.record} · ${x.division}</small></span>
     <span class="tm-tile-facts">
-      <span><small>First pick</small><b>${firstText}</b></span>
+      <span><small>First pick</small><b>${first ? rank(first.overall) : dash}${first && first.round > 1 ? h`<i>R${first.round}</i>` : ''}</b></span>
       <span><small>Range</small><b>${x.slot_p10}–${x.slot_p90}</b></span>
     </span>
     <span class="tm-tile-needs">${needs.length ? h`<small>Needs</small> ${needs.join(' · ')}` : ''}</span>

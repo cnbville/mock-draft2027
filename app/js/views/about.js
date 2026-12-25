@@ -143,7 +143,7 @@ export function view(el, D) {
     ${statTiles([
       D.class_built ? { value: date(D.class_built), label: `Built from your PFF files ${dateLong(D.class_built)}` } : { value: date(meta.built?.slice(0, 10)), label: `Data built ${dateLong(meta.built?.slice(0, 10))}` },
       { value: date(T.as_of), label: 'NFL standings as of' },
-      { value: int(meta.pool_size), label: 'Prospects in the pool' },
+      { value: int(D.prospects.length), label: 'Prospects in the pool' },
       { value: boards.length, label: 'Public big boards' },
     ], { cols: 4 })}
 

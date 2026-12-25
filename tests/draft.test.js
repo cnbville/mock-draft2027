@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import * as D from '../app/js/draft.js';
-import { playerFacts } from '../app/js/ai/model.js';
+import { featureNames, playerFacts } from '../app/js/ai/model.js';
 import { waiting } from '../app/js/ai/market.js';
 
 const j = f => JSON.parse(fs.readFileSync(new URL(`../app/data/${f}.json`, import.meta.url)));
@@ -245,4 +245,15 @@ test('calls: AI teams call you to move up or back, and accepting one makes the t
     }
   }
   assert.ok(seen > 0 && accepted > 0, `${seen} calls, ${accepted} accepted`);
+});
+
+test('need weights: facts the pick model knows, and nothing from the PFF files in the repo', () => {
+  const { weights, before } = JSON.parse(fs.readFileSync(new URL('../data/need-weights.json', import.meta.url)));
+  const names = new Set(featureNames());
+  for (const w of [weights, before.weights]) {
+    assert.ok(Object.keys(w).length >= 30 && Object.keys(w).every(k => names.has(k)));
+    assert.ok(!Object.keys(w).some(k => k.startsWith('need|level')));
+    assert.ok(w['need|exp_now|0'] > 0 && w['need|ped|0'] < 0);      // an expiring deal raises the need, a high pick at the position lowers it
+  }
+  assert.ok(!Object.keys(model.weights).some(k => k.startsWith('need|level') && model.weights[k]));
 });

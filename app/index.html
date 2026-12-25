@@ -30,6 +30,7 @@
       d.classList.add('app');
       if (/Mac/i.test(navigator.platform || navigator.userAgent)) d.classList.add('app-mac');
     }
+    if (window.__TRACKER__) d.classList.add('app-mac', 'app-tracker');
   })();
 </script>
 </head>
@@ -82,6 +83,15 @@
   <button type="button" id="moreBtn" data-tab="more" aria-haspopup="dialog"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><circle cx="5" cy="12" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="19" cy="12" r="1.2"/></svg>More</button>
 </nav>
 
+<script>
+  // Player Tracker, the Mac app around the owner's PFF data, has its own name.
+  if (window.__TRACKER__) {
+    document.title = 'Player Tracker';
+    document.querySelectorAll('.brand, .splash-brand').forEach(function (b) { b.innerHTML = 'Player <span>Tracker</span>'; });
+    var b = document.querySelector('.brand'); b.href = '#players'; b.setAttribute('aria-label', 'Player Tracker, all players');
+    document.querySelector('.splash-note').textContent = 'Loading your players';
+  }
+</script>
 <div id="layer"></div>
 <div id="toasts" class="toasts" aria-live="polite"></div>
 <script type="module" src="js/main.js"></script>

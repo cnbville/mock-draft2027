@@ -208,6 +208,15 @@ export function install() {
   document.addEventListener('pointerover', e => { const w = e.target.closest?.('.rail-wrap'); if (w) sync(w.querySelector('.rail')); });
   window.addEventListener('resize', () => $$('.rail').forEach(sync), { passive: true });
 
+  // a table that goes on to the right fades out there
+  const TABLES = '.tbl, .tablewrap';
+  const edge = t => t.classList.toggle('more', t.scrollLeft + t.clientWidth < t.scrollWidth - 8);
+  let due = 0;
+  const edges = () => { due ||= requestAnimationFrame(() => { due = 0; $$(TABLES).forEach(edge); }); };
+  new MutationObserver(edges).observe(document.body, { childList: true, subtree: true });
+  document.addEventListener('scroll', e => { if (e.target.matches?.(TABLES)) edge(e.target); }, { capture: true, passive: true });
+  window.addEventListener('resize', edges, { passive: true });
+
   // poster shine and tilt (mouse only)
   if (matchMedia('(hover: hover) and (pointer: fine)').matches) {
     document.addEventListener('pointermove', e => {
