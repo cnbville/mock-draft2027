@@ -166,7 +166,7 @@ Picked by Claude in that work, confirm later:
 
 The night of 2026-12-25 (Raichel asked for constant improvements and new features while asleep). All of it was picked by Claude, confirm later:
 - **Tracker**: single games and latest games; one season up close with players like him; past drafts and combine results; the Experience filter with transfers; strong opponents apart; every season against the one before; two stats against each other as a chart; percentiles in color for a whole position, also from the Big Board; a page for every team's season; saved searches; notes on any player. What each does: `docs/tracker.md`.
-- **2027 class**: Games to watch with who sits out his bowl; all-star invitations and reasons for missed games; paste any ranking into My Board; Excel files of My Board, the Big Board and the simulations.
+- **2027 class**: who rose and who fell on the boards since October; how deep each position is next to the last ten drafts; Games to watch with who sits out his bowl; all-star invitations and reasons for missed games; paste any ranking into My Board; Excel files of My Board, the Big Board and the simulations.
 - **Mock draft**: drafts are saved while they run; class grades that count needs and trades; veteran prices by how good he is. The numbers: `docs/ai-design.md`.
 - Not done, a question for Raichel: PFF tables that are not read yet (play action, screens, slot, run direction, who covered whom).
 

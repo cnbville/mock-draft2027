@@ -13,6 +13,8 @@ file has `ovr` (overall consensus rank), `eval` (Hasan's evaluator-only rank, wh
 | hasan_2025.csv | Arif Hasan, Wide Left consensus board | 112 | 2025-04-24 | 300 | Evaluator split and variance. |
 | hasan_2026.csv | Arif Hasan, Wide Left consensus board | 134 | 2026-04-23 | 300 | Evaluator split and variance. |
 
+`pipeline/class_depth.py` also takes the position of past picks from here (how deep each position is, on the Big Board). Add the last board of each new draft.
+
 Sources:
 - 2020: https://docs.google.com/spreadsheets/d/e/2PACX-1vSTYaxInC66nU_dSdw8HEMMI-n4Mh4WcaZDxVkEHw_8Mv2326DRo68HcVYuZL3zS7fv2PtZtCKE_7Fd/pubhtml
 - 2021: https://stillcurtain.com/2021/04/29/2021-nfl-draft-consensus-board/

@@ -23,6 +23,14 @@ test('class file: My Board has your order, tiers, grades and notes', () => {
   assert.deepEqual(rows.map(r => [r['My rank'], r.Player, r.Tier]), [[1, c.name, null], [2, b.name, 'Blue chip'], [3, a.name, 'Blue chip']]);
   assert.deepEqual([rows[0]['My grade'], rows[2]['My note'], rows[2].Difference], [7.5, 'Smooth.', a.consensus_rank - 3]);
 });
+test('class file: the Big Board brings how deep each position is, My Board does not', () => {
+  const E = { ...D, class_depth: j('class_depth') }, [board, deep, about] = classFile(E, D.prospects.slice(0, 5)), qb = row(deep, 0);
+  assert.deepEqual([board.name, deep.name, about.name, deep.rows.length], ['Big Board', 'Depth', 'About', Object.keys(E.class_depth.counts).length]);
+  assert.ok(deep.rows.every(r => r.length === deep.cols.length));
+  assert.deepEqual([qb.Position, qb['First 32, fewest'], qb['First 32, most'], qb['First 32, usually']], ['Quarterbacks', 1, 6, 3.4]);
+  assert.ok(about.rows.some(r => r[0] === 'Sheet Depth' && r[1]?.length > 12 && r[2]));
+  assert.deepEqual(classFile(E, D.prospects.slice(0, 5), [], { tiers: {}, grades: {}, notes: {} }).map(s => s.name), ['My board', 'About']);
+});
 test('simulations file: players by their average pick, and ten first picks a team at most', () => {
   const data = { prospects: D.prospects, teams: j('teams'), chart: j('value_chart'), model: j('ai_model'), market: j('trade_market') };
   const s = simulate({ ...data, n: 3, seed: 5 }), [players, firsts, about] = simsFile({ ...D, teams: data.teams }, { ...s, day: '2026-12-25', trades: true });

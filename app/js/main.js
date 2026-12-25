@@ -29,8 +29,8 @@ import { restoreSims } from './ui/sims-run.js';
 import { useCached, refreshCollege } from './college-games.js';
 
 const FILES = ['prospects', 'teams', 'value_chart', 'hit_rates', 'combine_pct', 'meta', 'model_report', 'ai_model',
-  'trade_market', 'art', 'college_games', 'board_moves'];
-const OPTIONAL = ['art', 'college_games', 'board_moves'];
+  'trade_market', 'art', 'college_games', 'board_moves', 'class_depth'];
+const OPTIONAL = ['art', 'college_games', 'board_moves', 'class_depth'];
 const DRAFT_YEAR = 2027; // the season fetched live is the one before; data/teams.json's draft_year says the same
 
 if (isApp) document.documentElement.classList.add('app');

@@ -136,6 +136,7 @@ export function view(el, D) {
     ...(fromPff() ? [['College stats shown on player pages', fromPffModel() ? 'Your PFF files, on this computer only. The draft model, traits and comparisons use them too' : 'Your PFF files, on this computer only. The draft model still uses cfbfastR-data', `Built ${D.class_built ?? 'at your last weekly update'}`, 'published']] : []),
     ...boards.map(b => [`Big board: ${b.label}`, `Copied by hand from the public page (weight ${b.weight})`, b.date, 'published']),
     ...(D.board_moves?.sources ?? []).map(s => [`Rise and fall: ${s.label}`, 'Its own older list against its newer one, both copied by hand from the public page', `${s.from} and ${s.to}`, 'published']),
+    D.class_depth && ['Depth of each position in the last ten drafts', D.class_depth.source, `${D.class_depth.years[0]} to ${D.class_depth.years.at(-1)}`, 'computed'],
     ['Teams, standings, snaps, contracts and trades', T.source, `As of ${T.as_of}`, 'computed'],
     ['Pick value chart', D.value_chart.source, '', 'computed'],
     ['Hit rates by pick', hr.source, '', 'computed'],

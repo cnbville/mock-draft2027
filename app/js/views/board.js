@@ -6,6 +6,7 @@
 // latest run from anywhere in the app), and flags. New: expected pick and chance drafted as columns, and filters kept for the session.
 //
 // Who rose and who fell on the public boards (moves.js) is a sort order: it adds its own column, and the ranks before and after under each name.
+// How deep each position is next to the last ten drafts (depth.js) folds out above the filters; #board/depth opens it.
 //
 // Columns follow the width: all of them on a wide window, fewer on a laptop or tablet, and on a phone one column
 // (the one you sort by, else expected pick). Rows render in batches as you scroll, so the long list stays smooth.
@@ -23,6 +24,7 @@ import { exportBtn, save } from '../ui/export.js';
 import { fileName } from '../export.js';
 import { classFile } from '../class-export.js';
 import { moveOf, moveText, spanText, sinceText } from '../moves.js';
+import { depthOf, depthText, cellText } from '../depth.js';
 import { loadTracker } from '../tracker.js';
 import { openClass } from './players.js';
 
@@ -42,8 +44,8 @@ function saveState(s) {
   try { sessionStorage.setItem(KEY, JSON.stringify(s)); } catch (e) { /* storage blocked: filters just aren't kept */ }
 }
 
-export function view(el, D) {
-  const P = D.prospects;
+export function view(el, D, arg) {
+  const P = D.prospects, depth = depthOf(D);
   const boards = D.meta.boards ?? [], staying = D.meta.staying ?? [];
   const sim = p => shared.sims?.summary?.[D.index.get(p.id)];
   const r0 = v => (v == null ? null : Math.round(v));
@@ -120,6 +122,7 @@ export function view(el, D) {
       ${staying.length ? h`<details class="bd-out"><summary>${icon('down')}${staying.length} players from the public boards play on in college and are left out</summary>
         <ul>${staying.map(p => h`<li><b>${p.rank}</b><span>${p.name}<small>${p.group} · ${p.school} · ${reported(p)}</small></span></li>`)}</ul>
         <p class="note">The number is his place on the boards before he was taken out. As of ${date(D.meta.decided_by)}.</p></details>` : ''}
+      ${depth ? h`<details class="bd-out bd-depth" ${arg === 'depth' ? raw('open') : ''}><summary>${icon('down')}<span><b>How deep each position is.</b> ${depthText(depth)}</span></summary>${depthTable(depth, D.class_depth)}</details>` : ''}
     </header>
     <div class="bd-bar glass" role="search" aria-label="Filter the Big Board">
       <div class="bd-row1">
@@ -256,6 +259,10 @@ export function view(el, D) {
     const label = SHOW.find(([k]) => k === S.show)[1], what = [S.g !== 'All' && S.g, S.lvl !== 'All' && S.lvl, S.show !== 'all' && label, S.q.trim()].filter(Boolean);
     save(fileName('big board', ...what), classFile(D, list, [['Position', S.g === 'All' ? 'All' : posName(S.g)], ['Level', S.lvl], ['Which players', label], ...(S.q.trim() ? [['Search', S.q.trim()]] : []), ['Sorted by', sortLabel()]]), `${int(list.length)} player${list.length === 1 ? '' : 's'}`);
   });
+  const offDepth = on(el, 'click', '[data-depth]', (e, b) => {
+    posChips.set(S.g = b.dataset.depth); update();
+    el.querySelector('.bd-bar').scrollIntoView({ block: 'start' });
+  });
   const offClear = on(el, 'click', '#bdClear', () => {
     Object.assign(S, { q: '', g: 'All', lvl: 'All', show: 'all' });
     q.value = ''; lvl.value = 'All'; show.value = 'all'; posChips.set('All');
@@ -297,7 +304,20 @@ export function view(el, D) {
   return () => {
     io?.disconnect();
     live = false;
-    offClear(); offExport();
+    offClear(); offExport(); offDepth();
     shared.listeners.delete(listener);
   };
+}
+
+// The class next to the last ten drafts. Every bar of a column has the same scale, so the positions compare too
+function depthTable(rows, C) {
+  const top = C.first.map((_, i) => Math.max(...rows.flatMap(r => [r.at[i].now, r.at[i].most]))), at = (v, i) => `${(100 * v / top[i]).toFixed(1)}%`;
+  return h`<p class="bd-dkey"><span><i class="now"></i>2027 class</span><span><i class="span"></i>The last ten drafts, from the fewest to the most</span><span><i class="mid"></i>Their average</span></p>
+    <div class="tbl"><table><thead><tr><th class="l">Position</th>${C.first.map((n, i) => h`<th class="l" data-tip="depth">First ${n}<small>${i ? `rounds 1 to ${i + 1}` : 'round 1'}</small></th>`)}<th class="l bd-first">First on the boards</th></tr></thead>
+    <tbody>${rows.map(r => h`<tr><td class="l"><button type="button" class="bd-pos" data-depth="${r.group}" title="Show only them on the board below">${posPlural(r.group)}</button></td>
+      ${r.at.map((x, i) => h`<td class="l" data-tip="depth" title="${cellText(r.group, x)}"><b class="${x.off > 0 ? 'bd-up' : x.off < 0 ? 'bd-down' : ''}">${x.now.toFixed(1)}${x.off ? icon(x.off > 0 ? 'up' : 'down') : ''}</b> <small>usually ${x.usual.toFixed(1)}</small>
+        <span class="bd-strip" aria-hidden="true"><i class="span" style="left:${at(x.least, i)};right:calc(100% - ${at(x.most, i)})"></i><i class="mid" style="left:${at(x.usual, i)}"></i><i class="now" style="left:${at(x.now, i)}"></i></span></td>`)}
+      <td class="l bd-first">${r.best.map((p, k) => h`${k ? ', ' : ''}<a class="u" href="#player/${p.id}">${p.name}</a>\u00a0${p.consensus_rank}`)}</td></tr>`)}</tbody></table></div>
+    <p class="note">${src('computed', `This class: the order of the public boards. Someone who may stay in college counts by his chance to enter, so there are parts of players.`)} ${src('published', `The drafts of ${C.years[0]} to ${C.years.at(-1)}: Pro Football Reference, at the position each player had before his draft.`)}</p>
+    <p class="note">An arrow marks a position further from the average than boards this long before a draft are off by themselves. In the last two years four in five of those were still on that side on draft day, at about half the distance (estimated from four boards).</p>`;
 }

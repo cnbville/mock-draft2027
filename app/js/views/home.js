@@ -23,6 +23,7 @@ import { fromPffModel } from '../stats.js';
 import { gameCard } from '../ui/game-parts.js';
 import { field, refreshCollege, TOP } from '../college-games.js';
 import { movers, sinceText } from '../moves.js';
+import { depthOf } from '../depth.js';
 import { openSorted } from './board.js';
 
 const SLIDES = 5;          // top N of the consensus board in the hero
@@ -141,7 +142,7 @@ export function view(el, D) {
       ${shelfX({ title: 'Where the boards disagree', note: src('published', `Biggest gap between the ${COUNT[boards.length] ?? boards.length} public boards`), items: splits })}
       ${shelfX({ title: `Rising since ${sinceText(D)}`, id: 'hm-rising', note: src('published', 'Each public board against its own older list'), link: { href: '#board', label: 'All risers and fallers' }, items: rising })}
       ${shelfX({ title: 'Pick your team', note: src('computed', `In projected 2027 draft order, from ${int(D.teams.sims ?? 2000)} simulations`), items: teams, cls: 'hm-teams' })}
-      ${shelfX({ title: 'Best at each position', note: 'No. 1 at each spot on the Big Board', items: bestAt })}
+      ${shelfX({ title: 'Best at each position', note: 'No. 1 at each spot on the Big Board', link: depthOf(D) && { href: '#board/depth', label: 'How deep each position is' }, items: bestAt })}
       ${shelfX({ title: 'Who can still go back to school', note: src('estimated', 'Chance to declare: from who came back in past years. The deadline is January 19'), items: open })}
       ${shelfX({ title: "The model's sleepers", note: src('computed', `Draft model, from ${fromPffModel() ? 'your PFF files' : 'college stats'} only, a second opinion. The expected pick counts the public boards too.`), items: sleepers })}
     </div>`);

@@ -6,10 +6,13 @@ import sys
 import unittest
 from pathlib import Path
 
+import pandas as pd
+
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "pipeline"))
 
 import board_moves  # noqa: E402
+import class_depth  # noqa: E402
 import decisions  # noqa: E402
 from common import norm_college, norm_name  # noqa: E402
 
@@ -47,6 +50,19 @@ class BoardMoves(unittest.TestCase):
         got, lost = board_moves.ranks(rows, people, {"tae johnson": "brauntae johnson"}, {"DI": "DT", "S": "S", "WR": "WR", "QB": "QB"})
         self.assertEqual(got, {1: 1, 3: 2, 4: 3})                                       # another school fits by position, the first line counts
         self.assertEqual(lost, ["5 Not Here", "6 Brauntae Johnson"])
+
+
+class ClassDepth(unittest.TestCase):
+    def test_the_position_he_had_before_the_draft(self):
+        self.assertEqual([class_depth.group(x) for x in ("OG", "NT", "SAF", "EDGE", "INTERIOR_LINE", "OLB", "OL", "DB", "")], ["IOL", "DT", "S", "EDGE", "DT", None, None, None, None])
+        picks = [("Board Tackle", "OL", 1), ("Tested Guard", "OL", 2), ("Pass Rusher", "OLB", 3), ("Plays Corner", "DB", 4), ("Big End", "DL", 5), ("Never Seen", "OLB", 6), ("Listed Center", "C", 7)]
+        d = pd.DataFrame([{"season": 2024, "pick": n, "pfr_player_name": name, "position": pos, "pfr_player_id": f"p{n}", "gsis_id": f"g{n}"} for name, pos, n in picks])
+        combine = pd.DataFrame([{"season": 2024, "pfr_id": "p2", "player_name": "Somebody Else", "pos": "OG"}, {"season": 2024, "pfr_id": None, "player_name": "Pass Rusher Jr.", "pos": "EDGE"},
+                                {"season": 2023, "pfr_id": None, "player_name": "Plays Corner", "pos": "S"}, {"season": 2024, "pfr_id": "p1", "player_name": "Board Tackle", "pos": "OG"}])
+        people = pd.DataFrame([{"gsis_id": f"g{n}", "ngs_position": ngs, "position": pos, "height": h, "weight": w} for n, ngs, pos, h, w in ((4, "SLOT_CB", "DB", 71, 190), (5, None, "DL", 77, 300))])
+        got = class_depth.positions(d, combine, people, {2024: {"board tackle": "OT"}}, {})
+        # the board, the combine by id, the combine by name, the league, his size, the list as it is, the list
+        self.assertEqual(got, ["OT", "IOL", "EDGE", "CB", "DT", "EDGE", "IOL"])
 
 
 class AppData(unittest.TestCase):
