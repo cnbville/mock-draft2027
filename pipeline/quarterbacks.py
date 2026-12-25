@@ -24,7 +24,7 @@ PULL = 150                              # plays of a league-average passer mixed
 ON_TEAM = ["ACT", "RES", "INA", "DEV", "PUP", "NON", "SUS", "EXE"]
 # What each round is learned from. 'slot' (the log of the team's first pick on the eve of the draft, before anyone traded up for a quarterback)
 # only keeps the rest honest: in a draft the pick itself does that.
-FACTS = {"r1": ["slot", "level", "aging", "paid", "new_r1", "new_r23"], "r2": ["slot", "level", "aging", "new_r1", "new_r23"],
+FACTS = {"r1": ["slot", "level", "aging", "paid", "own", "new_r1", "new_r23"], "r2": ["slot", "level", "aging", "new_r1", "new_r23"],
          "late": ["level", "aging", "new_r1", "last_year"]}
 
 
@@ -74,6 +74,13 @@ def picks():
 
 
 @lru_cache(maxsize=None)
+def drafted():
+    """{quarterback: his line in the draft picks}"""
+    d = picks()
+    return {r.gsis_id: r for r in d[(d.position == "QB") & d.gsis_id.notna()].itertuples()}
+
+
+@lru_cache(maxsize=None)
 def deals(Y):
     """Quarterbacks paid like the face of the team before draft Y, on a second contract. The more he gets, the fewer seasons it has to run (FACE).
     Of 109 teams with one under 33, none took another in round 1."""
@@ -114,11 +121,16 @@ def facts(Y, S=None, roster_file=None):
         age = (pd.Timestamp(f"{Y}-09-01") - pd.to_datetime(r.birth_date, errors="coerce")).days / 365.25 if r else np.nan
         lvl = level(r.gsis_id, S) if r else -0.05              # nobody: about what teams get from a stand-in (computed)
         young = d[(d.team == t) & d.gsis_id.isin(q.gsis_id)].sort_values("season")
+        came = drafted().get(r.gsis_id) if r else None
+        own = came is not None and came.team == t and came.round == 1 and Y - came.season <= 5
         out[t] = {"id": r.gsis_id if r else None, "name": r.full_name if r else None, "claim": c, "age": age, "epa_over_average": lvl if r else None,
                   "level": float(np.clip(0.02 - lvl, -0.15, 0.15)) / 0.1,
                   "aging": float(np.clip((age if age == age else 27) - 31, 0, 8)) / 4,
                   "paid": float(r is not None and r.gsis_id in deals(Y) and age < 33),
-                  "new_r1": float((young["round"] == 1).any()), "new_r23": float(young["round"].isin([2, 3]).any()),
+                  # The team's own first-rounder of the last five drafts, once he plays about as well as the average starter: 1 of 133 took another
+                  "own": float(np.clip((lvl + 0.06) / 0.06, 0, 1)) if own else 0.0,
+                  # A first-rounder of the last two drafts. The higher the pick, the longer a team waits: none of 61 gave up on a top-five pick
+                  "new_r1": max([1.6 - 0.2 * np.log(p.pick) for p in young.itertuples() if p.round == 1], default=0.0), "new_r23": float(young["round"].isin([2, 3]).any()),
                   "last_year": float((young.season == Y - 1).any()),
                   "drafted": [{"name": p.pfr_player_name, "round": int(p.round), "season": int(p.season)} for p in young.itertuples() if p.round <= 3]}
     return out
@@ -179,7 +191,7 @@ def main():
             good, kept, young = T.level < 0, T.claim >= 0.9, T.age < 34
             for name, m in (("his job, under 34, better than average", kept & young & good), ("his job, under 34, not better", kept & young & ~good),
                             ("his job, 34 or older", kept & ~young), ("nobody's job for sure", ~kept), ("under 33 and paid like the face of the team", T.paid == 1),
-                            ("a round 1 pick from the last two drafts", T.new_r1 == 1), ("first pick 1 to 5", T.slot <= np.log(5)),
+                            ("a round 1 pick from the last two drafts", T.new_r1 > 0), ("its own round 1 pick of the last five drafts, about average or better", T.own > 0.5), ("first pick 1 to 5", T.slot <= np.log(5)),
                             ("first pick 6 to 15", (T.slot > np.log(5)) & (T.slot <= np.log(15))), ("first pick 16 or later", T.slot > np.log(15))):
                 out["test"].setdefault("kinds", []).append({"kind": name, "teams": int(m.sum()), "took_one": round(float(T[m].r1.mean()), 3), "expected": round(float(p[m].mean()), 3)})
                 print("  ", out["test"]["kinds"][-1], file=sys.stderr)

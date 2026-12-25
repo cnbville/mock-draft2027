@@ -80,7 +80,7 @@ test('quarterbacks: nobody takes two in round 1, and a team trades its own only 
   // Its own starter's play and age and who it drafted lately decide how much a team wants one: numbers from every draft since 2006.
   const want = t => teams.teams[t].needs.QB.odds.r1;
   for (const [t, x] of Object.entries(teams.teams)) assert.ok(Number.isFinite(x.needs.QB.odds.r1) && Number.isFinite(x.needs.QB.odds.r2) && Number.isFinite(x.needs.QB.odds.late), t);
-  assert.ok(want('NYJ') > 1 && want('SEA') < 0 && want('BUF') < -1);
+  assert.ok(want('NYJ') > 1 && want('SEA') < want('NYJ') - 2 && want('BUF') < -1);
 });
 
 test('two picks close together: who won\'t last goes first, and a quarterback never waits', () => {
