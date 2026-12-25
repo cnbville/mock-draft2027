@@ -4,7 +4,8 @@
 .v-mine .mine-bar .kpis{flex:1 1 360px;max-width:520px}
 .v-mine .mine-bar .actions{gap:8px}
 .v-mine .mine-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(280px, 360px);gap:22px;align-items:start}
-.v-mine .mine-main{min-width:0}
+.v-mine .mine-main{min-width:0;container-type:inline-size}
+@container (max-width:800px){.v-mine .mine-cols .mw:nth-child(even){display:none}}      /* the name needs the room more than the model rank and your grade */
 
 /* the list */
 .v-mine .mine-list{list-style:none;display:grid;gap:8px;margin:0;padding:0}

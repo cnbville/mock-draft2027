@@ -41,7 +41,7 @@ export function view(el, D) {
         <header class="screen-head">
           <p class="label">My Board</p>
           <h1 class="screen-title">Your ranking</h1>
-          <p class="lede">${ps.length ? 'Drag players into your order, or type a rank. Add tier breaks and notes from a row’s menu. Saved on this device. Export it to keep a copy or move it to another computer.'
+          <p class="lede">${ps.length ? 'Drag players into your order, or type a rank. Add tier breaks and notes from a row’s menu. Saved on this device. Save a copy to keep it or to move it to another computer.'
             : 'Rank the 2027 class your way. Your order, tiers, grades and notes stay on this device.'}</p>
         </header>
         ${me.away.length ? h`<p class="note mine-away">${plural(me.away.length, 'player')} you ranked ${me.away.length === 1 ? 'is' : 'are'} not in the class right now${me.away.some(x => x.name) ? `: ${me.away.map(x => x.name).filter(Boolean).join(', ')}` : ''}. Your notes and grades are kept, and the old spot comes back with the player.</p>` : ''}
@@ -171,7 +171,7 @@ export function view(el, D) {
       initialFocus: '[data-keep]',
       content: String(h`<div class="mine-sheet"><h3>Clear everything?</h3>
         <p>This clears your ranking (${plural(me.board.length, 'player')}), tiers, notes (${num(noted)}), trait grades (${plural(graded, 'player')}), combine entries, reports and flags. The players you follow, the records you entered in Standings and your settings go too.</p>
-        <p class="note">Export first if you want a copy. You can undo right after.</p>
+        <p class="note">Save a copy first if you want to keep it. You can undo right after.</p>
         <div class="actions"><button class="btn small danger" type="button" data-clear>${icon('trash')}Clear everything</button><button class="btn small" type="button" data-keep>Keep my board</button></div></div>`),
     });
     bs.body.querySelector('[data-keep]').onclick = () => bs.close();
@@ -447,7 +447,7 @@ function emptyState() {
       <ol class="mine-steps">
         <li><b>1</b><span>Add players with the star on the Big Board or a player page.</span></li>
         <li><b>2</b><span>Drag them into your order, or type a rank.</span></li>
-        <li><b>3</b><span>Add tier breaks and notes. Export to keep a copy.</span></li>
+        <li><b>3</b><span>Add tier breaks and notes. Save a copy to keep it.</span></li>
       </ol>
     </div>
   </section>`;

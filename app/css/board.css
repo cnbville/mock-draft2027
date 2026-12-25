@@ -73,7 +73,7 @@
   .v-board .bd-q{flex-basis:100%;max-width:none}
   .v-board .bd-lab,.v-board .bd-dir span{display:none}
   .v-board .bd-dir{width:40px;padding:0}
-  .v-board .bd-sort{flex:1 1 0}
+  .v-board .bd-sort{flex:1 1 calc(100% - 48px)}
   .v-board .bd-sort .select{flex:1;max-width:none;width:100%}
   .v-board .bd-lvl{flex:1 1 0;min-width:0}
   .v-board .bd-lvl .select{width:100%}
