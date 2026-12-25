@@ -14,6 +14,9 @@ It is not the Mock Draft 2027 app (`docs/mac-app.md`). That one is the free vers
 
 The first start takes over the older tracker in `<pff folder>/tracker`: its data moves to the app's own folder, and what is left of it goes to the Trash. Without an older tracker, the first start reads every PFF file, about two minutes. The draft model on PFF (`draft-model.json`) can't be made from there: see `docs/pff-model.md`.
 
+## A new version
+Quit the app, open the new `.dmg`, drag **Player Tracker** into **Applications** and click **Replace**. Your board, saved drafts, notes and the PFF data stay: they are not in the app itself. macOS asks again whether the app may look into Downloads, because each version has a signature of its own. A downloaded copy needs **Open Anyway** again (step 3 above). The version is in the Player Tracker menu, About Player Tracker.
+
 ## Where things are
 
 | What | Where |
@@ -36,7 +39,7 @@ The first start takes over the older tracker in `<pff folder>/tracker`: its data
 On a Mac with Apple's command line tools (`xcode-select --install`). It runs on macOS 12 or newer, on Apple and Intel chips.
 
 ```
-mac/check.sh                  # builds a test copy, tries every screen on a clone of your PFF folder, makes the .dmg and looks inside it
+mac/check.sh                  # builds a test copy, tries every screen on a clone of your PFF files, makes the .dmg and looks inside it
 mac/build.sh                  # only build/Player Tracker.app
 mac/build.sh --dmg            # and build/Player Tracker.dmg (needs a Python 3.11 or newer)
 mac/build.sh --test /tmp/t    # a test copy under its own name
@@ -45,6 +48,6 @@ TRACKER_HOME=/tmp/t/home TRACKER_TEST=/tmp/t/selftest.js "/tmp/t/Player Tracker 
 
 `mac/check.sh` is the one to run before anybody gets a new version. It takes about ten minutes, changes nothing of yours, and ends with "Fine." or a list of what is wrong.
 
-The last line is what it does for the test: it runs `mac/selftest.js` (copy it to `/tmp/t` first) in the test copy: every screen, search, the latest games, 15 histories, two team pages, a whole mock draft with its export, and simulations. It writes `result.json` and pictures next to the script and quits. **Give it a copy of the PFF folder** (`cp -Rc` takes no space), because the first start moves the older tracker's data.
+The last line is what it does for the test: it runs `mac/selftest.js` (copy it to `/tmp/t` first) in the test copy: every screen, search, the latest games, 15 histories, two team pages, a whole mock draft with its export, a trade call that it counters, and simulations. It writes `result.json` and pictures next to the script and quits. **Give it a copy of the PFF folder** (`cp -Rc` takes no space), because the first start moves the older tracker's data.
 
 The pictures in the `.dmg` window come from `mac/dmg-window.html`. The version number is in `mac/Info.plist`.

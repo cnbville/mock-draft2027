@@ -1,7 +1,7 @@
 #!/bin/bash
 # Builds Player Tracker, tries it out with the PFF data on this Mac, and makes the .dmg. Run it before anybody gets a new version:
 #   mac/check.sh [folder for the results] [PFF folder]     default: a new temporary folder, and ~/Downloads/pff
-# Nothing of yours changes. The test copy works on a clone of the PFF folder (it takes no space) and keeps its data in the results folder:
+# Nothing of yours changes. The test copy works on a clone of the PFF tables and of the app's own data (it takes no space), in the results folder:
 # test/result.json and a picture of every screen. mac/selftest.js says what is tested. The clone and the pictures show PFF data, so they stay on
 # this Mac. AI_MODEL=file tries a newer draft AI (the `ai` block of draft-model.json) before it goes into the real one.
 set -euo pipefail
@@ -17,7 +17,13 @@ say "The test copy. The app and its .dmg are made meanwhile"
 mac/build.sh --dmg "$OUT/app" > "$OUT/app/build.txt" 2>&1 &
 DMGJOB=$!
 mac/build.sh --test "$OUT"
-[ -d "$T/pff" ] || cp -Rc "$PFF" "$T/pff"
+if [ ! -d "$T/pff" ]; then
+  mkdir -p "$T/pff" "$T/home"
+  for d in ncaa-fbs ncaa-fcs nfl weekly extras tracker; do if [ -d "$PFF/$d" ]; then cp -Rc "$PFF/$d" "$T/pff/$d"; fi; done
+  # What the app made from them, with the draft model. Before the app's first start it is in the PFF folder
+  MADE="$HOME/Library/Application Support/Player Tracker/data"
+  if [ ! -d "$T/pff/tracker/data" ] && [ -d "$MADE" ]; then cp -Rc "$MADE" "$T/home/data"; fi
+fi
 cp mac/selftest.js "$T/selftest.js"
 MODEL="$T/pff/tracker/data/draft-model.json"
 [ -f "$MODEL" ] || MODEL="$T/home/data/draft-model.json"

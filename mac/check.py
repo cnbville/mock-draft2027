@@ -31,7 +31,7 @@ def result(file):
         bad.append(f'simulations ran on the page, not beside it: {r["simulations"]["onPage"]}')
     if r.get('errors'):
         bad.append(f'errors: {r["errors"]}')
-    for k in ('data', 'search', 'table', 'latest', 'schedule', 'histories', 'draft', 'simulations', 'kept', 'bar', 'find'):
+    for k in ('data', 'search', 'table', 'latest', 'schedule', 'histories', 'draft', 'counter', 'simulations', 'kept', 'bar', 'find'):
         print(f'{k}: {json.dumps(r.get(k), ensure_ascii=False)}')
     print('screens: ' + ', '.join(f'{k} {s["drawn"]} ms' for k, s in r.get('screens', {}).items()))
     return bad if r or bad else ['the result is empty']

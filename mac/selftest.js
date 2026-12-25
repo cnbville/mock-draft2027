@@ -102,6 +102,39 @@ out.draft.list = $('.dr-savedlist')?.innerText.replace(/\s+/g, ' ').slice(0, 120
 $('.dr-savedlist [data-open]')?.click();
 out.draft.opens = await until(() => $('.dr-recap') && grade() === got);
 
+// A team calls with a trade, and you counter twice: its picks are filled in, the button to send is in sight, and the team answers.
+// Eleven teams are yours, so somebody calls soon
+$('.dr-recap [data-act="new"]').click();
+await until(() => $('[data-act="start"]'));
+$('[data-act="clear"]').click();
+$$('.dr-setup [data-team]').filter((b, i) => i % 3 === 0).forEach(b => b.click());
+$$('.dr-setup .seg button').find(b => b.innerText.trim() === 'Instant')?.click();
+$('[data-act="start"]').click();
+const sheet = s => $(`.bsheet:not(.out) ${s}`), chosen = side => $$(`.bsheet:not(.out) .dr-asset[data-side="${side}"][aria-pressed="true"]`).length;
+const table = () => (sheet('.dr-counter') ?? sheet('.dr-answer'))?.innerText;
+const goOn = () => ($('.moment:not(.out) [data-go]') ?? $('.dr-btns [data-act="auto"]:not([disabled])'))?.click();
+out.counter = { called: await until(() => $('[data-call-counter]') || goOn(), 90000), says: $('.dr-offer')?.innerText.replace(/\s+/g, ' '), answers: [] };
+await app('shot', { name: 'call' });
+$('[data-call-counter]')?.click();
+out.counter.opens = await until(() => sheet('.dr-build'));
+await wait(800);
+out.counter.theirs = chosen('give') && chosen('get') ? `${chosen('give')} for ${chosen('get')}` : 'not filled in';
+out.counter.before = sheet('[data-act="offer"]').disabled ? 'waits for a change' : 'not waiting for a change';
+await app('shot', { name: 'counter' });
+for (let n = 1; n < 3 && sheet('[data-act="offer"]'); n++) {
+  const was = table();
+  $$('.bsheet:not(.out) .dr-asset[data-side="get"][aria-pressed="false"]').at(n === 1 ? 0 : -1).click();      // their best pick first, then their last one
+  const b = sheet('[data-act="offer"]').getBoundingClientRect();
+  if (b.top < 0 || b.bottom > innerHeight) out.counter.button = `not in sight: ${Math.round(b.top)} to ${Math.round(b.bottom)} of ${innerHeight}`;
+  sheet('[data-act="offer"]').click();
+  out.counter[`answer${n}`] = await until(() => !sheet('.dr-build') || table() !== was);
+  await wait(800);
+  out.counter.answers.push(sheet('.dr-counter b, .dr-answer')?.innerText ?? toasts());
+  await app('shot', { name: `counter-answer${n}` });
+}
+document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+out.counter.closes = await until(() => !sheet('.dr-build'));
+
 // Simulations run in workers, one per core. `onPage` says why when they don't
 const warn = console.warn;
 let onPage = '';
