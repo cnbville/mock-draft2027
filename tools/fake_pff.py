@@ -131,7 +131,7 @@ def main():
             got.sort(key=lambda x: (not star(x), -int(x[0]['year'] if x[0]['year'].isdigit() else 0), zlib.crc32(x[0]['athlete_id'].encode())))
             for r, pos in got[:a.teams if lg == 'fbs' else a.teams // 2]:
                 k = star((r, pos))
-                i = int(float(k['pff_id'])) if k else 1000000 + int(r['athlete_id'])
+                i = int(float(k['pff_id'])) if k else 1000000 + int(r['athlete_id'].replace('-', '9'))      # some early ids are negative
                 rng, n = random.Random('%d%d' % (i, season)), max(1, min(len(weeks[ids[s]]), 12))
                 out[lg].append(dict(id=i, name='%s %s' % (r['first_name'], r['last_name']), pos=pos, team=ids[s], abbr=abbr(s), z=talent(i, k), games=rng.randint(max(1, n - 4), n), snaps=int(rng.triangular(20, 900, 500)), draft=None))
         for lg in out:

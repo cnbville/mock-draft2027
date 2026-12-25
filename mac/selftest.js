@@ -79,12 +79,26 @@ out.draft.saved = await until(() => /Saved 257 picks/.test(toasts()), 30000);
 out.draft.said = toasts();
 await app('shot', { name: 'recap' });
 
-// Simulations run in a worker
+// The draft is in the list of saved ones, and opens with the same grade
+const grade = () => $('.dr-yours h2').innerText.replace(/\s+/g, ' ');
+const got = grade();
+$('.dr-recap [data-act="new"]').click();
+out.draft.listed = await until(() => $('.dr-savedlist [data-open]'));
+out.draft.list = $('.dr-savedlist')?.innerText.replace(/\s+/g, ' ').slice(0, 120);
+$('.dr-savedlist [data-open]')?.click();
+out.draft.opens = await until(() => $('.dr-recap') && grade() === got);
+
+// Simulations run in workers, one per core. `onPage` says why when they don't
+const warn = console.warn;
+let onPage = '';
+console.warn = (...a) => { onPage += a.map(String).join(' '); warn(...a); };
 location.hash = 'sims';
 await until(() => $('#smGo'));
-$$('.sm-ctl button').find(b => b.innerText.trim() === '100')?.click();
+$$('.sm-ctl button').find(b => b.innerText.trim() === '200')?.click();
 $('#smGo').click();
-out.simulations = { took: await until(() => $('.sm-out .prow'), 180000), tiles: $('.sm-out').innerText.slice(0, 160), players: $$('.sm-out .prow').length };
+out.simulations = { cores: navigator.hardwareConcurrency, took: await until(() => $('.sm-out .prow'), 180000), tiles: $('.sm-out').innerText.slice(0, 160),
+  players: $$('.sm-out .prow').length, onPage, kept: localStorage.getItem('md27.sims')?.length };
+console.warn = warn;
 await app('shot', { name: 'sims' });
 
 // What the page keeps: your board (with a copy on disk) and your photos. The test photo goes away again, and your board comes back.
