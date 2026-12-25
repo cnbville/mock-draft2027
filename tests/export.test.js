@@ -2,8 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { inflateRawSync } from 'node:zlib';
 import { workbook, crc32, letters } from '../app/js/xlsx.js';
-import { playersFile, statsFile, gamesFile, latestFile, historyFile, compareFile, draftsFile, combineFile, rosterFile, fileName } from '../app/js/export.js';
+import { playersFile, statsFile, changesFile, gamesFile, latestFile, historyFile, compareFile, draftsFile, combineFile, rosterFile, fileName } from '../app/js/export.js';
 import { record } from '../app/js/tracker.js';
+import { changes } from '../app/js/changes.js';
 
 // Opens an .xlsx again: {file path: text}. Every size, offset and checksum in the zip has to be right for this to work.
 function open(bytes) {
@@ -42,6 +43,15 @@ test('export: a player list keeps earlier schools and explains its columns', () 
   const row = Object.fromEntries(headings(list).map((k, i) => [k, list.rows[0][i]]));
   assert.deepEqual([row.Player, row['Latest school'], row.Conference, row['Earlier schools'], row['NFL team'], row['College seasons'], row['NFL seasons'], row.Snaps], ['Al Pha', 'Ohio State', 'Big Ten', 'Texas', 'Denver Broncos', 3, 1, 1500]);
   assert.ok(about.rows.some(r => r[0] === 'Conference' && r[1] === 'SEC') && about.rows.some(r => r[0] === 'Source' && /December 21, 2026/.test(r[1])));
+});
+test('export: a season against the one before has three columns per stat, counts per game', () => {
+  const line = (season, team, g, v) => ({ id: 5, team, pos: 'WR', g, season, lg: 'fbs', v: { grade: null, tgt: null, rec: null, yds: null, routes: null, yprr: null, ...v } });
+  const [list, about] = changesFile(T, 'rec', changes([line(2023, 4, 10, { grade: 60, yds: 300 }), line(2024, 1, 12, { grade: 72.5, yds: 900 })], [{ lg: 'fbs', season: 2024 }], groups.rec.cols));
+  const row = Object.fromEntries(headings(list).map((k, i) => [k, list.rows[0][i]]));
+  assert.equal(list.rows[0].length, list.cols.length);
+  assert.deepEqual([row.Season, row.Team, row.Conference, row.Games, row['Team before'], row['Games before']], [2024, 'Ohio State', 'Big Ten', 12, 'Texas', 10]);
+  assert.deepEqual(['PFF receiving grade, season before', 'PFF receiving grade', 'PFF receiving grade, change', 'Yards per game, season before', 'Yards per game', 'Yards per game, change', 'Targets per game, change'].map(k => row[k]), [60, 72.5, 12.5, 30, 75, 45, null]);
+  for (const c of groups.rec.cols) assert.equal(about.rows.filter(r => r[0] === c[2]).length, 1, c[2]);
 });
 test('export: past drafts, and where a player was drafted', () => {
   const [list, about] = draftsFile(T, [{ year: 2026, round: 1, no: 5, team: 'DEN', club: 'Denver Broncos', id: 5, name: 'Al Pha', pos: 'WR', college: 'Ohio State', grade: 80.1, games: 14, starts: 0, bowls: 0, allpro: 0, value: null, now: 71.2, last: 2026 },

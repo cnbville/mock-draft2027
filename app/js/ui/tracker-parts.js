@@ -2,12 +2,21 @@
 import { h } from './dom.js';
 import { logo, schoolLogo, schoolArt, teamArt, monogram, lightPair } from './art.js';
 import { num, dash } from './fmt.js';
-import { LEVELS, posLabel, sayOf } from '../tracker.js';
+import { LEVELS, posLabel, sayOf, lowGood } from '../tracker.js';
+import { isCount, unmarked } from '../compare.js';
 import { address, levelOf } from '../team-season.js';
 
 const isGrade = k => k === 'grade' || k.endsWith('_grade');
 const band = v => (v >= 80 ? 'g-hi' : v >= 70 ? 'g-ok' : v >= 60 ? '' : 'g-lo');
 export const cell = (key, v, dec) => (v == null ? h`<span class="nil">${dash}</span>` : isGrade(key) ? h`<b class="${band(v)}">${num(v, dec)}</b>` : num(v, dec));
+
+// A change from one season to the next, with both numbers under it. Counting stats come per game. mark: green when it got better, red when worse,
+// and neither for stats that only show a role
+export function changeCell(group, c, was, now, mark = false) {
+  if (was == null && now == null) return h`<span class="nil">${dash}</span>`;
+  const dec = isCount(c) ? 1 : c[3], say = v => (v == null ? dash : num(v, dec)), d = was == null || now == null ? null : Number((now - was).toFixed(dec)), good = mark && d && !unmarked(group, c) ? (d > 0) !== lowGood(group, c[0]) : null;
+  return h`<span class="tk-chg ${good == null ? '' : good ? 'up' : 'down'}">${d == null ? h`<span class="nil">${dash}</span>` : `${d > 0 ? '+' : d < 0 ? '−' : ''}${num(Math.abs(d), dec)}`}<small>${say(was)} to ${say(now)}</small></span>`;
+}
 
 let nflByNick = null;
 export function initTracker(D) {

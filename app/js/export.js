@@ -1,10 +1,11 @@
 // What goes into the Excel files of the player tracker: every row of a list, not only the rows on screen, and a sheet that says
 // what each column means and where it comes from. Pure (tests/export.test.js); ui/export.js has the button and saves the file.
 //
-//   playersFile(T, list, facts, drafted, at) / statsFile(T, group, rows, facts, {at, per}) / gamesFile(T, group, rows, facts, {at}) / latestFile(T, rows, facts, {at, diff}) / historyFile(T, p, seasons, groups, tested) / compareFile(T, table) / draftsFile(T, rows, facts) / combineFile(T, rows, facts) / rosterFile(T, team, units)
+//   playersFile(T, list, facts, drafted, at) / statsFile(T, group, rows, facts, {at, per}) / changesFile(T, group, rows, facts, {at}) / gamesFile(T, group, rows, facts, {at}) / latestFile(T, rows, facts, {at, diff}) / historyFile(T, p, seasons, groups, tested) / compareFile(T, table) / draftsFile(T, rows, facts) / combineFile(T, rows, facts) / rosterFile(T, team, units)
 //     -> [sheets] for xlsx.js workbook().   facts: [[label, text]] about the list, such as its filters
 import { find } from './ui/glossary.js';
 import { isCount } from './compare.js';
+import { valueOf } from './changes.js';
 import { dateLong } from './ui/fmt.js';
 import { against, strongWords } from './splits.js';
 import { TESTS, event } from './combine.js';
@@ -64,6 +65,17 @@ export function statsFile(T, group, rows, facts = [], { at = null, per = false }
   const cols = [COL.player, COL.season, COL.level, COL.pos, COL.team, COL.conf, COL.games, ...statCols(T, group).map((c, i) => (game[i] ? { ...c, label: `${c.label} per game`, type: 1 } : c)), ...(at ? [BOARD] : []), COL.id];
   return [{ name: T.meta.groups[group].label, cols, rows: rows.map(r => [T.byId.get(r.id)?.name ?? 'Unknown', r.season, LEVELS[r.lg], posLabel(r.pos), team(T, r.lg, r.team)?.name, conf(T, r.lg, r.team, r.season), r.g,
     ...spec.map((c, i) => statOf(r, c[0], game[i])), ...(at ? [at(r.id)] : []), r.id]) }, about(T, [['Player seasons', rows.length], ...facts], cols)];
+}
+
+// A season against the one before (changes.js): for every stat the season before, the newer one and the change
+export function changesFile(T, group, rows, facts = [], { at = null } = {}) {
+  const spec = T.meta.groups[group].cols, before = what => ({ means: `${what} in the season before.` });
+  const cols = [COL.player, COL.season, COL.level, COL.pos, COL.team, COL.conf, COL.games, { label: 'Level before', width: 8, ...before('The level he played at') }, { label: 'Team before', width: 24, ...before('His team') },
+    { label: 'Games before', width: 8, type: 0, ...before('Games he played in') },
+    ...spec.flatMap(c => { const s = statCol(group, c), label = `${s.label}${isCount(c) ? ' per game' : ''}`, type = isCount(c) ? 1 : s.type; return [{ ...s, label: `${label}, season before`, type }, { ...s, label, type }, { ...s, label: `${label}, change`, type }]; }),
+    ...(at ? [BOARD] : []), COL.id];
+  return [{ name: `${T.meta.groups[group].label} against last`, cols, rows: rows.map(r => [T.byId.get(r.id)?.name ?? 'Unknown', r.season, LEVELS[r.lg], posLabel(r.pos), team(T, r.lg, r.team)?.name, conf(T, r.lg, r.team, r.season), r.g,
+    LEVELS[r.was.lg], team(T, r.was.lg, r.was.team)?.name, r.was.g, ...spec.flatMap(c => [valueOf(r.was, c), valueOf(r.now, c), r.v[c[0]]]), ...(at ? [at(r.id)] : []), r.id]) }, about(T, [['Player seasons', rows.length], ...facts], [...cols.filter(c => !c.key), ...statCols(T, group)])];
 }
 
 // Single games. A game: {lg, season, w, team, opp, home, day, us, them}

@@ -26,6 +26,14 @@ For finding the players of the next drafts, and for the question every scout ask
 - **Experience**: which season of his it was, first to fourth or later, in Find a player and Search by stats. It counts the seasons with a snap in the files, college and NFL apart, so a redshirt year does not count. Who was already there in the first season of the files (2014 in college, 2006 in the NFL) has earlier seasons nobody can count: only a fourth or later one is sure for him, so the other three leave him out. The best freshmen: Played in 2026, 1st season, order by latest grade. Code: `nthTest` in `app/js/tracker.js`.
 - **Strong opponents**: his games against power conference teams next to all the others (`app/js/splits.js`). For FCS players the strong ones are the FBS teams. The conference of that season counts. Sums and rates as in the career rows. PFF has no grade for half a season, so a grade there is the average of his game grades, weighted by his plays. All-star games are left out. It stands below the games on a player's history (One season up close), for the season you look at and for all his seasons at that level, and on its own sheets in the Excel file of his history.
 
+## Against last season
+Who broke out, and who fell off (Claude's idea, 2026-12-25). A fourth choice next to Totals, Per game and Single games in Search by stats.
+- One row for everybody who also played the season right before, at the chosen level. A missed year in between means no row. With the level on FBS both seasons were in FBS; "All college" also has who moved up from FCS.
+- Every stat shows the change (computed), with both numbers under it. Counting stats come per game, so a season in progress compares with a whole one. Only the sorted column is green or red, and never for stats that just show a role (`unmarked` in `app/js/compare.js`).
+- A stat filter says which season it looks at: both, the newer one, the one before, or the change. Playing time and other counts start with both, grades and rates with the newer one. "At most 65 in the season before" next to "at least 80 in the newer season" finds the breakouts.
+- The seasons in a row open both next to each other in Side by side. The Excel file has three columns per stat.
+- Code: `app/js/changes.js` (tested) and `changeCell` in `app/js/ui/tracker-parts.js`.
+
 ## Single games and latest games
 For the weekly update: who played well last week, and who ever had such a game (Claude's idea, 2026-12-25).
 - **Single games**: a third choice next to Totals and Per game in Search by stats. One row per player and game, with the stats PFF keeps by game, their own starting minimums (`GAME_START` in `tracker.js`), a week filter, and Excel. Ties go to the better grade.
