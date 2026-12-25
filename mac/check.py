@@ -3,6 +3,7 @@
   check.py result result.json        what the self test saw, and what is wrong
   check.py inside <mounted dmg> <pff folder>   that the .dmg holds the app for both chips, signed, and nothing from PFF
   check.py ai draft-model.json block.json      puts another draft AI into a copy of the draft model
+  check.py headers <pff folder> headers.json   the columns of every PFF table and in how many rows each is filled, no player and no number
 """
 import json
 import subprocess
@@ -63,8 +64,25 @@ def ai(model, block):
     return []
 
 
+
+def headers(pff, out):
+    sys.path.insert(0, str(Path(__file__).resolve().parent.parent / 'tracker'))
+    import history
+    tables = {}
+    for league in ('ncaa-fbs', 'nfl'):
+        for folder in sorted(p for p in (pff / league).iterdir() if p.is_dir()):
+            seasons = sorted({p.name.split('.')[0] for p in folder.iterdir() if p.name[:4].isdigit()})
+            path = history.newest(str(folder / seasons[-1])) if seasons else None
+            rows = history.read_rows(path) if path else []
+            names = sorted({k for r in rows for k in r})
+            tables[f'{league}/{folder.name}'] = {'season': seasons[-1:], 'seasons': len(seasons), 'rows': len(rows), 'columns': {k: sum(r.get(k) not in (None, '') for r in rows) for k in names}}
+    out.write_text(json.dumps(tables, indent=1))
+    print(f'{len(tables)} tables, {sum(len(t["columns"]) for t in tables.values())} columns: {out}')
+    return []
+
+
 if __name__ == '__main__':
     what, *paths = sys.argv[1:]
-    trouble = {'result': result, 'inside': inside, 'ai': ai}[what](*map(Path, paths))
+    trouble = {'result': result, 'inside': inside, 'ai': ai, 'headers': headers}[what](*map(Path, paths))
     print('\n'.join(['TROUBLE:'] + trouble) if trouble else 'Fine.')
     sys.exit(bool(trouble) and what != 'result')

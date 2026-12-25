@@ -115,7 +115,7 @@ function grid(el, D) {
       <p class="lede">In projected 2027 draft order. The order comes from the 2026 season so far (as of ${dateLong(T.as_of)}) and ${int(T.sims)} simulations of the rest of the season and the playoffs.</p>
       <p class="note">${src('computed', 'Projected order and slot ranges')} ${src('computed', 'Needs: fitted on past drafts')} ${src('estimated', `Cap space, with a ${money(T.cap_2027_estimate)} cap`)}</p></div>
     ${standingsBar(D, { edit: true })}
-    <div class="tm-bar-row"><span class="tm-mode"></span></div>
+    <div class="tm-bar-row"><span class="tm-mode"></span><a class="btn small ghost" href="#trade">${icon('trade')}Trade calculator</a></div>
     <div class="tm-body"></div>
     <section class="tm-sec tm-alltrades">
       <details class="surface"><summary><span><b>Pick trades applied</b><small>${T.moves.length} of the 224 picks in the 2027 draft belong to another team</small></span>${icon('down')}</summary>
@@ -367,6 +367,7 @@ function teamPage(el, D, t) {
           <div class="actions">
             <a class="btn primary" href="#mock/${t}">${icon('play')}Draft as the ${a.nick}</a>
             <a class="btn glass" href="#sims">${icon('dice')}Simulations</a>
+            <a class="btn glass" href="#trade/${t}">${icon('trade')}Trade calculator</a>
             ${season ? h`<a class="btn glass" href="#roster/${address(season)}">Players and grades ${season.season}</a>` : ''}
           </div>
         </div>

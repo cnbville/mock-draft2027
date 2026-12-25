@@ -56,27 +56,11 @@ def value_chart(d):
 
 
 def jimmy_johnson():
-    """Approximation of the 1990s Jimmy Johnson trade chart (published; this curve is an approximation to check)."""
-    pts = {1: 3000, 2: 2600, 3: 2200, 4: 1800, 5: 1700, 6: 1600, 7: 1500, 8: 1400, 9: 1350, 10: 1300,
-           11: 1250, 12: 1200, 13: 1150, 14: 1100, 15: 1050, 16: 1000, 17: 950, 18: 900, 19: 875, 20: 850,
-           21: 800, 22: 780, 23: 760, 24: 740, 25: 720, 26: 700, 27: 680, 28: 660, 29: 640, 30: 620,
-           31: 600, 32: 590, 33: 580, 40: 500, 48: 420, 56: 340, 64: 270, 72: 230, 80: 190, 88: 160,
-           96: 116, 104: 96, 112: 76, 120: 56, 128: 43, 136: 37, 144: 32, 160: 23, 176: 15, 192: 8,
-           208: 4, 224: 2, 257: 1}
-    keys = sorted(pts)
-    out = {}
-    for p in range(1, 263):
-        if p in pts:
-            out[p] = pts[p]
-            continue
-        lo = max(k for k in keys if k < p) if p > 1 else 1
-        hi = min((k for k in keys if k > p), default=257)
-        if p > 257:
-            out[p] = 1
-            continue
-        t = (p - lo) / (hi - lo)
-        out[p] = round(pts[lo] + (pts[hi] - pts[lo]) * t)
-    return out
+    """The Jimmy Johnson trade chart of the 1990s, as published (NBC Sports, "NFL Draft pick trade value chart breakdown", read 2026-12-25).
+    It falls in even steps, so the picks where the step changes are enough. It ends at pick 224; every later pick counts as 1 here."""
+    pts = {1: 3000, 4: 1800, 8: 1400, 18: 900, 20: 850, 21: 800, 31: 600, 33: 580, 34: 560, 60: 300, 61: 292, 63: 276, 64: 270, 90: 140, 103: 88,
+           122: 50, 132: 40, 146: 33, 147: 32.6, 148: 32.3, 149: 31.8, 222: 2.6, 223: 2.3, 224: 2}
+    return {p: round(float(np.interp(p, list(pts), list(pts.values()))), 1) if p <= 224 else 1.0 for p in range(1, 263)}
 
 
 def hit_rates(d):

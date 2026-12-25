@@ -1,6 +1,6 @@
 // The shell: loads the data, then routes between screens.
 //
-// Routes (hash): #home (default; #players when this computer has tracker data), #players, #history/PFF_ID, #compare/PFF_ID,PFF_ID, #watch, #mock, #board, #mine, #teams, #team/ABBR, #player/ID, #sims, #about, #news, #kit (dev).
+// Routes (hash): #home (default; #players when this computer has tracker data), #players, #history/PFF_ID, #compare/PFF_ID,PFF_ID, #watch, #mock, #board, #mine, #teams, #team/ABBR, #trade/ABBR,ABBR, #player/ID, #sims, #about, #news, #kit (dev).
 // View contract: each module in js/views exports view(el, D, arg). It renders into el (a fresh
 // <section class="v-NAME">) and may return a cleanup function (or a promise of one). The router calls the
 // previous screen's cleanup before rendering the next one.
@@ -53,6 +53,7 @@ const ROUTES = {
   team: { mod: 'teams', title: 'Teams', tab: 'teams' },
   watch: { mod: 'watch', title: 'Games to watch', tab: 'home' },
   standings: { mod: 'standings', title: 'Standings', tab: 'teams' },
+  trade: { mod: 'trade', title: 'Trade calculator', tab: 'teams' },
   sims: { mod: 'sims', title: 'Simulations', tab: 'sims', more: true },
   about: { mod: 'about', title: 'Model and data', tab: 'about', more: true },
   news: { mod: 'news', title: 'What\'s new', tab: 'news', more: true },
@@ -231,6 +232,7 @@ function openMore() {
     <ul class="menu">
       <li><a href="#sims">${icon('dice')}<span>Simulations<small>Run hundreds of mock drafts at once</small></span></a></li>
       <li><a href="#standings">${icon('refresh')}<span>Standings<small>Live results and your own records</small></span></a></li>
+      <li><a href="#trade">${icon('trade')}<span>Trade calculator<small>What real teams paid for a swap of picks</small></span></a></li>
       <li><a href="#about">${icon('info')}<span>Model and data<small>How it works, sources and tests</small></span></a></li>
       <li><a href="#news">${icon('star')}<span>What's new<small>Everything new in this version</small></span></a></li>
       ${updated ? h`<li><button type="button" id="moreReload">${icon('refresh')}<span>New data ready<small>Reload to use the data from ${date(updated)}</small></span></button></li>` : ''}

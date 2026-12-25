@@ -2,7 +2,8 @@
 fitted to what real teams paid.
 
 Output: build/real_trades.json (one record per trade), app/data/trade_market.json (market chart, future-pick
-discount, and per-draft trade shapes for 2018-2025).
+discount, and per-draft trade shapes for 2018-2025), app/data/past-trades.json (every swap of picks since 2011, for the
+trade calculator: app/js/trade-calc.js).
 """
 import json
 import sys
@@ -70,8 +71,8 @@ def raw_trades(Y):
     return x
 
 
-def trades(Y):
-    x = raw_trades(Y)
+def trades(Y, x=None):
+    x = raw_trades(Y) if x is None else x
     out = []
     for tid, part in x.groupby("trade_id"):
         teams = sorted(set(part.gave) | set(part.received))
@@ -104,6 +105,23 @@ def trades(Y):
                 rec["slots_moved"] = min(rec["up_gives"]) - min(rec["down_gives"])
         out.append(rec)
     return out
+
+
+def before_draft(Y):
+    """The trades from January to the day before the draft, when the first picks of all change hands."""
+    x = pd.read_csv(RAW / "trades.csv", low_memory=False)
+    x = x[(x.season == Y) & (x.trade_date >= f"{Y}-01-01") & (x.trade_date < FIRST_DAY[Y])].copy()
+    x["gave"], x["received"] = x.gave.map(asof.fix), x.received.map(asof.fix)
+    return x
+
+
+def swaps(T):
+    """Every trade of two teams in which both gave a pick of that draft: [year, team moving up, team moving down, what the first
+    gives: [its picks, later picks as [season, round], players], what the second gives]."""
+    side = lambda t, k: [t[f"{k}_gives"], [[f["season"], f["round"]] for f in t[f"{k}_future"]], t[f"{k}_players"]]
+    rows = [[t["year"], t["up"], t["down"], side(t, "up"), side(t, "down")] for t in T
+            if len(t["teams"]) == 2 and not t["incomplete"] and t.get("up_gives") and t.get("down_gives") and all(f["round"] for f in t["up_future"] + t["down_future"])]
+    return sorted(rows, key=lambda r: (-r[0], r[4][0][0]))
 
 
 def round_ends():
@@ -224,9 +242,16 @@ def shapes(T, years):
     return per, agg
 
 
+def write_swaps(T):
+    early = [t for Y in YEARS for t in trades(Y, before_draft(Y))]
+    rows = swaps(T + early)
+    (APP_DATA / "past-trades.json").write_text(json.dumps({"source": "nflverse trades (Pro Football Reference)", "first": YEARS[0], "last": rows[0][0], "trades": rows}, separators=(",", ":"), ensure_ascii=False))
+
+
 def main():
     T = [t for Y in YEARS for t in trades(Y)]
     (BUILD / "real_trades.json").write_text(json.dumps(T))
+    write_swaps(T)
     market = fit_market(T)
     market.update(fit_top(market))
     per, agg = shapes(T, range(2018, 2024))

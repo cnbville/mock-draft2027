@@ -27,7 +27,7 @@ const pro = D.prospects[0].id, four = T.index.slice(0, 4).map(p => p.id);
 const season = (kind, name) => { const t = newestOf(T, kind, name); return `roster/${t ? address(t) : 'none'}`; };
 for (const [name, hash] of Object.entries({
   players: 'players', history: `history/${four[0]}`, compare: `compare/${four}`, home: 'home', watch: 'watch', board: 'board', prospect: `player/${pro}`, mock: 'mock',
-  mine: 'mine', teams: 'teams', team: 'team/DAL', standings: 'standings', about: 'about', news: 'news', college: season('ncaa', 'Ohio State'), pros: season('nfl', 'Cowboys') })) {
+  mine: 'mine', teams: 'teams', team: 'team/DAL', standings: 'standings', about: 'about', news: 'news', trade: 'trade', college: season('ncaa', 'Ohio State'), pros: season('nfl', 'Cowboys') })) {
   const errors = window.__errors.length;
   location.hash = hash;
   const box = () => $(name === 'prospect' ? '.v-player' : '#view > section');

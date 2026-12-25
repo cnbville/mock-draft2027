@@ -95,7 +95,7 @@ function valueChart(D) {
       <rect class="hit" x="${L}" y="${T}" width="${W - L - R}" height="${H - T - B}" fill="transparent"/>
     </svg>
     <figcaption>
-      <ul class="ab-legend"><li><i class="me"></i>This app: career value per pick, 2000-2019 drafts ${src('computed')}</li><li><i class="jj"></i>Jimmy Johnson chart ${src('estimated', 'Approximation')}</li></ul>
+      <ul class="ab-legend"><li><i class="me"></i>This app: career value per pick, 2000-2019 drafts ${src('computed')}</li><li><i class="jj"></i>Jimmy Johnson chart, 1990s ${src('published', 'Published, picks 1 to 224')}</li></ul>
       <p class="ab-readout note" aria-hidden="true">Point at the chart to read a pick.</p>
     </figcaption>
   </figure>`;

@@ -27,6 +27,7 @@ APP=$!
 for _ in $(seq 900); do kill -0 "$APP" 2> /dev/null || break; sleep 1; done
 if kill "$APP" 2> /dev/null; then echo "It was still running after 15 minutes and was stopped. $T/log.txt has what it said."; fi
 python3 mac/check.py result "$T/result.json"
+python3 mac/check.py headers "$PFF" "$T/headers.json" || true
 
 say "The app and its .dmg"
 mac/build.sh --dmg "$OUT/app"

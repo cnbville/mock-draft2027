@@ -34,6 +34,7 @@ export const NEWS = [{
       ['Real pick owners', 'Who has which 2027 and 2028 pick after every trade, and NFL.com\'s projected compensatory picks.', '#teams'],
     ]],
     ['Simulations and teams', [
+      ['Trade calculator', 'What real teams paid for a swap of picks since 2011, what would make it fair, and the real trades most like it.', '#trade'],
       ['Who is still there', 'Run a few hundred drafts, then open a team: who is often still there at each of its picks.', '#team/{team}'],
       ['Expert mock drafts', 'Put together and set next to our own simulations. Also on the pages of players and teams.', '#sims'],
       ['Faster simulations', 'You can stop them, they stay after you close the app, and they go to Excel.', '#sims'],

@@ -81,7 +81,7 @@ Computed from the data: low games played in a season (could be injury, suspensio
 
 ### 3.9 Pick value chart
 - **Computed:** the average career value (AV) each pick produced 2000-2019, smoothed and forced to fall pick by pick, scaled so pick 1 = 3000 points. It is much flatter than the old chart: pick 32 is worth 57% of pick 1 (Jimmy Johnson: 20%).
-- Shown next to the Jimmy Johnson chart (published in the 1990s; the version here is an approximation, to check).
+- Shown next to the Jimmy Johnson chart of the 1990s, as published (every value checked on 2026-12-25; it ends at pick 224, later picks count as 1 here).
 - Future-year picks: worth about one round less (published rule of thumb).
 
 ### 3.10 Teams, picks and order
@@ -170,6 +170,7 @@ The night of 2026-12-25 (Raichel asked for constant improvements and new feature
 - **Mock draft**: drafts are saved while they run; go back to one of your picks and choose someone else; class grades that count needs and trades; veteran prices by how good he is. The numbers: `docs/ai-design.md`.
 - **Simulations**: a team's page says who is still there at each of its picks, by board rank or by your own board (`app/js/still-there.js`). Eight expert mock drafts stand next to our own numbers: on a player's page, on a team's page, and on Simulations as "Where the experts disagree" (`app/js/mocks.js`, `docs/data.md`).
 - **Your own calls** (`app/js/calls.js`): say on a player's page that he enters the draft or stays in school, and on a team's page how much it needs a position (High, Medium, Low). Mock drafts, simulations, pages and Excel files follow it. A word on a need stands for the need of a real team: of the teams that need the position that much, the one in the middle. A report on a player from after your call counts more than the call.
+- **Trade calculator** (`app/js/trade-calc.js`, `app/js/views/trade.js`, links on Teams, on each team's page and under More): choose two teams and their picks of 2027 and 2028. It says who moves up and what he gives for each point he gets, on the chart fitted to the real swaps since 2011. Fair is the range in which eight of ten real teams stayed (0.91 to 1.14); 356 of the 458 real swaps without a player fall in it, 68 of the 97 since 2024; most of the others paid more. Next to it stand the Jimmy Johnson chart and the career value of each pick. If it is not fair, it names up to three ways to fix it (one to four picks more), and it lists the five real swaps most like it out of 538 (`app/data/past-trades.json`, `pipeline/trade_history.py`).
 - **What's new**: a card on the first screen and a list with a link to each new thing (`#news`, `app/js/news.js`).
 - Not done, a question for Raichel: PFF tables that are not read yet (play action, screens, slot, run direction, who covered whom).
 
