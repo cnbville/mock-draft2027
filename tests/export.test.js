@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { inflateRawSync } from 'node:zlib';
 import { workbook, crc32, letters } from '../app/js/xlsx.js';
-import { playersFile, statsFile, historyFile, compareFile, fileName } from '../app/js/export.js';
+import { playersFile, statsFile, historyFile, compareFile, draftsFile, fileName } from '../app/js/export.js';
 import { record } from '../app/js/tracker.js';
 
 // Opens an .xlsx again: {file path: text}. Every size, offset and checksum in the zip has to be right for this to work.
@@ -42,6 +42,15 @@ test('export: a player list keeps earlier schools and explains its columns', () 
   const row = Object.fromEntries(headings(list).map((k, i) => [k, list.rows[0][i]]));
   assert.deepEqual([row.Player, row['Latest school'], row.Conference, row['Earlier schools'], row['NFL team'], row['College seasons'], row['NFL seasons'], row.Snaps], ['Al Pha', 'Ohio State', 'Big Ten', 'Texas', 'Denver Broncos', 3, 1, 1500]);
   assert.ok(about.rows.some(r => r[0] === 'Conference' && r[1] === 'SEC') && about.rows.some(r => r[0] === 'Source' && /December 21, 2026/.test(r[1])));
+});
+test('export: past drafts, and where a player was drafted', () => {
+  const [list, about] = draftsFile(T, [{ year: 2026, round: 1, no: 5, team: 'DEN', club: 'Denver Broncos', id: 5, name: 'Al Pha', pos: 'WR', college: 'Ohio State', grade: 80.1, games: 14, starts: 0, bowls: 0, allpro: 0, value: null, now: 71.2, last: 2026 },
+    { year: 2012, round: 2, no: 0, club: 'Cleveland Browns', id: 0, name: 'No Number', pos: 'WR', college: 'Baylor', grade: null, now: null }]);
+  assert.deepEqual(list.rows.map(r => [r[1], r[2], r[3]]), [[1, 5, 'Denver Broncos'], [2, null, 'Cleveland Browns']]);
+  assert.ok(list.rows.every(r => r.length === list.cols.length));
+  for (const label of ['College grade', 'Career value', 'Pick']) assert.ok(about.rows.some(r => r[0] === label && r[2]), label);
+  const [players] = playersFile(T, [p], [], () => [1, 5, 'Denver Broncos']), row = Object.fromEntries(headings(players).map((k, i) => [k, players.rows[0][i]]));
+  assert.deepEqual([row.Round, row.Pick, row['Drafted by'], row['PFF player id']], [1, 5, 'Denver Broncos', 5]);
 });
 test('export: stat rows carry the conference of that season, and every stat is explained', () => {
   const rows = [2023, 2024].map(season => ({ id: 5, team: 4, pos: 'WR', g: 12, season, lg: 'fbs', v: { grade: 80.1, tgt: 90, rec: 60, yds: 900, routes: 400, yprr: 2.25 } }));

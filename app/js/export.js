@@ -1,7 +1,7 @@
 // What goes into the Excel files of the player tracker: every row of a list, not only the rows on screen, and a sheet that says
 // what each column means and where it comes from. Pure (tests/export.test.js); ui/export.js has the button and saves the file.
 //
-//   playersFile(T, list, facts) / statsFile(T, group, rows, facts) / historyFile(T, p, seasons, groups) / compareFile(T, table)
+//   playersFile(T, list, facts, drafted) / statsFile(T, group, rows, facts) / historyFile(T, p, seasons, groups) / compareFile(T, table) / draftsFile(T, rows, facts)
 //     -> [sheets] for xlsx.js workbook().   facts: [[label, text]] about the list, such as its filters
 import { find } from './ui/glossary.js';
 import { dateLong } from './ui/fmt.js';
@@ -18,6 +18,9 @@ const COL = {
   conf: { label: 'Conference', width: 18, means: 'The conference of his school in that season, as PFF lists it. For NFL teams it is the division.' },
   id: { label: 'PFF player id', width: 11, type: 0, means: 'PFF\'s number for this player. It is the same in college and the NFL, so it can match this list with another one.' },
 };
+const PFR = 'Published by Pro Football Reference';
+const DRAFT = { year: { label: 'Draft', width: 8, type: 0 }, round: { label: 'Round', width: 8, type: 0 }, no: { label: 'Pick', width: 8, type: 0, means: 'The overall number of the pick. Empty for a pick in the supplemental draft.', src: PFR },
+  team: { label: 'Drafted by', width: 23 } };
 const statCol = (group, c) => ({ label: c[2], width: 12.5, type: c[3], key: `${group}.${c[0]}` });
 const statCols = (T, group, keys) => T.meta.groups[group].cols.filter(c => !keys || keys.includes(c[0])).map(c => statCol(group, c));
 
@@ -35,16 +38,18 @@ function about(T, facts, cols) {
       { head: ['Column', 'What it means', 'Where it comes from'] }, ...rows] };
 }
 
-export function playersFile(T, list, facts = []) {
+// drafted(p) -> [round, pick, team], for where each player was drafted. Without it those columns stay out
+export function playersFile(T, list, facts = [], drafted = null) {
   const cols = [COL.player, COL.pos, { label: 'Latest school', width: 24 }, { ...COL.conf, means: 'The conference of his latest school in his last season there, as PFF lists it.' }, { label: 'Earlier schools', width: 26 },
     { label: 'NFL team', width: 23, means: 'His latest NFL team.' }, { label: 'College seasons', width: 10, type: 0, means: 'College seasons with snaps in your PFF files, which start in 2014.' },
     { label: 'NFL seasons', width: 10, type: 0, means: 'NFL seasons with snaps in your PFF files, which start in 2006.' },
     { label: 'First season', width: 9, type: 0 }, { label: 'Last season', width: 9, type: 0 }, { label: 'Snaps', width: 9, type: 0, means: 'Plays on offense and defense in all his seasons together, college and NFL.', src: 'Computed from your PFF files' },
     { label: 'Latest grade', width: 9, type: 1, means: 'PFF\'s overall offense or defense grade in his latest season, 0 to 100.', src: 'Published by PFF' },
-    { label: 'Entered the NFL', width: 9, type: 0, means: 'The year he came into the NFL, drafted or not. Empty when PFF has none.', src: 'Published by PFF' }, COL.id];
+    { label: 'Entered the NFL', width: 9, type: 0, means: 'The year he came into the NFL, drafted or not. Empty when PFF has none.', src: 'Published by PFF' },
+    ...(drafted ? [DRAFT.round, DRAFT.no, { ...DRAFT.team, means: 'The NFL team that drafted him, or "Undrafted".' }] : []), COL.id];
   const rows = list.map(p => {
     const college = [...p.fbs, ...p.fcs], last = Math.max(...college);
-    return [p.name, posLabel(p.pos), p.school, college.length ? conf(T, 'fbs', p.team, last) : '', p.schools.filter(s => s !== p.school).join(', '), p.nflName, new Set(college).size, p.pro.length, p.first, p.last, p.snaps, p.grade, p.draft, p.id];
+    return [p.name, posLabel(p.pos), p.school, college.length ? conf(T, 'fbs', p.team, last) : '', p.schools.filter(s => s !== p.school).join(', '), p.nflName, new Set(college).size, p.pro.length, p.first, p.last, p.snaps, p.grade, p.draft, ...(drafted?.(p) ?? []), p.id];
   });
   return [{ name: 'Players', cols, rows }, about(T, [['Players', list.length], ...facts], cols)];
 }
@@ -79,6 +84,15 @@ export function historyFile(T, p, seasons, groups) {
     all.push(...cols);
   }
   return [...sheets, about(T, [['Player', p.name], ['Position', posLabel(p.pos)], ['Seasons', seasons.filter(s => !s.line.only).length]], all)];
+}
+
+// Past drafts. rows: picks of past-drafts.js with club (the team's name), grade (his last college season) and now (his latest NFL season)
+export function draftsFile(T, rows, facts = []) {
+  const of = (key, label, width, type) => ({ label, width, type, means: find(`past.${key}`).text, src: find(`past.${key}`).src });
+  const cols = [DRAFT.year, DRAFT.round, DRAFT.no, DRAFT.team, COL.player, COL.pos, { label: 'College', width: 24 }, of('college', 'College grade', 9, 1), of('games', 'NFL games', 9, 0), of('starts', 'Seasons as the starter', 10, 0),
+    of('bowls', 'Pro Bowls', 8, 0), of('allpro', 'All-Pro', 8, 0), of('value', 'Career value', 9, 0), of('latest', 'Latest NFL grade', 10, 1), of('last', 'Last season', 9, 0), COL.id];
+  return [{ name: 'Past drafts', cols, rows: rows.map(k => [k.year, k.round, k.no || null, k.club, k.name, posLabel(k.pos), k.college, k.grade, k.games, k.starts, k.bowls, k.allpro, k.value, k.now, k.last, k.id || null]) },
+    about(T, [['Picks', rows.length], ...facts], cols)];
 }
 
 // The comparison on screen. table: {group, players: [{name, when, place}], rows: [{col, dec, values, pct, game}]}

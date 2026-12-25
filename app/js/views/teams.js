@@ -18,6 +18,8 @@ import { money, pct, num, int, rank, ordinal, date, dateLong, posName, plural, d
 import { fromPff } from '../stats.js';
 import { buildPicks, needsOf } from '../draft.js';
 import { needBar, nick } from '../ui/draft-parts.js';
+import { loadDrafts } from '../past-drafts.js';
+import { posLabel } from '../tracker.js';
 import { shared } from './shared.js';
 import { standingsBar, wireRefresh } from './standings.js';
 
@@ -247,6 +249,14 @@ function habitsBlock(x) {
     <p class="note">${src('computed', 'Rounds 1-3, last five drafts')} Leans compare each position's share with the league.</p>`;
 }
 
+// Their last three drafts, with what the players have done since
+function lastDrafts(past, t) {
+  const mine = past.picks.filter(k => k.team === t), years = [...new Set(past.picks.map(k => k.year))].slice(-3).reverse();
+  return h`${years.map(y => { const list = mine.filter(k => k.year === y); return h`<div class="glass panel"><h3>${y}<small>${plural(list.length, 'pick')}</small></h3>
+    <ol>${list.map(k => h`<li><span data-tip="draft slot">${k.no || dash}</span><b>${k.id ? h`<a class="u" href="#history/${k.id}">${k.name}</a>` : k.name}</b><small>${posLabel(k.pos)}</small>
+      <em>${k.starts ? h`<span data-tip="past.starts">Starter ${k.starts === 1 ? '1 season' : `${k.starts} seasons`}</span>` : h`<span data-tip="past.games">${plural(k.games ?? 0, 'game')}</span>`}</em></li>`)}</ol></div>`; })}`;
+}
+
 function capBlock(D, x) {
   return h`${statTiles([
       { value: money(x.cap_space_2027_est), label: '2027 cap space', src: 'estimated' },
@@ -288,6 +298,7 @@ function teamPage(el, D, t) {
   const r1 = picks.filter(p => p.round === 1);
   const firstText = first ? `${rank(first.overall)}${first.round > 1 ? `, round ${first.round}` : ''}` : dash;
 
+  let past = null;
   const render = () => {
     el.innerHTML = String(h`<div class="room" aria-hidden="true"><i></i><i></i><i></i></div>
     <div class="page below-top">
@@ -351,6 +362,11 @@ function teamPage(el, D, t) {
         </div>
       </div>
 
+      <section class="tm-sec" id="tmPast"${past ? '' : raw(' hidden')}>
+        <div class="tm-head"><h2>Their last three drafts</h2><span class="note">${src('published', 'Pro Football Reference')}</span></div>
+        <div class="tm-past">${past ? lastDrafts(past, t) : ''}</div>
+      </section>
+
       <section class="tm-sec">
         <div class="tm-head"><h2>Pick trades applied</h2><span class="note">${trades.length ? plural(trades.length, 'pick') : 'None'} moved for this team</span></div>
         ${trades.length ? h`<ul class="tm-trades surface">${trades.map(tr => tradeRow(tr, t))}</ul>` : h`<p class="muted">No pick trades on record for this team.</p>`}
@@ -359,6 +375,11 @@ function teamPage(el, D, t) {
     </div>`);
   };
   render();
+  loadDrafts().then(got => {
+    if (!(past = got) || !el.isConnected) return;
+    el.querySelector('.tm-past').innerHTML = String(lastDrafts(past, t));
+    el.querySelector('#tmPast').hidden = false;
+  });
 
   // re-render the "most likely first pick" block when a simulation run finishes
   const listener = ev => {

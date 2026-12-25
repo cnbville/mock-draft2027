@@ -9,9 +9,9 @@ Every figure in the app is labelled as **published** (with its source), **comput
 | `player_stats_{2014-2026}.csv` | cfbfastR-data (`sportsdataverse/cfbfastR-data`, play-level player stats) | College stats per player season |
 | `cfb_rosters_{2013-2026}.csv` | cfbfastR-data | Names, schools, position, class, height, weight, hometown, photo link |
 | `cfb_schedules_{2014-2026}.csv` | cfbfastR-data | Opponent Elo, division (FBS/FCS), conference. A player's conference and level come from his school here, never from his stats: linemen have none (fixed 2026-12-24) |
-| `draft_picks.csv` | nflverse | Past drafts and careers (seasons started, Pro Bowls, career value AV) |
+| `draft_picks.csv` | nflverse | Past drafts and careers (seasons started, Pro Bowls, career value AV). Also the tracker's past drafts (`pipeline/draft_history.py`) |
 | `combine.csv` | nflverse | Size and test percentiles by position |
-| `players.csv` | nflverse | PFF ids of drafted players, to train the PFF draft model |
+| `players.csv` | nflverse | PFF ids of drafted players, to train the PFF draft model. Birth dates, sizes and ESPN ids for the tracker's player pages |
 | `contracts.parquet` | nflverse (from OverTheCap) | Pay, contract end years, cap commitments |
 | `roster_2026.csv`, `snaps_2026.csv` | nflverse | NFL starters, ages, snap shares, who is on injured reserve |
 | `hist/` | nflverse | Rosters and season stats since 2003, snaps since 2012. For the needs of past drafts and the quarterback study |

@@ -23,6 +23,7 @@
 .tk-name small{font-size:12.5px;color:var(--fg2)}
 .tk-c{flex:0 0 92px;text-align:right;font-variant-numeric:tabular-nums;font-size:14px;white-space:nowrap}
 .tk-c small,.tk-mini small{display:block;font-size:11px;color:var(--fg3)}
+.tk-c.tk-d{flex-basis:112px}
 .tk-follow{min-width:112px}
 .tk-acts{display:flex;gap:8px}
 .tk-cmp{min-width:106px}
@@ -39,12 +40,17 @@
 .tk-table td.on{background:var(--fill-1);font-weight:700}
 .tk-table .tk-who{display:flex;align-items:center;gap:10px}
 .tk-table .tk-who i{width:26px;text-align:right;font-style:normal;color:var(--fg3);font-size:12px}
-.tk-table .tk-who small{display:block;font-size:12px;color:var(--fg2)}
+.tk-table .tk-who small,.tk-drafts td small{display:block;font-size:12px;color:var(--fg2)}
 .tk-table th:first-child,.tk-table td:first-child,#tkSeasons th:first-child,#tkSeasons td:first-child{position:sticky;left:0;z-index:1;background:var(--ground)}
 
 .v-history .tk-hero{min-height:360px;padding-top:var(--top-h)}
 .v-history .tk-hero::after{background:linear-gradient(transparent, var(--ground))}
 .v-history .tk-hero .sh-in{padding-left:var(--gl);padding-right:var(--gr)}
+.v-history .sh-photo{right:max(4%, calc((100% - var(--page)) / 2));width:min(42%, 400px)}
+/* an NFL player's photo is drawn over the logo, and only once it has loaded */
+.tk-mark ~ .sh-photo{visibility:hidden}
+.tk-mark ~ .sh-photo:has(.has-img){visibility:visible}
+.tk-mark:has(~ .sh-photo .has-img){visibility:hidden}
 .tk-mark{position:absolute;right:max(6%, calc((100% - var(--page)) / 2));bottom:70px}
 .tk-hist{display:grid;grid-template-columns:minmax(0,1fr);gap:28px;padding-top:18px}
 .tk-hist h3{font-size:13px;letter-spacing:.12em;text-transform:uppercase;color:var(--fg3);font-weight:700;margin-bottom:12px}
@@ -65,7 +71,8 @@
   .tk-c{flex:0 0 auto}
   .tk-last{flex-basis:100%}
   .tk-row .tk-acts{margin:0 12px 10px;justify-self:start}
-  .tk-mark{display:none}
+  .tk-mark,.tk-mark ~ .sh-photo{display:none}
+  .v-history .sh-photo{right:auto;width:84%}
   .tk-table .tk-who i,.tk-table .tk-who .logo{display:none}
   .tk-table .tk-who > span{display:block;width:128px;white-space:normal;line-height:1.25}
 }

@@ -13,7 +13,8 @@ import { keyStats, tackles } from '../ui/draft-parts.js';
 import { store, save } from '../store.js';
 import { buildPicks } from '../draft.js';
 import { shared } from './shared.js';
-import { loadTracker, norm } from '../tracker.js';
+import { loadTracker } from '../tracker.js';
+import { loadDrafts } from '../past-drafts.js';
 
 // Season columns per position (every column the old profile showed). [key, short label, full name]
 const STAT_COLS = {
@@ -82,14 +83,17 @@ export function view(el, D, arg) {
       <section aria-labelledby="plBookH" class="pl-book">${notebook(p)}</section>
     </div>`);
 
-  loadTracker().then(T => {
+  Promise.all([loadTracker(), loadDrafts()]).then(([T, past]) => {
     const id = T?.links[p.id], slot = el.querySelector('#plHistory');
     if (!id || !slot) return;
     slot.innerHTML = String(h`<a class="btn small glass" href="#history/${id}">PFF grades and full history</a> <a class="btn small glass" href="#compare/${id}">Compare with others</a>`);
     slot.hidden = false;
-    // The past prospects he resembles, each in his last college season
-    const bare = s => norm(s).replace(/ (jr|sr|ii|iii|iv|v)$/, '');
-    const old = (p.comps ?? []).map(c => T.index.find(x => x.draft === c.draft_year && x.fbs.length + x.fcs.length && bare(x.name) === bare(c.name))?.id).filter(Boolean);
+    // The past prospects he resembles: a link to each history, and all of them side by side in their last college season
+    const old = (p.comps ?? []).map((c, i) => {
+      const q = T.byId.get(past?.picks.find(k => k.year === c.draft_year && k.no === c.pick)?.id);
+      if (q) el.querySelectorAll('.pl-comp-h b')[i].innerHTML = String(h`<a class="u" href="#history/${q.id}">${c.name}</a>`);
+      return q && q.fbs.length + q.fcs.length ? q.id : 0;
+    }).filter(Boolean);
     const link = el.querySelector('#plCompare');
     if (old.length && link) { link.href = `#compare/${[id, ...old].slice(0, 4).map(x => `${x}.lc`).join(',')}`; link.hidden = false; }
   });

@@ -1,15 +1,16 @@
 // One player's full history (#history/PFF_ID): where he played, every season by stat group, and every game.
 import { h, on } from '../ui/dom.js';
 import { chips, empty, facts, src } from '../ui/parts.js';
-import { date, plural, reported } from '../ui/fmt.js';
+import { date, plural, reported, size } from '../ui/fmt.js';
 import { face } from '../ui/face.js';
-import { roomColors } from '../ui/art.js';
+import { roomColors, teamArt } from '../ui/art.js';
 import { loadTracker, history, mainGroup, posLabel, totals, weekLabel, result, LEVELS } from '../tracker.js';
+import { loadDrafts, pickText } from '../past-drafts.js';
 import { mark, cell, teamOf, homeOf } from '../ui/tracker-parts.js';
 import { cmpBtn, initCompareBar } from '../ui/compare-bar.js';
 import { historyFile, fileName } from '../export.js';
 import { exportBtn, save } from '../ui/export.js';
-import { followBtn, wireFollow, noData } from './players.js';
+import { followBtn, wireFollow, noData, openDraft } from './players.js';
 
 const names = (T, s) => s.line.t.map(f => teamOf(T, s.lg, f)?.name ?? 'Unknown').join(', ');
 
@@ -26,8 +27,8 @@ export function view(el, D, arg) {
       el.innerHTML = String(h`<div class="page below-top">${empty({ title: 'Player not found', text: 'He is not in your PFF files.', action: '<a class="btn small" href="#players">Search players</a>' })}</div>`);
       return;
     }
-    const seasons = await history(p, T);
-    if (live) draw(el, D, T, p, seasons, offs);
+    const [seasons, past] = await Promise.all([history(p, T), loadDrafts()]);
+    if (live) draw(el, D, T, p, seasons, offs, past);
   })().catch(e => {
     console.error(e);
     if (live) el.innerHTML = String(h`<div class="page below-top">${empty({ title: 'His history could not be read', text: `${e.message}. Open the tracker again to rebuild it.` })}</div>`);
@@ -35,7 +36,9 @@ export function view(el, D, arg) {
   return () => { live = false; offs.forEach(f => f()); };
 }
 
-function draw(el, D, T, p, seasons, offs) {
+const years = born => (/^\d{4}-/.test(born) ? Math.floor((Date.now() - new Date(born)) / 31556952000) : null);
+
+function draw(el, D, T, p, seasons, offs, past) {
   const w = homeOf(p), t = teamOf(T, w.lg, w.f), prospect = D.byId.get(T.prospectOf.get(p.id));
   document.title = `${p.name} · Players`;
   roomColors(el, t?.c1, t?.c2);
@@ -61,10 +64,14 @@ function draw(el, D, T, p, seasons, offs) {
   const stars = seasons.filter(s => s.line.star).map(s => `${teamOf(T, s.lg, s.line.star)?.name} (${s.season})`);
   const [status, day, source] = T.meta.decisions?.[p.id] ?? [], said = status && reported({ date: day, source });
   const nfl = real.filter(s => s.lg === 'nfl').length, col = new Set(real.filter(s => s.lg !== 'nfl').map(s => s.season)).size;
+  // Where he was drafted, his age and size: known for NFL players. His photo covers the logo once it is there.
+  const pick = past?.of(p), who = past?.person(p), age = years(who?.born);
+  const entered = pick === 'none' ? (p.draft ? [`Undrafted in ${p.draft}`, 'signed as a free agent'] : 'Undrafted') : pick ? [`Drafted in ${pick.year}`, h`<a class="u" href="#players/drafts" data-draft="${pick.year}">${pickText(pick)}</a>, ${teamArt(pick.team).nick}`]
+    : p.draft && nfl ? `Entered the NFL in ${p.draft}` : '';
   el.innerHTML = String(h`<header class="sh-hero tk-hero">
-      ${prospect ? h`<div class="sh-photo">${face(prospect, 'cut')}</div>` : h`<div class="tk-mark">${mark(T, w.lg, w.f, 190)}</div>`}
+      ${prospect ? h`<div class="sh-photo">${face(prospect, 'cut')}</div>` : h`<div class="tk-mark">${mark(T, w.lg, w.f, 190)}</div>${who?.photo ? h`<div class="sh-photo">${face({ id: `pff${p.id}`, headshot: who.photo }, 'cut')}</div>` : ''}`}
       <div class="sh-in page"><p class="label">${posLabel(p.pos)} · ${t?.name ?? ''}</p><h2 class="wide">${p.name}</h2>
-        ${facts([jersey ? `#${String(jersey).replace(/^\D*0*(?=\d)/, '')}` : '', col ? plural(col, 'college season') : '', nfl ? plural(nfl, 'NFL season') : '', p.draft && nfl ? `Entered the NFL in ${p.draft}` : '',
+        ${facts([jersey ? `#${String(jersey).replace(/^\D*0*(?=\d)/, '')}` : '', col ? plural(col, 'college season') : '', nfl ? plural(nfl, 'NFL season') : '', entered, age && ['Age', age], who?.height && who.weight ? size(who) : '',
           said ? ['2027 draft', h`<span title="${said}">${status === 'in' ? 'Enters' : 'Plays on in college'}</span>`] : ''].filter(Boolean))}
         <div class="actions">${followBtn(p.id, p.name)}${cmpBtn(p.id, p.name)}${prospect ? h`<a class="btn small glass" href="#player/${prospect.id}">2027 draft page</a>` : ''}${exportBtn('glass')}<a class="btn small glass" href="#players">All players</a></div></div></header>
     <div class="page tk-hist">
@@ -105,7 +112,7 @@ function draw(el, D, T, p, seasons, offs) {
   const year = el.querySelector('#tkYear');
   year.hidden = !withGames.length;
   year.addEventListener('change', () => { game = withGames[+year.value]; drawGames(); });
-  offs.push(wireFollow(el, T), on(el, 'click', '[data-export]', () => save(fileName(p.name, 'history'), historyFile(T, p, seasons, groups), `${p.name}'s history`)));
+  offs.push(wireFollow(el, T), on(el, 'click', '[data-draft]', (e, a) => openDraft(a.dataset.draft)), on(el, 'click', '[data-export]', () => save(fileName(p.name, 'history'), historyFile(T, p, seasons, groups), `${p.name}'s history`)));
   initCompareBar(T);
   drawSeasons(); drawGames();
 }

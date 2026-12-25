@@ -234,6 +234,19 @@ class Art(unittest.TestCase):
             with Image.open(ROOT / "app" / t["logo"]) as im:
                 self.assertEqual(im.convert("RGBA").getchannel("A").getextrema()[0], 0, abbr)
 
+    def test_past_drafts(self):
+        past = load("past-drafts")
+        for year in range(past["first"], self.T["draft_year"]):
+            picks = [p for p in past["picks"] if p[0] == year and p[2]]
+            self.assertEqual([p[2] for p in picks], list(range(1, len(picks) + 1)), year)        # no pick is missing or there twice
+            self.assertGreaterEqual(len(picks), 250, year)
+        ids = [p[4] for p in past["picks"] if p[4]]
+        self.assertEqual(len(ids), len(set(ids)))
+        self.assertLess(sum(1 for p in past["picks"] if not p[4]), 200)
+        self.assertLessEqual({p[3] for p in past["picks"]}, set(self.T["teams"]))
+        brady = next(p for p in past["picks"] if p[5] == "Tom Brady")
+        self.assertEqual((brady[:4], past["people"][str(brady[4])][0]), ([2000, 6, 199, "NE"], "1977-08-03"))
+
 
 if __name__ == "__main__":
     unittest.main()

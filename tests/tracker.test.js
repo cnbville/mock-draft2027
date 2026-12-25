@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { join, fits } from '../app/js/past-drafts.js';
 import { record, search, applyFilters, sortRows, totals, seasonsOf, result, weekLabel, lowGood, near, oneOff, teamsIn, whereTest, conferences, updateWords } from '../app/js/tracker.js';
 
 const teams = { ncaa: { 1: { name: 'Ohio State', confs: [[2014, 'Big Ten', 2]] }, 2: { name: 'Ohio', confs: [[2014, 'MAC', 1]] }, 3: { name: 'San José State', confs: [[2014, 'MWC', 1]] },
@@ -42,6 +43,18 @@ test('teams by season: transfers and trades', () => {
   assert.ok(hit({ school: 'texas tech' }) && hit({ school: 'texas tech', season: '2022' }) && !hit({ school: 'texas tech', season: '2023' }));
   assert.ok(hit({ school: 'seattle' }) && !hit({ school: 'seattle', level: 'college' }) && hit({ school: 'broncos', season: '2026' }) && !hit({ school: 'broncos', season: '2025' }));
   assert.ok(hit({ q: 'ver texas tech' }), 'an earlier school can narrow a name');
+});
+test('past drafts: joined by PFF id, else by name and year', () => {
+  const index = [[1, 'Ann Id', 'QB', 1, 9, [2021, 2022], [], [2023], 900, 80, 2023], [2, 'By Name Jr.', 'WR', 1, 9, [2024, 2025], [], [2026], 900, 80, 2026], [3, 'Un Drafted', 'WR', 1, 9, [2021], [], [2022], 90, 60, 2022],
+    [4, 'In College', 'WR', 1, null, [2026], [], [], 90, 60, null], [5, 'Not Known', 'S', 1, 9, [], [], [2022], 90, 60, 2022], [6, 'Same Lost', 'S', 1, 9, [], [], [2008], 90, 60, 2008], [7, 'Never Played', 'S', 1, null, [2025], [], [], 90, 60, null]].map(r => record(r, teams));
+  const row = (year, round, no, id, name) => [year, round, no, 'NYJ', id, name, 'WR', 'Texas', 10, 1, 0, 0, 5, 2026];
+  const past = join({ first: 2006, read: '2026-12-24', picks: [row(2008, 5, 150, 0, 'Sam Lost'), row(2023, 1, 1, 1, 'Ann Id'), row(2026, 3, 70, 0, 'By Name'), row(2026, 7, 250, 0, 'Never Played'), row(2026, 7, 251, 0, 'In College')],
+    people: { 1: ['2001-01-01', 75, 220, 9], 2: ['', null, null, null], 3: ['', 70, 190, null], 6: ['', 70, 190, null] } }, index);
+  const got = index.map(p => past.of(p));
+  assert.deepEqual(got.map(k => (k?.no ?? k)), [1, 70, 'none', null, null, null, 250]);     // Same Lost could be the pick called Sam Lost, so nothing is said
+  assert.deepEqual(got.map(k => [fits(k, 'any'), fits(k, '1'), fits(k, 'none'), fits(k, '')].map(Number).join('')), ['1101', '1001', '0011', '0001', '0001', '0001', '1001']);
+  assert.equal(past.person(index[0]).photo, 'https://a.espncdn.com/i/headshots/nfl/players/full/9.png');
+  assert.equal(past.person(index[3]), null);
 });
 test('conference filter: the conference of his school in that season', () => {
   const hit = o => search([mover], o, teams).length === 1;

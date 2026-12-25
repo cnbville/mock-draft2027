@@ -256,7 +256,7 @@ const T = {
   // ---- size and testing ----
   height: E('Height', 'His height from the school listing. The percentile compares him with players at his position at past combines: 90th means taller than 90% of them.', 'Published by his school; percentile computed'),
   weight: E('Weight', 'His weight in pounds from the school listing. The percentile compares him with players at his position at past combines: 90th means heavier than 90% of them.', 'Published by his school; percentile computed'),
-  size: E('Height and weight', 'His size from the school listing, in feet, inches and pounds. School listings are often a little generous.', 'Published by his school'),
+  size: E('Height and weight', 'His size in feet, inches and pounds, from the NFL\'s list or, for a college player, his school\'s. School listings are often a little generous.', 'Published by his school'),
   class: E('Class', 'His year in school. Fr is freshman, So sophomore, Jr junior and Sr senior.', 'Published by his school'),
   '40-yard dash': test('40-yard dash', 'Time to run 40 yards, in seconds. It shows straight-line speed. Lower is better.'),
   'vertical jump': test('Vertical jump', 'How high he jumps from a stand, in inches. It shows leg power. Higher is better.'),
@@ -426,8 +426,21 @@ const T = {
   'seasons played': E('Seasons', 'How many seasons he has in the data at this level. College goes back to 2014 and the NFL to 2006.', PFF),
   'draft year': E('Draft year', 'The year he came into the NFL, by PFF\'s data.', PFF),
   g: E('Games', 'Games he played in, by PFF\'s data.', COUNT),
+  age: E('Age', 'How old he is today.', 'Computed from the birth date the NFL lists'),
+  'jersey number': E('Jersey number', 'The number he wore in his latest season.', PFF),
   result: E('Result', 'His team\'s result: W for a win, L for a loss and T for a tie, with his team\'s points first.', 'Published'),
   '2027 draft': E('2027 draft', 'What he does after the 2026 season, once it was reported. Enters: he declared, or his college seasons are up. Plays on in college: at his school or at another one.', 'Published by the outlet named here'),
+  // ---- past drafts ----
+  'draft slot': E('Drafted', 'Where he was picked: the year, the round and the overall number of the pick. Undrafted means that he reached the NFL without being picked. A line means that he never reached it, or that it is not known.', 'Published by Pro Football Reference'),
+  'drafted filter': E('Drafted', 'Shows only players who went in that round, or who reached the NFL without being drafted. Players who are still in college are in neither group.', 'Published by Pro Football Reference'),
+  'past.college': E('College grade', `${grade('his last college season, on the side of the ball he played most')} Your files hold college seasons since 2014, so the drafts before 2015 have none.`, PFF),
+  'past.games': E('NFL games', 'Regular season games he played in, for any team.', 'Published by Pro Football Reference'),
+  'past.starts': E('Seasons as the starter', 'Seasons in which he was his team\'s main starter at his position.', 'Published by Pro Football Reference'),
+  'past.bowls': E('Pro Bowls', 'How often he was chosen for the Pro Bowl, the league\'s all-star game.', 'Published by Pro Football Reference'),
+  'past.allpro': E('All-Pro', 'How often he made the first All-Pro team, the best player at his position in the whole league that season.', 'Published by Pro Football Reference'),
+  'past.value': E('Career value', 'Pro Football Reference\'s Approximate Value for his whole career, with his best seasons counting most. It adds up, so older players have more. A starter gets about 7 for each season as the starter, a star 9 or more.', 'Published by Pro Football Reference; the usual values were computed from the 2006-2018 drafts'),
+  'past.latest': E('Latest NFL grade', grade('his latest NFL season in your files'), PFF),
+  'past.last': E('Last season', 'The last season in which he played in an NFL game.', 'Published by Pro Football Reference'),
   // ---- side by side ----
   percentile: E('Percentile', 'Where this season stands among players at the same position, level and season who played enough. 90th means better than 90 of 100. Where a low number is the good one, such as the drop rate, it is turned round, so high is always good.', 'Computed from your PFF files'),
   'conference filter': E('Conference', 'The conference his school was in that season, so Texas counts for the Big 12 until 2023 and for the SEC since 2024. Power conferences are the ACC, Big 12, Big Ten and SEC, Notre Dame and, until 2023, the Pac-12.', 'Published by PFF'),
@@ -443,7 +456,8 @@ const SAME = {
   declares: 'declares for 2027', 'middle 80% of his picks': 'mock range', player: 'players', 'tier break': 'tier breaks', pounds: 'weight',
   'proj. wins': 'projected wins', 'slot range': 'likely range', range: 'likely range', 'top needs': 'needs', 'cap space': '2027 cap space',
   'draft trades a year': 'draft-day trades a year', 'epa per play against average': 'epa', 'picks in rounds 1-3, last five drafts': 'picks in rounds 1-3',
-  'drafted or not: ranking quality': 'auc', 'rank agreement of predicted and real pick': 'spearman',
+  'drafted or not: ranking quality': 'auc', 'rank agreement of predicted and real pick': 'spearman', '26 boards': 'consensus of 26 boards',
+  'consensus of 26 boards (stick to the model)': 'consensus of 26 boards', pfn: 'pro football network',
 };
 export const TERMS = Object.fromEntries([...Object.entries(T), ...Object.entries(SAME).map(([k, v]) => [k, T[v]])]);
 
@@ -454,8 +468,8 @@ export const EXPECTED = new Set(['', 'season', 'team', 'player', 'date', 'week',
 export function clean(label) {
   return String(label ?? '').replace(/[▲▼]/g, '').replace(/\s+/g, ' ').trim().toLowerCase()
     .replace(/’/g, "'").replace(/\s*\((?:10-90%|est\.|auc)\)$/, '')
-    .replace(/^\d+ (?:college|nfl) seasons?$/, 'seasons played').replace(/^entered the nfl in .*/, 'draft year').replace(/^\d+ picks? in \d+$/, 'picks')
-    .replace(/^\d+'\d+" · .*/, 'size').replace(/^(?:redshirt )?(?:freshman|sophomore|junior|senior|fifth.year.*|graduate.*)$/, 'class')
+    .replace(/^\d+ (?:college|nfl) seasons?$/, 'seasons played').replace(/^entered the nfl in .*/, 'draft year').replace(/^(?:drafted|undrafted) in \d{4}$/, 'draft slot').replace(/^\d+ picks? in \d+$/, 'picks')
+    .replace(/^\d+'\d+" · .*/, 'size').replace(/^#\d+$/, 'jersey number').replace(/^(?:redshirt )?(?:freshman|sophomore|junior|senior|fifth.year.*|graduate.*)$/, 'class')
     .replace(/^(record) as of .*/, '$1').replace(/^(data built|built from your pff files) .*/, '$1').replace(/^(height|weight) .*/, '$1').trim();
 }
 

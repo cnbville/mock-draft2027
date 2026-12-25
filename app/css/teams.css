@@ -135,6 +135,13 @@
 .v-teams .tm-dl dt{font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--fg3);padding-top:2px}
 .v-teams .tm-dl dd{margin:0;font-weight:600;font-size:14px}
 .v-teams .tm-dl dd small{display:block;font-weight:500;color:var(--fg2);font-size:12.5px}
+.v-teams .tm-past{display:grid;grid-template-columns:repeat(auto-fit, minmax(300px, 1fr));gap:18px;align-items:start}
+.v-teams .tm-past h3{display:flex;align-items:baseline;justify-content:space-between;font-size:18px;margin-bottom:10px}
+.v-teams .tm-past h3 small{font-size:12.5px;font-weight:400;color:var(--fg2)}
+.v-teams .tm-past ol{list-style:none;display:grid;gap:8px;font-size:14px}
+.v-teams .tm-past li{display:grid;grid-template-columns:32px minmax(0,1fr) 44px 124px;gap:10px;align-items:baseline;font-variant-numeric:tabular-nums}
+.v-teams .tm-past li > span,.v-teams .tm-past li small,.v-teams .tm-past em{color:var(--fg2);font-style:normal;font-size:13px}
+.v-teams .tm-past em{text-align:right}
 .v-teams .tm-lines{list-style:none;display:grid;gap:6px;font-size:14px;color:var(--fg2)}
 .v-teams .tm-lines li{padding-left:14px;position:relative}
 .v-teams .tm-lines li::before{content:"";position:absolute;left:0;top:.6em;width:5px;height:5px;border-radius:50%;background:var(--accent-2)}

@@ -6,7 +6,7 @@ Asked for by Raichel on 2026-12-24: a college player tracker with complete histo
 - **It never goes in this repo.** The repo is public and the data is licensed. `tracker/history.py` writes to the app's own folder, `~/Library/Application Support/Player Tracker/data` (`TRACKER_HOME` changes the folder before `data`). The page finds it under `/local/`, from the app or from `npm start`. Tests use made-up players.
 - **Weekly**: **Get new PFF data** in the app (`tracker/get_new_data.sh`) fetches this season again and reads what changed. The older `get_pff*.sh` scripts never replace a saved file, so they miss new games in a season table or a bowl week that was saved early. The files it replaces are kept in `before-last-update/`, next to `data`, until the next run, and an answer with fewer than 90% of the players of the old file is refused. The PFF key comes from the Mac's Keychain (`AFM-PFF`), so it only runs on the Mac itself. PFF cuts off its biggest college tables at times (seen 2026-12-24 on receiving by depth, 37 MB); the script then asks for the same table as a spreadsheet export, which is smaller. In Terminal, `ONLY=receiving_depth bash tracker/get_new_data.sh` fetches only the tables whose path holds that text.
 - **Dates**: PFF's kickoff times are UTC. `us_day()` in `history.py` turns them into the day in the US, so a Saturday night game is on Saturday.
-- **Screens**: `#players` (names), `#players/stats` (stats), `#players/following`, `#history/PFF_ID`, `#compare/PFF_ID,PFF_ID` (side by side). Code: `app/js/tracker.js`, `app/js/views/players.js`, `app/js/views/history.js`.
+- **Screens**: `#players` (names), `#players/stats` (stats), `#players/drafts` (past drafts), `#players/following`, `#history/PFF_ID`, `#compare/PFF_ID,PFF_ID` (side by side). Code: `app/js/tracker.js`, `app/js/views/players.js`, `app/js/views/history.js`.
 - **Schools**: PFF relabels a player's whole season with his all-star team. His school is taken from the weekly files. The all-star game stays in PFF's season totals, and the page says so.
 - **Installing**: build a new `.dmg` (`mac/build.sh --dmg`) and drag the app over the old one. The data stays. The app makes the 2027 class again when the model, the boards or the code that scores it changed.
 
@@ -20,6 +20,16 @@ In the player search and in Search by stats (agreed by Raichel, 2026-12-24). Bot
 - **Team**: finds everyone who played there, not only players whose latest school it is. A full name means that team alone ("Texas" is not Texas Tech). With a season picked, he has to have been there that season.
 - Names also match earlier schools: "burrow ohio state" finds Joe Burrow.
 - Data: `confs` per team in `meta.json`, and the seasons in which a player changed teams at the end of his row in `index.json` (`history.py`). Code: `whereTest`, `conferences` and `teamsIn` in `app/js/tracker.js`.
+
+## Past drafts
+Cain asked for a "complete history" and a "secondary player data searcher" (2026-12-24). PFF's files don't say where a player was drafted, so this comes from nflverse (Claude's idea, 2026-12-25).
+- **Data**: `pipeline/draft_history.py` writes `app/data/past-drafts.json`: every pick since 2006 (and earlier ones of players who still played then) with games, seasons as the starter, Pro Bowls, All-Pro teams and career value (published by Pro Football Reference), and the birth date, size and ESPN id of 12,555 NFL players. The supplemental drafts are added by hand; the last one was in 2019 ([list](https://en.wikipedia.org/wiki/List_of_NFL_supplemental_draft_picks)).
+- **Join**: by PFF's id. 151 picks since 2006 have none in nflverse, 46 of them in 2026. The app finds those by name and year (`join` in `app/js/past-drafts.js`). "Undrafted" is only said when the league's list knows him and no unmatched pick of his year has his last name.
+- **Where it shows**: the "Past drafts" tab (by year, round, position, team and college, with his last college grade next to his latest NFL grade), a "Drafted" filter in both searches, the top of a player's page (pick, age, size, photo), links from the similar past prospects, and the last three drafts on a team's page.
+- Games and honors are as old as the last `fetch.py`. Starters and career value of the newest class stay empty until the season is over.
+
+## Trying it without PFF files
+`python3 tools/fake_pff.py DIR` makes a made-up PFF folder of the real size: real names, teams and schedules, random grades and stats. `history.py` reads it like the real one (60 MB, 10 seconds on 4 cores), and `TRACKER_DATA=DIR/home/data npm start` shows it.
 
 ## Export to Excel
 A button on the player search, Search by stats, Following, a player's page and Side by side.
