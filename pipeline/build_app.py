@@ -133,6 +133,10 @@ def consensus(boards):
     return out, labels
 
 
+# pandas turns an empty cell among texts into NaN, which counts as true
+given = lambda v: v if isinstance(v, str) else None
+
+
 def p_declare(r):
     """Chance he enters the draft: certain once he has said so or has no season left, else from who came back in past years, by
     his place on the public boards. A player no board ranks stands behind them."""
@@ -213,7 +217,7 @@ def main():
         P.at[i, "cons_key"] = k
     P["consensus_rank"] = P.cons_key.map(lambda k: cons[k]["consensus_rank"] if k else None)
     # Who plays on in college leaves the class, and the players behind him on the boards move up.
-    P["decision"] = decisions.of(P)
+    P["decision"], P["invite"], P["news"] = decisions.of(P), decisions.invited(P), decisions.missed(P)
     out = P.decision.map(lambda d: d is not None and d["status"] == "out")
     staying = [{"name": cons[r.cons_key]["name"], "school": r.team, "group": cons[r.cons_key]["group"], "rank": int(r.consensus_rank), **r.decision}
                for r in P[out & P.consensus_rank.notna()].sort_values("consensus_rank").itertuples()]
@@ -231,7 +235,7 @@ def main():
     P["cons_value"] = P.consensus_rank.map(lambda r: draft_model.worth(r, vpick) if pd.notna(r) else np.nan)
     P["board_value"] = 0.8 * P.cons_value.fillna(0) + 0.2 * P.model_value
     rows = [{"id": i, "group": r.group, "consensus_rank": None if pd.isna(r.consensus_rank) else r.consensus_rank, "board_value": r.board_value,
-             "p_declare": r.p_declare, "p_drafted": r.p_drafted, "exp_pick": r.exp_pick, "value": r.model_value} for i, r in zip(P.index, P.itertuples())]
+             "p_declare": r.p_declare, "p_drafted": r.p_drafted, "exp_pick": r.exp_pick, "value": r.model_value, "invite": given(r.invite)} for i, r in zip(P.index, P.itertuples())]
     shares = group_shares()
     draft_model.forecast(rows, shares, BOARDS)
     order = draft_model.place(rows, shares, vpick)
@@ -297,7 +301,7 @@ def main():
         return out
 
     def flags(r, line):
-        out = []
+        out = [draft_model.reported({"news": r.news})] if r.news else []
         if r.fcs == 1:
             out.append("FCS level: production discounted by how FCS players have done before")
         teams = str(r.teams).split("|") if isinstance(r.teams, str) else []
@@ -339,7 +343,7 @@ def main():
             "p_drafted": round(float(r.p_drafted), 3), "exp_pick": round(float(r.exp_pick), 1),      # the draft model alone
             "p_taken": r.p_taken, "mid_pick": r.mid_pick,       # with the public boards: what the app shows
             "p_declare": r.p_declare, "size_pct": size, "traits": trait_rows(r), "comps": comps(r),
-            "flags": flags(r, line), "seasons": line, **({"decision": r.decision} if r.decision else {}),
+            "flags": flags(r, line), "seasons": line, **{k: v for k, v in (("decision", r.decision), ("invite", given(r.invite)), ("news", r.news)) if v},
             "ai": None if pd.isna(r.stock) else {"model_rank": round(r.stock, 1), "guess": bool(r.guess)},  # ai_inputs.py adds the rest
         })
     # "schema" is the shape of the app data; the Mac app only uses a downloaded data set with its own schema.

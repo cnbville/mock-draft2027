@@ -7,6 +7,9 @@
 .v-player .pl-kick{display:flex;align-items:center;gap:12px}
 .v-player .pl-kick .label{color:rgba(255,255,255,.88)}
 .v-player .pl-kick .logo{background:rgba(255,255,255,.14);flex:none}
+.v-player .pl-news{display:flex;align-items:flex-start;gap:8px;max-width:62ch;font-size:14px;color:#ffe08a}
+.v-player .pl-news svg{width:16px;height:16px;flex:none;margin-top:2px}
+.v-player .pl-news small{font-size:12.5px;color:rgba(255,255,255,.72)}
 .v-player .pl-sub{font-size:14px;color:rgba(255,255,255,.78);max-width:60ch}
 .v-player .sh-in .actions{margin-top:6px}
 .v-player .pl-star svg{width:18px;height:18px}

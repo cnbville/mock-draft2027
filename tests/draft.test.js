@@ -322,3 +322,20 @@ test('need weights: facts the pick model knows, and nothing from the PFF files i
   }
   assert.ok(!Object.keys(model.weights).some(k => k.startsWith('need|level') && model.weights[k]));
 });
+
+test('a counteroffer asks for little more than what your offer is short', () => {
+  const st = draft({ userTeams: ['DAL'], seed: 5 });
+  while (st.next < 8) { const got = D.advance(st, { until: 8 }); if (got === 'call') st.calls = []; else if (got === 'user') D.makePick(st, D.choices(st, 'DAL', 1)[0].i, 'user'); }
+  const v = x => assetValue(st, '_market', x), sum = l => l.reduce((n, x) => n + v(x), 0);
+  const [own, ...later] = st.picks.map((_, k) => k).filter(k => k >= st.next && st.picks[k].owner === 'DAL'), pool = [...later, ...st.future.DAL], asked = [];
+  for (let k = st.next; k < own; k++) {
+    if (st.picks[k].owner === 'DAL') continue;
+    const gap = v(k) - v(own), a = pool.filter(x => v(x) < 0.95 * gap).sort((x, y) => v(y) - v(x))[0];
+    if (a == null) continue;
+    const r = D.evaluateOffer(st, 'DAL', [own, a], [k]);
+    if (r.decision !== 'counter') continue;
+    asked.push((sum(r.counter.give) - sum(r.counter.get) + gap) / gap);
+    assert.equal(D.evaluateOffer(st, 'DAL', r.counter.give, r.counter.get).decision, 'accept', r.reason);
+  }
+  assert.ok(asked.length > 0 && asked.every(x => x < 1.9), asked.map(x => x.toFixed(2)).join(' '));
+});

@@ -7,7 +7,7 @@ import { fromPffModel } from '../stats.js';
 import { h, raw, icon, toast, on } from '../ui/dom.js';
 import { face, hasPhoto, pickPhoto, removePhoto, bindPhotoDrop } from '../ui/face.js';
 import { schoolArt, schoolLogo, roomColors, logo, teamArt } from '../ui/art.js';
-import { posName, posPlural, className, canStay, reported, ht, wt, pct, num, rank, date, ordinal, OUTCOME_HELP, OUTCOMES, athleticScore } from '../ui/fmt.js';
+import { posName, posPlural, className, canStay, reported, GAME, ht, wt, pct, num, rank, date, ordinal, OUTCOME_HELP, OUTCOMES, athleticScore } from '../ui/fmt.js';
 import { facts, statTiles, outcomeBar, empty, src, ring, meter } from '../ui/parts.js';
 import { keyStats, tackles } from '../ui/draft-parts.js';
 import { store, save } from '../store.js';
@@ -234,7 +234,8 @@ function hero(p) {
       <h2 class="wide" style="--len:${Math.max(...p.name.split(/[\s-]+/).map(w => w.length))}">${p.name}</h2>
       ${sub ? h`<p class="pl-sub">${sub}</p>` : ''}
       ${facts([className(p.class_year), `${ht(p.height)} · ${wt(p.weight)}`, p.home ? `From ${p.home}` : '',
-        ['Consensus', p.consensus_rank ? rank(p.consensus_rank) : 'Not ranked'], ['Model', rank(p.model_rank)], ['Declares', p.decision ? h`<span title="${reported(p.decision)}">Yes</span>` : pct(p.p_declare)]])}
+        ['Consensus', p.consensus_rank ? rank(p.consensus_rank) : 'Not ranked'], ['Model', rank(p.model_rank)], ['Declares', p.decision ? h`<span title="${reported(p.decision)}">Yes</span>` : pct(p.p_declare)], p.invite && ['All-star game', GAME[p.invite]]])}
+      ${p.news ? h`<p class="pl-news">${icon('info')}<span>${p.news.note}. <small>${p.news.source}, ${date(p.news.date)}</small></span></p>` : ''}
       <div class="actions">
         <button class="btn primary pl-star${onB ? ' on' : ''}" type="button" id="plStar" data-star="${p.id}" aria-pressed="${String(onB)}" aria-label="${onB ? `Remove ${p.name} from My Board` : `Add ${p.name} to My Board`}">${icon('star')}<span></span></button>
         <button class="btn glass" type="button" id="plPhotoBtn">${icon('camera')}<span></span></button>

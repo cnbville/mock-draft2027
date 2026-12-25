@@ -24,7 +24,6 @@
 .v-board .bd-sort .select{max-width:230px}
 .v-board .bd-dir{height:40px;padding:0 14px}
 .v-board .bd-dir svg{width:14px;height:14px}
-.v-board .bd-ob{margin-left:auto;white-space:nowrap}
 .v-board .bd-chipslot{min-width:0}
 .v-board .bd-chips{margin:-2px}
 
@@ -78,6 +77,5 @@
   .v-board .bd-sort .select{flex:1;max-width:none;width:100%}
   .v-board .bd-lvl{flex:1 1 0;min-width:0}
   .v-board .bd-lvl .select{width:100%}
-  .v-board .bd-ob{margin-left:0;flex-basis:100%}
   .v-board .bd-meta{margin-top:14px}
 }

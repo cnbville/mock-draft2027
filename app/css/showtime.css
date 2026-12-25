@@ -496,9 +496,9 @@ html.locked .toasts{bottom:auto;top:calc(env(safe-area-inset-top,0px) + 20px)}
 @media (min-width:761px){
   html:not(.locked) body[data-route="mock"] .toasts{left:auto;right:var(--gr);bottom:auto;top:calc(env(safe-area-inset-top,0px) + var(--top-h, 68px) + 12px);transform:none;justify-items:end}
 }
-.toast{display:flex;align-items:center;gap:14px;padding:12px 16px 12px 18px;border-radius:var(--radius-md);background:rgba(40,42,50,.94);color:#fff;backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);font-size:14px;line-height:1.35;box-shadow:0 16px 40px rgba(0,0,0,.5), inset 0 0 0 1px var(--edge);animation:rise .4s var(--ease) both;pointer-events:auto}
+.toast{display:flex;align-items:center;gap:14px;padding:12px 16px 12px 18px;border-radius:var(--radius-md);background:rgba(40,42,50,.94);color:#fff;backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);font-size:14px;line-height:1.35;box-shadow:0 16px 40px rgba(0,0,0,.5), inset 0 0 0 1px var(--edge);animation:rise .4s var(--ease) both}
 .toast.out{animation:fade-out .25s ease both}
-.toast button{border:0;background:none;color:var(--gold);font-weight:700;padding:2px 0}
+.toast button{border:0;background:none;color:var(--gold);font-weight:700;padding:2px 0;pointer-events:auto}      /* the rest of it lets a tap through to what is under it */
 
 /* ---------- motion helpers ---------- */
 .rise{animation:rise .7s var(--ease) both;animation-delay:calc(var(--i, 0) * 60ms)}

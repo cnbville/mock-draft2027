@@ -1,7 +1,7 @@
 // Big Board: the 700 or so players most likely to be drafted, as mockup C's glass rows.
 //
-// Everything the old table had: search by name or school, position filter, level filter (Power 4, Group of 5, FCS),
-// "on a public board" filter, sort by any figure (both ways), a star per row for My Board, the three public board
+// Everything the old table had: search by name or school, position filter, level filter (Power 4, Group of 5, FCS), a filter for who is on a
+// public board, enters for sure, may stay or plays in an all-star game, sort by any figure (both ways), a star per row for My Board, the three public board
 // ranks, model rank, chance to declare, mock ranges and round 1 chance from simulated drafts (200 on demand, or the
 // latest run from anywhere in the app), and flags. New: expected pick and chance drafted as columns, and filters kept for the session.
 //
@@ -11,7 +11,7 @@
 import { h, raw, icon, on } from '../ui/dom.js';
 import { face } from '../ui/face.js';
 import { playerStyle } from '../ui/art.js';
-import { classShort, reported, date, ht, wt, pct, int, posName, posPlural, POS_ORDER, dash } from '../ui/fmt.js';
+import { classShort, canStay, reported, GAME, date, ht, wt, pct, int, posName, posPlural, POS_ORDER, dash } from '../ui/fmt.js';
 import { starBtn, chips, src, ring, setRing, empty } from '../ui/parts.js';
 import { fromPffModel } from '../stats.js';
 import { matcher } from '../names.js';
@@ -21,6 +21,8 @@ import { runSims } from '../ui/sims-run.js';
 const KEY = 'md27.board';          // sessionStorage: filters and sort, kept for this session only
 const FIRST = 60, MORE = 120;      // rows in the first paint, then per batch
 const LEVELS = ['Power 4', 'Group of 5', 'FCS'];
+const SHOW = [['all', 'All players', () => true], ['board', 'On a public board', p => p.consensus_rank != null], ['in', 'Enter for sure', p => !canStay(p)], ['may', 'May stay in college', canStay],
+  ['senior_bowl', 'Senior Bowl', p => p.invite === 'senior_bowl'], ['shrine', 'Shrine Bowl', p => p.invite === 'shrine']];
 
 function loadState() {
   try { return JSON.parse(sessionStorage.getItem(KEY)) ?? {}; } catch (e) { return {}; }
@@ -76,7 +78,7 @@ export function view(el, D) {
     q: typeof saved.q === 'string' ? saved.q : '',
     g: groups.includes(saved.g) ? saved.g : 'All',
     lvl: LEVELS.includes(saved.lvl) ? saved.lvl : 'All',
-    ob: !!saved.ob,
+    show: SHOW.some(([k]) => k === saved.show) ? saved.show : 'all',
     sort: SORTS.some(s => s.k === saved.sort) ? saved.sort : 'board',
     dir: saved.dir === 1 || saved.dir === -1 ? saved.dir : null,
   };
@@ -113,7 +115,8 @@ export function view(el, D) {
         <button type="button" class="btn small glass bd-dir" id="bdDir"></button>
         <label class="bd-lvl"><span class="sr">Level</span>
           <select class="select" id="bdLvl" aria-label="Level">${['All', ...LEVELS].map(l => h`<option value="${l}" ${l === S.lvl ? raw('selected') : ''}>${l === 'All' ? 'All levels' : l}</option>`)}</select></label>
-        <label class="check bd-ob"><input type="checkbox" id="bdOb" ${S.ob ? raw('checked') : ''}> On a public board</label>
+        <label class="bd-lvl"><span class="sr">Which players</span>
+          <select class="select" id="bdShow" aria-label="Which players">${SHOW.map(([k, l, on]) => h`<option value="${k}" ${k === S.show ? raw('selected') : ''}>${k === 'all' ? l : `${l} (${P.filter(on).length})`}</option>`)}</select></label>
       </div>
       <div class="bd-chipslot"></div>
     </div>
@@ -131,7 +134,7 @@ export function view(el, D) {
 
   el.querySelector('.bd-chipslot').append(posChips);
   const q = el.querySelector('#bdQ'), sortSel = el.querySelector('#bdSort'), dirBtn = el.querySelector('#bdDir');
-  const lvl = el.querySelector('#bdLvl'), ob = el.querySelector('#bdOb');
+  const lvl = el.querySelector('#bdLvl'), show = el.querySelector('#bdShow');
   const rowsEl = el.querySelector('#bdRows'), more = el.querySelector('#bdMore'), countEl = el.querySelector('#bdCount');
   const runBtn = el.querySelector('#bdRun'), simInfo = el.querySelector('#bdSimInfo'), ringBox = el.querySelector('.bd-ring');
 
@@ -140,7 +143,7 @@ export function view(el, D) {
     const s = sortBy(S.sort);
     const n = s.rank ? s.get(p) : p.board_rank;
     const numLabel = s.rank ? s.label : 'Board';
-    const sub = [p.group, p.school, classShort(p.class_year), p.height ? `${ht(p.height)}, ${wt(p.weight)}` : ''].filter(Boolean).join(' · ');
+    const sub = [p.group, p.school, classShort(p.class_year), p.height ? `${ht(p.height)}, ${wt(p.weight)}` : '', GAME[p.invite]].filter(Boolean).join(' · ');
     return h`<div class="prow bd-r" style="${raw(playerStyle(p))}">
       <span data-tip="board.num" class="num ${n != null && n >= 100 ? 'small-num' : ''}" title="${numLabel} rank">${n ?? dash}</span>${face(p, 'round')}
       <span class="who"><a class="stretch" href="#player/${p.id}" aria-label="${p.name}, ${posName(p.group)}, ${p.school}. ${numLabel} rank ${n ?? 'none'}.">${p.name}</a><small>${sub}</small></span>
@@ -150,9 +153,9 @@ export function view(el, D) {
 
   let list = [], shown = 0;
   function filtered() {
-    const hit = S.q.trim() && matcher(S.q);
+    const hit = S.q.trim() && matcher(S.q), [, , shows] = SHOW.find(([k]) => k === S.show);
     const out = P.filter(p => (S.g === 'All' || p.group === S.g) && (S.lvl === 'All' || p.level === S.lvl) &&
-      (!S.ob || p.consensus_rank) && (!hit || hit(`${p.name} ${p.school}`)));
+      shows(p) && (!hit || hit(`${p.name} ${p.school}`)));
     const { get } = sortBy(S.sort), d = dirOf();
     return out.sort((a, b) => {
       const x = get(a), y = get(b);
@@ -218,10 +221,10 @@ export function view(el, D) {
   sortSel.addEventListener('change', () => { S.sort = sortSel.value; S.dir = null; update(); });
   dirBtn.addEventListener('click', () => { S.dir = -dirOf(); update(); });
   lvl.addEventListener('change', () => { S.lvl = lvl.value; update(); });
-  ob.addEventListener('change', () => { S.ob = ob.checked; update(); });
+  show.addEventListener('change', () => { S.show = show.value; update(); });
   const offClear = on(el, 'click', '#bdClear', () => {
-    Object.assign(S, { q: '', g: 'All', lvl: 'All', ob: false });
-    q.value = ''; lvl.value = 'All'; ob.checked = false; posChips.set('All');
+    Object.assign(S, { q: '', g: 'All', lvl: 'All', show: 'all' });
+    q.value = ''; lvl.value = 'All'; show.value = 'all'; posChips.set('All');
     update();
     q.focus();
   });

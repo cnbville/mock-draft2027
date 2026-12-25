@@ -93,6 +93,19 @@ class AppData(unittest.TestCase):
         ranks = sorted(p["consensus_rank"] for p in self.P if p["consensus_rank"])
         self.assertLess(ranks[-1], len(ranks) + 1)                  # the others moved up
 
+    def test_all_star_games_and_missed_games(self):
+        listed, games = decisions.invites()
+        self.assertTrue(len(listed) > 130 and set(listed.values()) == {"senior_bowl", "shrine"})
+        shown = {(norm_name(p["name"]), norm_college(p["school"])): p for p in self.P}
+        self.assertEqual({k: p["invite"] for k, p in shown.items() if p.get("invite")}, {k: g for k, g in listed.items() if k in shown})
+        self.assertGreater(sum(1 for k in listed if k in shown), 0.9 * len(listed))      # who accepted is in the class
+        for p in self.P:
+            self.assertEqual([p["ai"]["senior_bowl"], p["ai"]["shrine"]], [p.get("invite") == g for g in ("senior_bowl", "shrine")], p["name"])
+        notes = decisions.rows(ROOT / "data" / "missed-games-2026.csv")
+        self.assertEqual(sum(1 for p in self.P if p.get("news")), len(notes))
+        for r in notes:
+            self.assertTrue(r["note"] and r["source"] and r["url"].startswith("https://") and re.match(r"2026-1\d-\d\d$", r["date"]), r)
+
     def test_value_chart_falls(self):
         v = [p["value"] for p in self.V["points"]]
         self.assertEqual(v[0], 3000)

@@ -42,6 +42,7 @@ const PLAIN = {
   'trades.maxOverpay': 'Most a buyer pays over the chart gap',
   'trades.assetFuss': 'Penalty for each extra pick in a package',
   'trades.futureShare': 'How often next year\'s picks are on the table from the start',
+  'trades.counterFuss': 'Counteroffers: each extra pick counts this much against one',
   'trades.slack': 'Give on either side to close a deal in minutes',
   'trades.slackTop': 'Round 1: that give is multiplied by this, by pick (a straight line in between)',
   'trades.vetRate': 'Chance of a veteran-for-pick look, by round',

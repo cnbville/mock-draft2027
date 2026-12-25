@@ -108,7 +108,7 @@ def main():
 
     ai = prospect_ai(prospects, vpick)
     for p in prospects:             # a player on no public board keeps the place build_app.py gave him
-        p["ai"] = {**ai[p["id"]], "guess": False, **(p["ai"] or {})}
+        p["ai"] = {**ai[p["id"]], "guess": False, **(p["ai"] or {}), **{g: p.get("invite") == g for g in ("senior_bowl", "shrine")}}     # only who accepted
     (C.APP_DATA / "prospects.json").write_text(json.dumps(prospects, separators=(",", ":"), allow_nan=False))
 
     n_tests = sum(1 for p in prospects if p["ai"]["athletic"] is not None)

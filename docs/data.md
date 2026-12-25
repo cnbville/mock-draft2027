@@ -24,6 +24,10 @@ Three older public boards (October 2024, October and November 2025) taught the a
 
 The public boards were copied from the public pages by a summariser on 2026-10-15. Spot-check them. The CBS list had Carter Smith twice (99 and 108); the second was dropped. "Cade Uluavu" was a copying mistake for Cade Uluave (corrected 2026-12-24).
 
+`data/research/allstar.csv` (in git) also holds who accepted an invitation to the Senior Bowl or the Shrine Bowl of 2027 (see `data/research/allstar.md`). Those games are for players who enter the draft, so they count as declared unless the file below says otherwise.
+
+`data/missed-games-2026.csv` (in git) says why a player missed games in 2026: name, school, note, source, link, date. Published, copied by hand on 2026-12-25 from ESPN's prospect rankings and the injury reports before the bowl games. The note shows on his page and in his flags. It carries no weight in the model.
+
 `data/decisions-2027.csv` (in git) holds who enters the 2027 draft and who plays on in college: name, school, `in` or `out`, date, source. Published, collected by hand on 2026-12-24 from the trackers of [Draftanomics](https://draftanomics.com/declarations), [Pro Football Network](https://www.profootballnetwork.com/nfl-draft-hq/draft-declarations), [Deepfield](https://deepfieldsports.com/declarations) and [We-Draft](https://we-draft.com/events/declarations/2027), each line with the outlet or person that reported it. Only firm statements count: CJ Carr, Arch Manning, Darian Mensah, Sam Leavitt and Matayo Uiagalelei were still open that day. `pipeline/decisions.py` links them to the rosters by name and school.
 
 ## How things are joined

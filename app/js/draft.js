@@ -59,6 +59,7 @@ export const TUNING = {
     // Simple deals win: each extra pick counts against a package (share of the price). Tuned to the 389 real draft-day trades of 2014 to
     // 2026: the team moving down ends with one more pick in 56% of them, with two or more in 10%.
     assetFuss: 0.4,
+    counterFuss: 0.15,      // the same in a counteroffer to you, as a share of what your offer is short (estimated)
     futureShare: 0.35,      // how often the buyer puts next year's picks on the table from the start (24% of the real ones have one; tuned)
     slack: 0.3,             // either side gives a little to get a deal done in minutes (share of the price; tuned)
     // Round 1: [pick, times that], a straight line in between. A team with one of the first picks has several callers and gives less away: the

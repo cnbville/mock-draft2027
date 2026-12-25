@@ -132,34 +132,46 @@ function rejectReason(state, partner, j, give) {
   return `Not enough. Short by about pick ${short}'s value on our chart.`;
 }
 
-// The smallest change that would make it work: add one of your picks (or two), let them keep one of theirs, or
-// (when they move back) a nearer pick of yours.
+// The smallest change that would make it work: add one or two of your picks, with one of theirs back when that comes closer, let them keep
+// one of theirs, or (when they move back) a nearer pick of yours. Every pick that moves counts a little against it, so simple deals win.
 function findCounter(state, user, partner, give, get, pressure, j0) {
-  const ok = (g, t) => judge(state, partner, g, t, { pressure }).net >= 0;
-  const mv = x => assetValue(state, '_market', x);
+  const net = (g, t) => judge(state, partner, g, t, { pressure }).net;
+  const mv = x => assetValue(state, '_market', x), fuss = state.tuning.counterFuss * -j0.net;
   const options = [];
+  // `more` counts the picks that change hands on top of your offer
+  const offer = (cost, more, g, t, reason) => options.push({ score: cost + fuss * more, give: g, get: t, reason });
   const extras = spareAssets(state, user, state.next - 1, { current: 10, future: 7 }).filter(x => !has(give, x));
-  for (const x of extras) if (ok([...give, x], get)) options.push({ cost: mv(x), give: [...give, x], get, reason: `Add your ${label(state, x)} and it's done.` });
+  const names = list => list.map(x => label(state, x)).join(' and ');
+  const adds = [...extras.map(x => [x]), ...extras.flatMap((x, n) => extras.slice(n + 1).map(y => [x, y]))].map(list => ({ list, cost: list.reduce((n, x) => n + mv(x), 0) })).sort((a, b) => a.cost - b.cost);
+  // The team hands back a later pick of its own when yours is worth too much.
+  const last = Math.max(...[...give, ...get].filter(isCurrent), state.next), backs = giveBacks(state, partner, last).filter(x => !has(get, x));
+  const works = adds.filter(a => net([...give, ...a.list], get) >= 0);
+  for (const one of [1, 2]) {
+    const a = works.find(x => x.list.length === one);
+    if (a) offer(a.cost, one, [...give, ...a.list], get, `Add your ${names(a.list)} and it's done.`);
+  }
+  for (const a of works.filter(x => x.list.length === 1).slice(0, 4)) for (const y of backs) {
+    if (net([...give, ...a.list], [...get, y]) >= 0) offer(a.cost - mv(y), 2, [...give, ...a.list], [...get, y], `Add your ${names(a.list)} and we send ${label(state, y)} back.`);
+  }
+  // A better pick in the place of one you offered
+  const swaps = give.filter(x => !isCurrent(x) || x !== Math.min(...give.filter(isCurrent))).flatMap(x => extras.filter(y => mv(y) > mv(x)).map(y => ({ x, y, cost: mv(y) - mv(x) }))).sort((m, n) => m.cost - n.cost);
+  for (const { x, y, cost } of swaps) {
+    const g2 = give.map(z => (same(z, x) ? y : z));
+    if (net(g2, get) >= 0) { offer(cost, 1, g2, get, `Make it your ${label(state, y)} instead of your ${label(state, x)}.`); break; }
+  }
   if (get.length > 1) for (const y of get) {
     const g2 = get.filter(z => !same(z, y));
-    if (g2.some(isCurrent) || g2.length) if (ok(give, g2)) options.push({ cost: mv(y), give, get: g2, reason: `We'd keep ${label(state, y)}. Then it's done.` });
+    if (net(give, g2) >= 0) offer(mv(y), 1, give, g2, `We'd keep ${label(state, y)}. Then it's done.`);
   }
   if (j0.kind === 'down') {
     const r0 = give.filter(isCurrent).sort((a, b) => a - b)[0];
     const nearer = picksOf(state, user).filter(x => x > j0.at && x < r0 && !has(give, x)).sort((a, b) => b - a);
     for (const x of nearer) {
       const g2 = give.map(z => (z === r0 ? x : z));
-      if (ok(g2, get)) { options.push({ cost: mv(x) - mv(r0), give: g2, get, reason: `We'd move back, but not past ${state.picks[x].overall}.` }); break; }
+      if (net(g2, get) >= 0) { offer(mv(x) - mv(r0), 1, g2, get, `We'd move back, but not past ${state.picks[x].overall}.`); break; }
     }
   }
-  if (!options.length) {
-    const top = extras.slice().sort((a, b) => mv(b) - mv(a)).slice(0, 8);
-    for (let a = 0; a < top.length; a++) for (let b = a + 1; b < top.length; b++) {
-      const g2 = [...give, top[a], top[b]];
-      if (ok(g2, get)) options.push({ cost: mv(top[a]) + mv(top[b]), give: g2, get, reason: `Add your ${label(state, top[a])} and ${label(state, top[b])} and it's done.` });
-    }
-  }
-  return options.sort((a, b) => a.cost - b.cost)[0] ?? null;
+  return options.sort((a, b) => a.score - b.score)[0] ?? null;
 }
 
 // Calls AI teams make to you. When your pick is on the clock, teams behind you that fear their player won't

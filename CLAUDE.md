@@ -23,6 +23,7 @@ A front-office draft room for the real 2027 NFL draft. Owner: Raichel (GitHub `c
 - `data/boards/`: public big boards copied by hand, one CSV per board and date. Add a new one and list it in `BOARDS` in `pipeline/build_app.py`.
 - `data/qb-need.json`: when teams take a quarterback, learned from every draft since 2006 (`pipeline/quarterbacks.py`; once a year, after the draft).
 - `data/decisions-2027.csv`: who declared (`in`) and who stays in college (`out`), each with its source. Rebuild after a change (`run_all.py`), then `tracker/class-2027.json.gz` carries it to the tracker.
+- `data/research/allstar.csv` (who accepted the Senior Bowl or Shrine Bowl, counts as declared) and `data/missed-games-2026.csv` (why a player missed games): copied by hand, each line with its source.
 - `tests/`: `npm test` (engine) and `python3 -m unittest discover tests` (data).
 
 ## Commands

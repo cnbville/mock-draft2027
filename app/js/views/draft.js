@@ -345,14 +345,21 @@ function confirmEnd() {
 // ---------------------------------------------------------------- the pick loop
 const tick = () => new Promise(r => setTimeout(r, 0));
 
-// Wait `ms`, and keep waiting while a sheet or moment is open. False if the loop was stopped.
+// A click needs its press and its release on the same button. At high speed the page is painted again between the two, so no pick is made
+// while the pointer is down.
+let pressing = false;
+document.addEventListener('pointerdown', () => { pressing = true; }, true);
+for (const e of ['pointerup', 'pointercancel']) document.addEventListener(e, () => setTimeout(() => { pressing = false; }), true);
+window.addEventListener('blur', () => { pressing = false; });
+
+// Wait `ms`, and keep waiting while a sheet or moment is open or a button is pressed. False if the loop was stopped.
 async function hold(ms, my) {
   const t0 = performance.now();
   for (;;) {
     const left = ms - (performance.now() - t0);
     await new Promise(r => setTimeout(r, Math.max(16, Math.min(120, left))));
     if (my !== run || !M) return false;
-    if (performance.now() - t0 >= ms && !openLayers()) return true;
+    if (performance.now() - t0 >= ms && !openLayers() && !pressing) return true;
   }
 }
 

@@ -122,6 +122,9 @@ TAKEN = {'oct': {'on': (7.61, -1.38, 0.6), 'off': (0.12, 0.94, -0.31, -0.78)},
          'apr': {'on': (22.54, -4.15, -0.01), 'off': (-0.49, 0.8, -1.03, -0.37)}}
 MIDDLE = {'oct': {'on': (-1.806, 0.533, 0.868), 'off': (2.806, 0.455, 0.128)}, 'apr': {'on': (0.652, 0.905, -0.05), 'off': (4.375, 0.159, 0.155)}}
 PICKS = 257                    # players a draft takes: 257 in 2024, 2025 and 2026
+# Added for a player on no board who accepted an invitation to the Senior Bowl or the Shrine Bowl. Of the 159 like that before the drafts of
+# 2020 and 2023 to 2026, 18% were drafted, against 2% of the others. For a player on the boards the invitation says nothing new (computed).
+INVITED = 2.2
 
 
 def forecast(rows, shares, boards):
@@ -142,7 +145,7 @@ def forecast(rows, shares, boards):
     length = math.log(max(place - 1, 1) / 150)
     for q in sorted((q for q in rows if not q.get('consensus_rank')), key=lambda q: -q['value']):
         g, likely = q['group'], q['p_declare'] * q['p_drafted']
-        odds[q['id']] = line(taken['off'], model(q, -8), length) + taken['off'][3] * (ahead[g] + likely / 2) / (PICKS * shares.get(g, 0.01))
+        odds[q['id']] = line(taken['off'], model(q, -8), length) + taken['off'][3] * (ahead[g] + likely / 2) / (PICKS * shares.get(g, 0.01)) + INVITED * bool(q.get('invite'))
         q['mid_pick'] = line(middle['off'], math.log(q['exp_pick']), length)
         ahead[g] += likely
     low, high = -4.0, 4.0
@@ -202,8 +205,10 @@ def build(root, out, app_data, links):
         q = dict(p or blank(b, combine.get(group, {})), group=group, seen=True, level=b['level'], conference=b['conference'])
         q['p_drafted'], q['exp_pick'] = round(1 / (1 + math.exp(-logit)), 3), round(math.exp(lp), 1)
         q['p_declare'] = 1.0 if said else round(enters(M, logit, years_in(q), group), 2)
-        if said:
-            q['decision'] = said
+        for k in ('decision', 'invite', 'news'):
+            q.pop(k, None)
+            if b.get(k):
+                q[k] = b[k]
         q['traits'] = traits(M, group, f, [t['trait'] for t in q['traits']] if p and p['group'] == group else M['trait_names'][group])
         q['comps'] = comps(M, group, size, f, lp)
         rows.append(q)
@@ -224,6 +229,7 @@ def build(root, out, app_data, links):
         ai = dict(q.get('ai') or {'variance': None, 'tests': {}, 'athletic': None, 'senior_bowl': False, 'shrine': False, 'flags': [],
                                   'combine_invite': None, 'senior': (q['class_year'] or 0) >= 4 or q['roster_seasons'] >= 4},
                   p4=q['level'] == 'Power 4', fcs=q['level'] == 'FCS')
+        ai['senior_bowl'], ai['shrine'] = q.get('invite') == 'senior_bowl', q.get('invite') == 'shrine'
         value, stock, ai['guess'] = q.pop('value'), q.pop('stock'), q.pop('guess')
         ai['model_rank'] = rank_worth(value, chart) if stock is None else round(stock, 1)
         ai['height_z'], ai['weight_z'] = (z(q[t], *tall[q['group'], t]) for t in ('height', 'weight'))
@@ -284,9 +290,19 @@ def may_stay(q):
     return who + ': may stay in college (deadline to declare: January 19)'
 
 
+def reported(q):
+    """What the press said about the games he missed, for the flags."""
+    n = q.get('news')
+    if not n:
+        return None
+    day = date.fromisoformat(n['date'])
+    return '%s (reported by %s, %s %d)' % (n['note'], n['source'], day.strftime('%B'), day.day)
+
+
 def flags(q):
-    """What to look into, from the rosters and his PFF seasons. A flag asks a question, it is no verdict."""
-    out, schools, S = [], (q.get('teams') or '').split('|'), q['seasons']
+    """What to look into, from the rosters, his PFF seasons and what was reported. A flag asks a question, it is no verdict."""
+    out, schools, S = [reported(q)] if q.get('news') else [], (q.get('teams') or '').split('|'), q['seasons']
+    why = lambda text: '' if q.get('news') else ' (%s: the data can\'t say which)' % text
     if q['level'] == 'FCS':
         out.append('FCS level: production discounted by how FCS players have done before')
     if len(schools) > 1:
@@ -296,7 +312,7 @@ def flags(q):
     if may_stay(q):
         out.append(may_stay(q))
     if S[-1]['season'] < SEASON:
-        out.append("No snaps in %d (injury, suspension or left the team: the data can't say which)" % SEASON)
+        out.append('No snaps in %d' % SEASON + why('injury, suspension or left the team'))
     before = max([s['snaps'] or 0 for s in S[:-1]], default=0)
     late = q['roster_seasons'] >= 3 and (S[-1]['snaps'] or 0) >= 400 and before < 150
     if late:
@@ -304,7 +320,7 @@ def flags(q):
     for s in S[-1:] if late else S[-2:]:
         regular = any(t['snaps'] is None or t['snaps'] >= 20 * t['games'] for t in S if t['season'] <= s['season'])
         if s['season'] >= SEASON - 1 and regular and s['team_games'] - s['games'] >= 4:
-            out.append("Played %d of %d games in %d (injury, suspension or depth: the data can't say which)" % (s['games'], s['team_games'], s['season']))
+            out.append('Played %d of %d games in %d' % (s['games'], s['team_games'], s['season']) + (why('injury, suspension or depth') if s['season'] == SEASON else " (injury, suspension or depth: the data can't say which)"))
     return out
 
 
@@ -318,12 +334,13 @@ def blank(b, combine):
 
 
 def choose(rows, shares):
-    """Every board player, then the likeliest picks (his chance to enter times his chance to be drafted), until each position has the
-    share of the entrants that real drafts give it."""
-    take, room = [q for q in rows if q.get('consensus_rank')], {**{g: s * ENTRANTS for g, s in shares.items()}, **SPECIAL}
+    """Every board player and everyone in an all-star game, then the likeliest picks (his chance to enter times his chance to be drafted),
+    until each position has the share of the entrants that real drafts give it."""
+    sure = lambda q: q.get('consensus_rank') or q.get('invite')
+    take, room = [q for q in rows if sure(q)], {**{g: s * ENTRANTS for g, s in shares.items()}, **SPECIAL}
     for q in take:
         room[q['group']] -= q['p_declare']
-    for q in sorted((q for q in rows if not q.get('consensus_rank')), key=lambda q: -q['p_drafted'] * q['p_declare']):
+    for q in sorted((q for q in rows if not sure(q)), key=lambda q: -q['p_drafted'] * q['p_declare']):
         if room.get(q['group'], 0) >= 0.5:
             room[q['group']] -= q['p_declare']
             take.append(q)
