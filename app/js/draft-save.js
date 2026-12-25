@@ -3,12 +3,13 @@
 //   pack(S, D, more)          -> plain data: everything that changes during a draft, players by their id
 //   packReason(S, D, k)       -> what the team weighed at pick k, as text (for the export), or null
 //   unpack(D, saved, reasons) -> { S, D, changed, gone }: the live draft again, and the class to show it with
+//   backTo(saved, k)          -> the same draft when your pick k came on the clock, with nothing after it, or null when it wasn't yours
 //
 // What doesn't change during a draft (the facts about players and teams, every team's view of a player) is drawn again from the seed. So with
 // the same class a draft goes on exactly as it would have. A newer class has other ranks, and the rest of the draft uses those (changed). A
 // player who was picked and has left the class since (gone, by name) comes back from the copy the draft kept of him.
 
-import { newDraft } from './draft.js';
+import { newDraft, movedNeeds } from './draft.js';
 
 const VERSION = 1;
 // The class a draft was made with. The same stamp means the same players, ranks and teams.
@@ -20,15 +21,13 @@ const light = p => Object.fromEntries(Object.entries(p).filter(([k]) => !HEAVY.h
 export function pack(S, D, more = {}) {
   const id = i => (i == null ? null : D.prospects[i].id);
   const call = c => (c.target == null ? { ...c } : { ...c, target: id(c.target) });
-  // A veteran who was traded changes what both teams need.
-  const changed = [...new Set(S.tradeLog.filter(t => t.withPlayer).flatMap(t => [t.buyer, t.seller]))];
   return {
     version: VERSION, stamp: classStamp(D), seed: S.seed, year: S.year, teams: S.userTeamsAtStart ?? [], now: [...S.userTeams],
     trades: S.trades, next: S.next, round: S.round, random: S.r.at(), tradesThisRound: S.tradesThisRound, checked: S.marketChecked ?? null,
     picks: S.picks.map(p => ({ ...p, player: id(p.player), target: id(p.target) })), future: S.future, recent: [...S.recent],
     tradeLog: S.tradeLog.map(call), calls: S.calls.map(call), callLog: S.callLog.map(call), offerLog: S.offerLog, calledAt: [...(S.calledAt ?? [])],
     firm: S.firm, clock: S.clock, moved: [...(S.vetsMoved ?? [])],
-    needs: Object.fromEntries(changed.map(t => [t, { need: S.T[t].need, qb: S.T[t].qb }])),
+    needs: movedNeeds(S), marks: S.marks,
     udfa: S.udfa?.map(u => ({ ...u, i: id(u.i) })) ?? null,
     players: [...new Set([...S.picks.map(p => p.player), ...(S.udfa ?? []).map(u => u.i)])].filter(i => i != null).map(i => light(D.prospects[i])),
     ...more,
@@ -39,6 +38,19 @@ const short = (k, v) => (typeof v === 'number' && !Number.isInteger(v) ? +v.toPr
 export function packReason(S, D, k) {
   const x = S.record?.[k];
   return x ? JSON.stringify({ ...x, list: x.list.map(o => ({ ...o, i: D.prospects[o.i].id })) }, short) : null;
+}
+
+// Your picks as they came on the clock are in `marks`, also the ones you then traded away and the ones the AI made for you.
+export function backTo(saved, k) {
+  const m = saved.marks?.find(x => x.k === k);
+  if (!m) return null;
+  return {
+    ...saved, now: saved.teams, next: k, round: saved.picks[k].round, random: m.random, tradesThisRound: m.tradesThisRound, checked: m.checked, recent: m.recent,
+    picks: saved.picks.map(({ how, ...p }, n) => (n < k ? { ...p, how, owner: m.owners[n] } : { ...p, player: null, target: null, owner: m.owners[n] })),
+    future: m.future, tradeLog: saved.tradeLog.slice(0, m.trades), calls: [], callLog: saved.callLog.slice(0, m.calls), offerLog: saved.offerLog.slice(0, m.offers),
+    calledAt: saved.calledAt.filter(x => x < k), firm: m.firm, clock: { pick: -1, used: 0 }, moved: m.moved, needs: m.needs, udfa: null,
+    marks: saved.marks.filter(x => x.k < k),
+  };
 }
 
 export function unpack(D0, saved, reasons = []) {
@@ -54,6 +66,7 @@ export function unpack(D0, saved, reasons = []) {
     picks: saved.picks.map(p => ({ ...p, player: at(p.player), target: at(p.target) })), future: structuredClone(saved.future), recent: [...saved.recent],
     tradeLog: saved.tradeLog.map(call), calls: saved.calls.map(call), callLog: saved.callLog.map(call), offerLog: [...saved.offerLog],
     calledAt: new Set(saved.calledAt), firm: structuredClone(saved.firm), clock: { ...saved.clock }, vetsMoved: new Set(saved.moved),
+    mine: new Set(saved.teams), marks: [...(saved.marks ?? [])],
   });
   if (saved.udfa) S.udfa = saved.udfa.map(u => ({ ...u, i: at(u.i) }));
   S.picks.forEach((p, k) => {
@@ -69,7 +82,7 @@ export function unpack(D0, saved, reasons = []) {
     for (const [g, list] of Object.entries(x.need)) if (S.T[t].need[g]?.length === list.length) S.T[t].need[g] = [...list];
     S.T[t].qb = { ...x.qb };
   }
-  S.record = reasons.map(text => {
+  S.record = reasons.slice(0, saved.next).map(text => {
     if (!text) return null;
     const x = JSON.parse(text);
     return { ...x, list: x.list.map(o => ({ ...o, i: at(o.i) })).filter(o => o.i != null) };

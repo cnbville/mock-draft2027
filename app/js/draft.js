@@ -224,7 +224,7 @@ export function newDraft({ prospects, teams, chart, model = DEFAULT_MODEL, marke
     teamTaken: Object.fromEntries(teamIds.map(t => [t, {}])), firstPick: {}, recent: [], tradeLog: [], tradesThisRound: 0, round: 1,
     future: Object.fromEntries(teamIds.map(t => [t, (teams.teams[t].future_picks ?? []).map(f => ({ ...f, owner: t }))])),
     year: year ?? teams.draft_year ?? 2027, trades: trades && noise, firm: {}, clock: { pick: -1, used: 0 }, calls: [], callLog: [], offerLog: [],
-    record: record ? [] : null, luck: null,
+    record: record ? [] : null, luck: null, mine: new Set(userTeams), marks: [],
     ordered: prospects.map((_, i) => i).sort((a, b) => P[b].talent - P[a].talent || prospects[b].board_value - prospects[a].board_value),
   };
   // Who a pick looks at first. A player behind the boards' first 300 names stands where the league sees him in this draft, so that one from
@@ -331,7 +331,25 @@ function weigh(state, i, top = 8) {
   return { considered: all.length, drawn: !!state.luck, list };
 }
 
+// What a trade for a veteran changed at the teams in it.
+export function movedNeeds(state) {
+  const teams = [...new Set(state.tradeLog.filter(t => t.withPlayer).flatMap(t => [t.buyer, t.seller]))];
+  return structuredClone(Object.fromEntries(teams.map(t => [t, { need: state.T[t].need, qb: state.T[t].qb }])));
+}
+
+// Where the draft stood when one of your picks came on the clock, before anybody called, so that you can go back there (draft-save.js backTo).
+// Only in the draft room. Without a trade since the last one, the lists of who owns what are the same ones.
+function mark(state) {
+  const k = state.next, last = state.marks.at(-1);
+  if (!state.record || last?.k === k || !state.mine.has(state.picks[k]?.owner)) return;
+  const owned = last?.trades === state.tradeLog.length ? last : { owners: state.picks.map(p => p.owner), future: structuredClone(state.future), needs: movedNeeds(state) };
+  state.marks.push({ k, random: state.r.at(), checked: state.marketChecked ?? null, tradesThisRound: state.tradesThisRound, recent: [...state.recent],
+    firm: structuredClone(state.firm), moved: [...(state.vetsMoved ?? [])], trades: state.tradeLog.length, calls: state.callLog.length, offers: state.offerLog.length,
+    owners: owned.owners, future: owned.future, needs: owned.needs });
+}
+
 export function makePick(state, i, how = 'ai') {
+  mark(state);
   const pick = state.picks[state.next];
   const p = state.P[i];
   if (state.record) state.record[state.next] = weigh(state, i);
@@ -354,6 +372,7 @@ export function makePick(state, i, how = 'ai') {
 export function advance(state, { stopAtUser = true, until = Infinity } = {}) {
   while (state.next < state.picks.length && state.next < until) {
     const k = state.next;
+    mark(state);
     if (state.trades && state.marketChecked !== k) {
       state.marketChecked = k;
       tryMarket(state);

@@ -120,6 +120,7 @@ Asked for by Raichel on 2026-12-24, because the AI feels off: a file to look thr
 - A mock draft is saved on this computer while it runs (at once after your own pick and when you leave the page, else every 1.5 seconds). The setup page lists your last 25: carry on with one that isn't finished, or open the recap of one that is.
 - What is saved: picks, owners, trades, calls, 2028 picks, the class card's signings, the place in the random numbers, and what each team weighed (for the export). About 1 MB a draft. The players' facts and each team's view of them are drawn again from the seed, so with the same class the draft goes on exactly as it would have (tested in `tests/draft-save.test.js`).
 - With a newer class the picks stay as they were, ranks and grades follow the new class, and a picked player who left it comes back from the copy the draft kept.
+- **What if** (Claude's idea, 2026-12-25): go back to one of your picks and choose someone else. In the draft room the button undoes your last pick and everything since. In the recap every pick of yours has one, also those you traded away and those the AI made for you, and the finished draft stays in your list next to the new one. The luck of the day is the same again: the same choice gives the same draft to the last pick, so what changes comes from yours (tested).
 - Code: `app/js/draft-save.js` (pure) and `app/js/drafts.js` (IndexedDB `md27-drafts`).
 
 Picked by Claude, confirm later: the thirteen parts; the top eight players per pick.

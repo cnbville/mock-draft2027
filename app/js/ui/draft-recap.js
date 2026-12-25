@@ -12,7 +12,7 @@ import { tradeRow, miniRow, nick, EXPORT_TITLE } from './draft-parts.js';
 
 const ROUND_NAMES = ['Round 1', 'Round 2', 'Round 3', 'Round 4', 'Round 5', 'Round 6', 'Round 7'];
 
-export function recapView(el, D, S, { onAgain, onNew, onExport }) {
+export function recapView(el, D, S, { onAgain, onNew, onExport, onBack }) {
   const grades = classGrades(S);
   const udfa = S.udfa ?? (S.udfa = udfaRush(S));
   const rank = classRanks(S);
@@ -45,7 +45,7 @@ export function recapView(el, D, S, { onAgain, onNew, onExport }) {
 
   const exportBtn = h`<button type="button" class="btn glass" data-act="export" title="${EXPORT_TITLE}">Export this draft</button>`;
   const yours = t => {
-    const g = grades[t];
+    const g = grades[t], backs = S.marks.filter(m => m.owners[m.k] === t);
     const best = g.picks.map(p => ({ p, d: p.overall - rank.get(p.player) })).sort((a, b) => b.d - a.d)[0];
     return h`<div class="dr-yours">
       <p class="label">Your class</p>
@@ -54,6 +54,8 @@ export function recapView(el, D, S, { onAgain, onNew, onExport }) {
       <p class="note">The grade weighs the value of the players taken (by class rank) against the value of the picks spent, and adds what you won or lost in trades. It is ranked against the other 31 classes. ${src('computed', 'Value chart from career AV per pick, 2000-2019')} A quick read, not a forecast.</p>
       <div class="dr-row"><button type="button" class="btn primary" data-act="save">Save image</button>${exportBtn}<button type="button" class="btn glass" data-act="again">Run it back</button><button type="button" class="btn glass" data-act="new">New draft</button></div>
       <p class="note">Run it back starts a new draft with the same teams and options and a new seed. The export is an Excel file: every pick and trade with what each team weighed, and a column for your notes.</p>
+      ${backs.length ? h`<div class="dr-backs"><h3>What if?</h3><p class="note">Go back to one of your picks and choose someone else. This draft stays in your drafts.</p>
+        <div class="dr-row">${backs.map(({ k }) => { const p = S.picks[k]; return h`<button type="button" class="btn small glass" data-back="${k}">${p.overall}<small>${p.owner === t ? D.prospects[p.player]?.name ?? 'no pick' : 'traded away'}</small></button>`; })}</div></div>` : ''}
     </div>`;
   };
 
@@ -113,9 +115,10 @@ export function recapView(el, D, S, { onAgain, onNew, onExport }) {
   }
 
   el.querySelector('.dr-recap').addEventListener('click', async e => {
-    const b = e.target.closest('[data-act]');
+    const b = e.target.closest('[data-act],[data-back]');
     if (!b) return;
-    if (b.dataset.act === 'again') onAgain();
+    if (b.dataset.back) onBack(+b.dataset.back);
+    else if (b.dataset.act === 'again') onAgain();
     else if (b.dataset.act === 'new') onNew();
     else if (b.dataset.act === 'export') onExport();
     else if (b.dataset.act === 'save') {

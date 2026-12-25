@@ -13,7 +13,7 @@ import { face } from '../ui/face.js';
 import { pill, posPill, src, ring, setRing, kpis, outcomeBar, outcomeLegend, chips, seg, teamTile, empty } from '../ui/parts.js';
 import { ht, wt, pct, posName, className, classShort, POS_ORDER } from '../ui/fmt.js';
 import { newDraft, advance, makePick, available, choices, explainPick, classGrades, classRanks, needsNow, udfaRush, buildPicks, declineCall, CLOCK } from '../draft.js';
-import { pack, packReason, unpack } from '../draft-save.js';
+import { pack, packReason, unpack, backTo } from '../draft-save.js';
 import { drafts, KEEP } from '../drafts.js';
 import { odds, survival } from '../ai/market.js';
 import { store } from '../store.js';
@@ -228,6 +228,20 @@ async function openSaved(el, D, id) {
   if (x.changed) toast(x.gone.length ? `The class has changed since. ${x.gone.length === 1 ? `${x.gone[0]} is` : `${x.gone.length} picked players are`} no longer in it, and ranks follow the new one.` : 'The class has changed since. Ranks and grades follow the new one.');
 }
 
+// Back to when your pick k came on the clock. A finished draft stays as it is in your drafts and the way it goes now becomes a new one; one that
+// still runs goes on from there.
+const lastMine = () => S.marks.filter(m => m.k < S.next).at(-1);
+function goBack(el, k) {
+  keep(true);
+  const s = S, done = s.next >= s.picks.length, x = unpack(s.D, backTo(pack(s, s.D, { opts: { ...opts } }), k), Array.from({ length: k }, (_, n) => packReason(s, s.D, n)));
+  S = Object.assign(x.S, { id: done ? Date.now() : s.id, D: x.D, kept: done ? null : { ...s.kept, at: '', next: k }, paused: false });
+  uc = null;
+  Object.assign(ui, { pos: 'All', q: '', side: '' });
+  studio(el, S.D);
+  keep(true);
+  toast(`Back at pick ${S.picks[k].overall}. ${done ? 'The draft you came from stays in your drafts.' : 'Choose again.'}`);
+}
+
 // ---------------------------------------------------------------- studio
 function studio(el, D, offerTeam = null) {
   run++; running = null; unmount();
@@ -289,8 +303,8 @@ function studio(el, D, offerTeam = null) {
 
   paint();
   if (S.calls.length && S.paused) showBanner();
-  else if (!S.calls.length && userTurn()) onUserClock();
-  else if (!S.paused) go(M.resumeMode);
+  else if (!S.calls.length && userTurn() && (!S.trades || S.marketChecked === S.next || S.paused)) onUserClock();
+  else if (!S.paused) go(M.resumeMode);              // at your own pick the other teams may call first
 }
 
 function onClick(e, el, D) {
@@ -312,6 +326,11 @@ function onClick(e, el, D) {
     case 'end': confirmEnd(); break;
     case 'auto': { const c = choices(S, S.picks[S.next].owner, 1)[0]; if (c) userPick(c.i, 'user-auto'); break; }
     case 'trade': openTrade(); break;
+    case 'back': {
+      const { k } = lastMine();
+      confirm(`Back to pick ${S.picks[k].overall}?`, 'Everything from there on is undone, and you are on the clock again.', 'Go back', () => goBack(el, k));
+      break;
+    }
     case 'calls': openCalls(0); break;
     case 'export': exportDraft(D, S, opts); break;
     case 'new': confirm('Start a new draft?', 'This one stays in your drafts, so you can carry on with it later.', 'New draft', () => leave(el)); break;
@@ -652,6 +671,7 @@ function paintCtrl() {
   }
   out.push(btn('end', 'Sim to the end'));
   if (S.userTeams.size) out.push(btn('trade', 'Make a trade'));
+  if (lastMine()) out.push(btn('back', `Back to pick ${S.picks[lastMine().k].overall}`, 'ghost', 'Undo your last pick and everything since'));
   if (S.next) out.push(btn('export', 'Export', 'ghost', EXPORT_TITLE));
   out.push(btn('new', 'New draft', 'ghost'));
   const html = String(h`${out}`);
@@ -831,6 +851,7 @@ function recap(el, D) {
     onAgain: () => start(el, loaded, S.userTeamsAtStart ?? [], { ...opts, seed: randomSeed() }),
     onNew: () => leave(el),
     onExport: () => exportDraft(D, S, opts ?? {}),
+    onBack: k => goBack(el, k),
   });
 }
 

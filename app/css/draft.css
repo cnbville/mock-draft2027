@@ -240,6 +240,9 @@
 .v-draft .dr-yours h2{font-size:clamp(70px, 9vw, 120px);line-height:.85}
 .v-draft .dr-yours h2 small{font-size:22px;font-stretch:100%;color:var(--fg2);font-weight:700;letter-spacing:0}
 .v-draft .dr-yours .muted{font-size:16px;line-height:1.5}
+.v-draft .dr-backs{display:grid;gap:10px;padding-top:16px;border-top:1px solid var(--hair)}
+.v-draft .dr-backs h3{font-size:18px}
+.v-draft .dr-backs .btn small{font-size:12px;font-weight:500;color:var(--fg2)}
 .v-draft .dr-sec{display:grid;gap:14px;min-width:0}
 .v-draft .dr-sechead{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:baseline;justify-content:space-between}
 .v-draft .dr-sechead h2,.v-draft .dr-sec > h2{font-size:24px}
