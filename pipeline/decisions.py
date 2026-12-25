@@ -39,7 +39,7 @@ def load():
         if key(r["player"], r["school"]) not in have:
             have.add(key(r["player"], r["school"]))
             said.append({"name": r["player"], "school": r["school"], "status": "in", "date": r["notes"].split(", ")[1],
-                         "source": f"All Access Football ({GAMES[r['game']]} list)"})
+                         "source": f"{'Senior Bowl' if 'seniorbowl.com' in r['source'] else 'All Access Football'} ({GAMES[r['game']]} list)"})
     return said
 
 
