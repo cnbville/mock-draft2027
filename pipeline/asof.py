@@ -14,7 +14,7 @@ from functools import lru_cache
 import numpy as np
 import pandas as pd
 
-from common import DATA, RAW, norm_name
+from common import CURRENT_SEASON, DATA, RAW, norm_name
 
 HIST = RAW / "hist"
 
@@ -80,15 +80,23 @@ def snap_share(S):
 
 @lru_cache(maxsize=None)
 def when_active(S):
-    """{player: (median share of the snaps in the games he played, how many games)} in season S, over all his teams, and the games so far."""
+    """{player: (his usual share of the snaps, games he played in, games he was in uniform for)} in season S, over all his teams, the same by
+    (player, team), and the games so far. Usual: the middle of the games he played in, or of all he was in uniform for when he sat on the bench
+    in most of them."""
     f = HIST / f"snaps_{S}.csv"
     if not f.exists() or f.stat().st_size < 1000:
-        return {}, 0
+        return {}, {}, 0
     sn = pd.read_csv(f, low_memory=False)
     sn = sn[sn.game_type == "REG"] if "game_type" in sn else sn
     sn["share"] = np.where(sn.position.isin(["K", "P", "LS"]), sn.st_pct, sn[["offense_pct", "defense_pct"]].max(axis=1)).astype(float)
-    g = sn[sn.share > 0].groupby("pfr_player_id").share
-    return dict(zip(g.median().index, zip(g.median(), g.count()))), int(sn.groupby("team").game_id.nunique().max())
+    sn["team"] = sn.team.map(fix)
+
+    def usual(v):
+        played = v[v > 0]
+        return float((played if 2 * len(played) >= len(v) else v).median()), len(played), len(v)
+    every = {k: usual(v) for k, v in sn.groupby("pfr_player_id").share}
+    moved = sn[sn.groupby("pfr_player_id").team.transform("nunique") > 1]
+    return every, {k: usual(v) for k, v in moved.groupby(["pfr_player_id", "team"]).share}, int(sn.groupby("team").game_id.nunique().max())
 
 
 HURT = ["R01", "R04", "R05", "R48", "R49"]      # injured reserve, physically unable to perform, non-football injury
@@ -96,21 +104,25 @@ HURT = ["R01", "R04", "R05", "R48", "R49"]      # injured reserve, physically un
 
 def roles(ro, S):
     """The share of the snaps each player gets when he is healthy: a starter who got hurt is still the starter, and the man who stood in for
-    him is not. From his games this season and last (computed; the cut-offs are estimated)."""
-    now, games = when_active(S)
-    before, _ = when_active(S - 1)
+    him is not. Nor is last year's starter who is healthy and sits on the bench now. From his games this season and last (computed; the cut-offs
+    are estimated)."""
+    now, here, games = when_active(S)
+    before, _, _ = when_active(S - 1)
     out = []
     for r in ro.itertuples():
-        share, n = now.get(r.pfr_id, (0.0, 0))
-        prev, m = before.get(r.pfr_id, (0.0, 0))
+        share, n, there = now.get(r.pfr_id, (0.0, 0, 0))
+        prev, m, _ = before.get(r.pfr_id, (0.0, 0, 0))
         prev = prev if m >= 6 else r.share_prev
+        new = here.get((r.pfr_id, r.team), (0.0, 0, 0))
+        if new[2] >= 4:                                         # came during the season: what he does for his new team, once he settled in
+            share = new[0]
         role = r.share
         if r.status != "DEV":                                   # the practice squad has no starters
             if n:
                 role = max(role, min(share, prev))              # hurt for a while, or came from another team during the season
             reserve = r.status == "RES"
-            if games - n >= 4 and (reserve or r.pay_pct >= 0.5):  # out for long: what he was before counts like four games
-                role = max(role, (share * n + prev * 4) / (n + 4))
+            if games - there >= 4 and (reserve or r.pay_pct >= 0.5):  # out for long: what he was before counts like four games
+                role = max(role, (share * there + prev * 4) / (there + 4))
             if reserve and n >= 3:                              # a new starter who got hurt
                 role = max(role, share * n / (n + 2))
         out.append(min(1.0, role))
@@ -173,6 +185,28 @@ def pff_ids():
     return dict(zip(p.gsis_id, p.pff_id.astype(int)))
 
 
+# Next Gen Stats' position (this season's) and PFF's, in nflverse's player file: where a man really lines up. The rosters list a 3-4 end, an
+# edge rusher and a linebacker who drops back all as "DE" or "OLB", and a tackle who moved inside still as "T".
+LINES_UP = {"EDGE": "EDGE", "INTERIOR_LINE": "DT", "MLB": "LB", "ILB": "LB", "OLB": "LB", "T": "OT", "G": "IOL", "C": "IOL", "ED": "EDGE", "DI": "DT", "LB": "LB",
+            "CB": "CB", "SAFETY": "S", "HIGH_SAFETY": "S", "S": "S"}
+UNITS = [{"OT", "IOL"}, {"EDGE", "DT", "LB"}, {"CB", "S"}]
+
+
+@lru_cache(maxsize=None)
+def lines_up(now):
+    """{gsis_id: position group}: for the season in progress by Next Gen Stats first, for a past one by PFF first."""
+    p = pd.read_csv(RAW / "players.csv", usecols=["gsis_id", "ngs_position", "pff_position"], low_memory=False).dropna(subset=["gsis_id"])
+    ngs, pff = p.ngs_position.map(LINES_UP), p.pff_position.map(LINES_UP)
+    g = ngs.fillna(pff) if now else pff.fillna(ngs)
+    return dict(zip(p.gsis_id[g.notna()], g[g.notna()]))
+
+
+def really(g, listed, up):
+    """His position group: the roster's (g, from what it lists him as), or where he really lines up when that is another spot in the same unit. The
+    roster knows a corner from a safety, unless it only says "DB": a safety in the slot is a corner to one source and a safety to the other."""
+    return up if any({g, up} <= unit for unit in UNITS) and (g not in ("CB", "S") or listed == "DB") else g
+
+
 def group_of(pos, weight, height, sacks_pg):
     g = POS.get(pos, None)
     if g == "OL":
@@ -211,6 +245,8 @@ def players_asof(Y, S=None, roster_file=None):
     ro["weight"] = pd.to_numeric(ro.weight, errors="coerce")
     ro["group"] = [group_of(p, w, h, sacks.get(i, 0.0)) for p, w, h, i in zip(pos, ro.weight, ro.height, ro.gsis_id)]
     ro = ro[ro.group.notna()].copy()
+    up = lines_up(S == CURRENT_SEASON)
+    ro["group"] = [really(g, p, up.get(i)) for g, p, i in zip(ro.group, pos[ro.index], ro.gsis_id)]
     ro["age"] = (pd.Timestamp(f"{Y}-09-01") - pd.to_datetime(ro.birth_date, errors="coerce")).dt.days / 365.25
     ro["k"] = ro.full_name.map(norm_name)
     for lag, col in ((0, "share"), (1, "share_prev")):
@@ -239,8 +275,11 @@ def players_asof(Y, S=None, roster_file=None):
     for col in cols:
         ro[col] = idv[col].where(~use_name, nmv[col])
     ro["draft_number"] = pd.to_numeric(ro.draft_number, errors="coerce")
+    # A drafted player without a contract on file (one starter in 2026) is on his rookie deal of four years.
+    came = pd.to_numeric(ro.get("entry_year", ro.get("rookie_year")), errors="coerce")
+    ro["end_year"] = ro.end_year.fillna((came + 3).where(ro.draft_number.notna() & (came >= S - 3)))
     # A first-rounder still on his rookie deal who starts will have his fifth-year option picked up.
-    rookie = (ro.year_signed == pd.to_numeric(ro.get("entry_year", ro.get("rookie_year")), errors="coerce")) & (ro.draft_number <= 32)
+    rookie = (ro.year_signed == came) & (ro.draft_number <= came.map(first_round_picks()).fillna(32))
     ro.loc[rookie & (ro[["share", "share_prev"]].max(axis=1) >= 0.5), "end_year"] += 1
     ro["pay_pct"] = np.nan
     for g, part in ro.groupby("group"):
@@ -252,6 +291,13 @@ def players_asof(Y, S=None, roster_file=None):
     ro["role"] = roles(ro, S)
     ro["hurt"] = (ro.status == "RES") & ro.status_description_abbr.isin(HURT) if "status_description_abbr" in ro else False
     return ro.copy()
+
+
+@lru_cache(maxsize=None)
+def first_round_picks():
+    """{draft: how many picks round 1 had}: 31 in 2008, 2016 and 2023, when a team had lost its pick."""
+    d = pd.read_csv(RAW / "draft_picks.csv", usecols=["season", "round", "pick"], low_memory=False)
+    return d[d["round"] == 1].groupby("season").pick.max().to_dict()
 
 
 def recent_picks(Y):

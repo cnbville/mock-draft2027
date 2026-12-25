@@ -5,12 +5,14 @@ import re
 import sys
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 import pandas as pd
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "pipeline"))
 
+import asof  # noqa: E402
 import board_moves  # noqa: E402
 import class_depth  # noqa: E402
 import decisions  # noqa: E402
@@ -32,6 +34,36 @@ class Helpers(unittest.TestCase):
         self.assertEqual(norm_college("Ohio St."), "ohio state")
         self.assertEqual(norm_college("Mississippi"), "ole miss")
         self.assertEqual(norm_college("Miami (FL)"), "miami")
+
+
+class Starters(unittest.TestCase):
+    """asof.py: whose job it is when everybody is healthy. In each row: (his usual share of the snaps, games played, games in uniform)."""
+    def role(self, now, here=None, before=(1.0, 17, 17), **facts):
+        row = {"pfr_id": "X", "team": "NYJ", "share": 0.0, "share_prev": 1.0, "status": "ACT", "pay_pct": 0.8} | facts
+        seasons = {2026: ({"X": now} if now else {}, {("X", "NYJ"): here} if here else {}, 14), 2025: ({"X": before}, {}, 17)}
+        with patch.object(asof, "when_active", seasons.get):
+            return asof.roles(pd.DataFrame([row]), 2026)[0]
+
+    def test_a_hurt_starter_keeps_his_job(self):
+        self.assertEqual(self.role(None, status="RES"), 1.0)                                    # out all season
+        self.assertEqual(self.role((1.0, 3, 3), share=0.2, status="RES"), 1.0)                  # three games, then injured reserve
+        self.assertEqual(self.role((1.0, 8, 8), share=0.55), 1.0)                               # missed six games and is back
+
+    def test_a_healthy_man_on_the_bench_has_none(self):
+        self.assertEqual(self.role((0.0, 0, 13)), 0.0)                                          # last year's starter, 13 games in uniform, no snap
+        self.assertAlmostEqual(self.role((0.0, 4, 14), share=0.28), 0.28)                       # lost it after four games
+
+    def test_a_new_team_decides(self):
+        self.assertAlmostEqual(self.role((1.0, 9, 13), here=(0.0, 1, 4), share=0.0), 0.0)       # started for his old team, sits here
+        self.assertEqual(self.role((1.0, 12, 12), here=(1.0, 3, 3), share=0.2), 1.0)            # only three games here: his season counts
+
+    def test_where_he_lines_up(self):
+        self.assertEqual(asof.really("EDGE", "OLB", "LB"), "LB")                                # a linebacker who blitzes
+        self.assertEqual(asof.really("EDGE", "DE", "DT"), "DT")
+        self.assertEqual(asof.really("OT", "T", "IOL"), "IOL")
+        self.assertEqual(asof.really("OT", "T", None), "OT")
+        self.assertEqual(asof.really("WR", "WR", "CB"), "WR")                                   # another side of the ball
+        self.assertEqual([asof.really("S", "FS", "CB"), asof.really("CB", "DB", "S")], ["S", "S"])
 
 
 class BoardMoves(unittest.TestCase):

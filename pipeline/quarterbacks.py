@@ -20,6 +20,7 @@ FIRST, LAST = 2006, 2026                # drafts to learn from; the oldest roste
 SEASONS = (1.0, 0.7, 0.4)               # how much a start counts, this season and the two before (estimated)
 PLAYS = (1.0, 0.6, 0.3)                 # the same for his play (estimated)
 FACE = ((0.13, 3), (0.16, 2), (0.20, 1))      # paid like the face of the team: this share of the cap a year, with this many seasons to go (estimated)
+PAID_UNTIL = (34, 36)                   # and how old he can get before that stops keeping others away: an average one, and one who plays well (estimated)
 PULL = 150                              # plays of a league-average passer mixed in, so a few good games don't make a star (estimated)
 ON_TEAM = ["ACT", "RES", "INA", "DEV", "PUP", "NON", "SUS", "EXE"]
 # What each round is learned from. 'slot' (the log of the team's first pick on the eve of the draft, before anyone traded up for a quarterback)
@@ -83,7 +84,8 @@ def drafted():
 @lru_cache(maxsize=None)
 def deals(Y):
     """Quarterbacks paid like the face of the team before draft Y, on a second contract. The more he gets, the fewer seasons it has to run (FACE).
-    Of 109 teams with one under 33, none took another in round 1."""
+    Of 109 teams with one under 33, none took another in round 1. Older ones: 4 of the 18 whose man was 33 to 36 and played no better than the
+    average did, and none of the 18 whose man still played well."""
     c = asof.contracts_asof(Y - 1, Y)
     c = c[c.gsis_id.notna()].drop_duplicates("gsis_id", keep="last")
     face = np.logical_or.reduce([(c.apy_cap_pct >= share) & (c.end_year >= Y + left - 1) for share, left in FACE])
@@ -126,7 +128,7 @@ def facts(Y, S=None, roster_file=None):
         out[t] = {"id": r.gsis_id if r else None, "name": r.full_name if r else None, "claim": c, "age": age, "epa_over_average": lvl if r else None,
                   "level": float(np.clip(0.02 - lvl, -0.15, 0.15)) / 0.1,
                   "aging": float(np.clip((age if age == age else 27) - 31, 0, 8)) / 4,
-                  "paid": float(r is not None and r.gsis_id in deals(Y) and age < 33),
+                  "paid": float(np.clip(PAID_UNTIL[0] + (PAID_UNTIL[1] - PAID_UNTIL[0]) * np.clip(lvl / 0.08, 0, 1) - age, 0, 1)) if r and r.gsis_id in deals(Y) else 0.0,
                   # The team's own first-rounder of the last five drafts, once he plays about as well as the average starter: 1 of 133 took another
                   "own": float(np.clip((lvl + 0.06) / 0.06, 0, 1)) if own else 0.0,
                   # A first-rounder of the last two drafts. The higher the pick, the longer a team waits: none of 61 gave up on a top-five pick
@@ -190,7 +192,7 @@ def main():
         if y == "r1":
             good, kept, young = T.level < 0, T.claim >= 0.9, T.age < 34
             for name, m in (("his job, under 34, better than average", kept & young & good), ("his job, under 34, not better", kept & young & ~good),
-                            ("his job, 34 or older", kept & ~young), ("nobody's job for sure", ~kept), ("under 33 and paid like the face of the team", T.paid == 1),
+                            ("his job, 34 or older", kept & ~young), ("nobody's job for sure", ~kept), ("paid like the face of the team and not too old", T.paid == 1),
                             ("a round 1 pick from the last two drafts", T.new_r1 > 0), ("its own round 1 pick of the last five drafts, about average or better", T.own > 0.5), ("first pick 1 to 5", T.slot <= np.log(5)),
                             ("first pick 6 to 15", (T.slot > np.log(5)) & (T.slot <= np.log(15))), ("first pick 16 or later", T.slot > np.log(15))):
                 out["test"].setdefault("kinds", []).append({"kind": name, "teams": int(m.sum()), "took_one": round(float(T[m].r1.mean()), 3), "expected": round(float(p[m].mean()), 3)})
