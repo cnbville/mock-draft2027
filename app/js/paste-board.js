@@ -1,7 +1,7 @@
 // A ranking someone pasted (from a website, a spreadsheet, notes) turned into players of the 2027 class. Pure, tested in tests/paste.test.js.
 //
 //   readRanking(text, prospects, staying) -> {
-//     players   [prospect], in the order of the list. When every line starts with its rank, that rank decides
+//     players   [prospect], in the order of the list. When everybody has a rank in front of him, that rank decides
 //     tiers     {prospect id: 'Tier 2'}, from lines such as "Tier 2: starters" above a player
 //     guesses   [{text, p}], names spelled a little differently from the class list
 //     missed    [{text, staying}], lines that name nobody in the class; staying: he plays on in college
@@ -13,7 +13,9 @@ const SUFFIX = new Set(['jr', 'sr', 'ii', 'iii', 'iv', 'v']);
 const bare = w => (w.length > 2 && SUFFIX.has(w.at(-1)) ? w.slice(0, -1) : w);
 // Words of a heading or of the columns next to a name. A line of nothing else names nobody
 const PLAIN = new Set(('rank rk no number player players name names pos position school college team grade tier overall notes note height weight ht wt class year round pick board big top prospects prospect 2027 nfl draft '
-  + 'qb rb wr te ot iol og c edge dt dl de lb cb s db k p ls the and of my your').split(' '));
+  + 'qb rb wr te ot iol og c edge dt dl de lb cb s db k p ls the and of my your previous ranking last week change trend new up down fr so jr sr rs freshman sophomore junior senior redshirt '
+  + 'quarterback running back wide receiver tight end offensive tackle guard center defensive lineman interior edge rusher linebacker cornerback corner safety kicker punter').split(' '));
+const NUMBER = /^\d{1,3}$/;
 
 export function readRanking(text, prospects, staying = []) {
   const byName = new Map(), byLast = new Map(), put = (m, k, p) => { if (m.has(k)) m.get(k).push(p); else m.set(k, [p]); };
@@ -23,39 +25,83 @@ export function readRanking(text, prospects, staying = []) {
     if (short.length !== full.length) put(byName, full.join(' '), p);
     put(byLast, short.at(-1), { p, first: short[0], n: short.length });
   }
-  const longest = Math.max(2, ...[...byName.keys()].map(n => n.split(' ').length)), home = new Set(staying.map(p => bare(words(p.name)).join(' ')));
+  const longest = Math.max(2, ...[...byName.keys()].map(n => n.split(' ').length)), home = new Set(staying.map(p => bare(words(p.name)).join(' '))), schools = new Set(prospects.map(p => words(p.school).join(' ')));
   // Two players of one name: the one whose school or position stands in the line, else the better ranked one
   const best = (same, line) => same.slice().sort((a, b) => fit(b, line) - fit(a, line) || a.board_rank - b.board_rank)[0];
   const fit = (p, line) => (words(p.school).every(w => line.includes(w)) ? 2 : 0) + (line.includes(p.group.toLowerCase()) ? 1 : 0);
 
-  const got = [], tiers = {}, guesses = [], missed = [], seen = new Set();
-  let tier = '';
+  // Every line: who it names, each with the number in front of him, and whether it is a sentence about somebody. A number that stands alone
+  // belongs to the next name.
+  const lines = [];
+  let alone = NaN;
   for (const raw of String(text).split(/\r?\n/)) {
-    const w = words(raw), rank = +(raw.match(/^\W*(\d{1,3})(?![\d'"])/)?.[1] ?? NaN), hits = [];
+    const w = words(raw), start = raw.match(/^\W*(\d{1,3})(?![\d'"])\W*(\S?)/), hits = [];
     if (!w.length) continue;
-    for (let i = 0; i < w.length; i++) {
+    if (w.length === 1 && NUMBER.test(w[0])) { alone = +w[0]; continue; }
+    let rank = start && (w.length < 9 || !/[a-z]/.test(start[2])) ? +start[1] : NaN;
+    for (let i = 0, from = 0; i < w.length; i++) {
       for (let n = Math.min(longest, w.length - i); n >= 2; n--) {
         const same = byName.get(w.slice(i, i + n).join(' '));
-        if (same) { hits.push(best(same, w)); i += n - 1; break; }
+        if (!same) continue;
+        const gap = w.slice(from, i), own = NUMBER.test(gap.at(-1)) ? +gap.at(-1) : gap.filter(x => NUMBER.test(x)).length === 1 ? +gap.find(x => NUMBER.test(x)) : NaN;
+        hits.push({ p: best(same, w), rank: own });
+        i += n - 1; from = i + 1;
+        break;
       }
     }
-    // "Smith, Jeremiah"
-    if (!hits.length) for (let i = 0; i + 1 < w.length && !hits.length; i++) { const same = byName.get(`${w[i + 1]} ${w[i]}`); if (same) hits.push(best(same, w)); }
+    if (!hits.length) { const p = lastFirst(raw, w); if (p) hits.push({ p, rank }); }
+    let slip = null;
+    if (!hits.length && !/^\W*tier\b/i.test(raw)) { const p = guess(w); if (p) { hits.push({ p, rank }); slip = p; } }
+    if (hits.length && !(rank > 0)) { rank = alone; alone = NaN; }
+    const long = w.length > 8 && hits.length * 4 < w.length;
+    // "1. Jeremiah Smith, WR: a better receiver than ..." ranks one player and names others
+    if (hits.length > 1 && long) hits.length = 1;
+    if (hits.length === 1 && rank > 0) hits[0].rank = rank;
+    lines.push({ raw, w, hits, slip, ranked: rank > 0, talk: long && !(rank > 0) });
+  }
+  // Text under the names talks about other players too, so it doesn't count when enough lines are names and little else
+  const named = lines.filter(l => l.hits.length), clear = named.filter(l => !l.talk).length, plain = clear > 2 && clear * 3 >= named.length;
+  const ranked = named.filter(l => l.ranked).length, all = ranked > 2 && ranked * 2 >= named.length;
+
+  const got = [], tiers = {}, guesses = [], missed = [], seen = new Set();
+  let tier = '';
+  for (const { raw, w, hits, slip, ranked: at, talk } of lines) {
+    if (talk && plain) continue;
     if (!hits.length) {
-      if (/^\W*tier\b/i.test(raw)) { tier = raw.trim().replace(/^[^\w]+|[^\w)]+$/g, '').slice(0, 40); continue; }
-      const p = guess(w);
-      if (p) { hits.push(p); if (!seen.has(p.id)) guesses.push({ text: nameIn(raw), p }); }
-      else if (w.filter(x => !PLAIN.has(x) && !/^\d/.test(x)).length >= 2) missed.push({ text: nameIn(raw), staying: [...home].some(n => ` ${w.join(' ')} `.includes(` ${n} `)) });
+      if (/^\W*tier\b/i.test(raw)) tier = raw.trim().replace(/^[^\w]+|[^\w)]+$/g, '').slice(0, 40);
+      else if (!talk && (at || !all) && unknown(w)) missed.push({ text: nameIn(raw), staying: [...home].some(n => ` ${w.join(' ')} `.includes(` ${n} `)) });
+      continue;
     }
-    for (const p of hits) {
+    if (slip && !seen.has(slip.id)) guesses.push({ text: nameIn(raw), p: slip });
+    for (const { p, rank } of hits) {
       if (seen.has(p.id)) continue;
       seen.add(p.id);
       if (tier) { tiers[p.id] = tier; tier = ''; }
-      got.push({ p, rank: hits.length === 1 ? rank : NaN });
+      got.push({ p, rank });
     }
   }
-  if (got.length > 2 && got.every(x => x.rank > 0) && new Set(got.map(x => x.rank)).size === got.length) got.sort((a, b) => a.rank - b.rank);
+  // Numbers in front of the names decide, unless they are grades or the like: those don't run from 1
+  const ranks = got.map(x => x.rank);
+  if (got.length > 2 && ranks.every(r => r > 0) && new Set(ranks).size === got.length && Math.max(...ranks) <= 2 * got.length + 10) got.sort((a, b) => a.rank - b.rank);
   return { players: got.map(x => x.p), tiers, guesses, missed };
+
+  // Two words or more that are no column, no school and no short form of a name in the class ("J. Smith")
+  function unknown(w) {
+    const rest = w.filter(x => !PLAIN.has(x) && !/^\d/.test(x));
+    return rest.length >= 2 && !schools.has(rest.join(' ')) && !(rest.length === 2 && rest[0].length === 1 && byLast.has(rest[1]));
+  }
+
+  // "Smith, Jeremiah" and "Holmes Jr., A.J."
+  function lastFirst(raw, line) {
+    const cells = raw.split(/[,\t|;]/).map(c => words(c).filter(x => !NUMBER.test(x)));
+    for (let k = 0; k + 1 < cells.length; k++) {
+      for (let n = Math.min(2, cells[k + 1].length); n; n--) {
+        const same = cells[k].length && byName.get([...cells[k + 1].slice(0, n), ...bare(['', ...cells[k]]).filter(Boolean)].join(' '));
+        if (same) return best(same, line);
+      }
+    }
+    return null;
+  }
 
   // One letter off, or the short form of a first name (Cam for Cameron). Only when that points to one player
   function guess(line) {

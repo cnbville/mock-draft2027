@@ -29,6 +29,7 @@ export function initSearch(D) {
 
   const players = D.prospects.map(p => ({ p, n: norm(p.name), s: norm(p.school), t: norm(p.teams?.split('|').join(' ')),
     all: norm(`${p.name} ${p.group} ${p.teams?.split('|').join(' ') ?? p.school}`) }));
+  const away = (D.meta.plays_on ?? []).map(([name, school]) => ({ name, school, n: norm(name) }));
   const teams = Object.values(D.teams.teams ?? {}).map(t => {
     const a = teamArt(t.abbr);
     return { t, a, n: norm(a.name), k: norm(a.nick), ab: t.abbr.toLowerCase() };
@@ -80,14 +81,17 @@ export function initSearch(D) {
       const w = homeOf(p);
       return h`<a class="qopt" role="option" href="#history/${p.id}" aria-selected="false">${mark(tracker, w.lg, w.f, 36)}<span><b>${p.name}</b><small>${head(p)}</small></span><em>${span(p)}</em></a>`;
     })}${all.length > past.length + inClass.size ? h`<a class="qopt qall" role="option" href="#players" data-all aria-selected="false">${icon('search')}<span><b>See all ${int(all.length)} players</b></span></a>` : ''}` : '';
+    // Who said he plays on in college is not in the class. With the tracker he is among the histories already
+    const stays = tracker || norm(q).length < 3 ? [] : away.filter(x => scoreText(x.n, norm(q), norm(q).split(' ')) != null).slice(0, 3);
+    const awayHtml = stays.length ? h`<p class="qgroup">Not in the 2027 class</p>${stays.map(x => h`<p class="qopt qaway"><span><b>${x.name}</b><small>${x.school} in 2026 · plays on in college</small></span></p>`)}` : '';
     // the stronger kind of match goes first
     const first = f.bestT < f.bestP ? [teamHtml, playerHtml] : [playerHtml, teamHtml];
-    if (!first[0] && !first[1] && !pastHtml) {
+    if (!first[0] && !first[1] && !pastHtml && !awayHtml) {
       res.innerHTML = String(h`<p class="qnone">No players or teams match “${q.trim()}”.</p>`);
     } else {
-      res.innerHTML = String(h`${first[0]}${first[1]}${pastHtml}`);
+      res.innerHTML = String(h`${first[0]}${first[1]}${awayHtml}${pastHtml}`);
       // ids follow the visual order for keyboard moves
-      [...res.querySelectorAll('.qopt')].forEach((a, i) => { a.id = `qo-${i}`; items[i] = { href: a.getAttribute('href') }; });
+      [...res.querySelectorAll('a.qopt')].forEach((a, i) => { a.id = `qo-${i}`; items[i] = { href: a.getAttribute('href') }; });
     }
     active = -1;
     show(!!q.trim());
@@ -100,7 +104,7 @@ export function initSearch(D) {
   }
 
   function move(d) {
-    const opts = [...res.querySelectorAll('.qopt')];
+    const opts = [...res.querySelectorAll('a.qopt')];
     if (!opts.length) return;
     active = active < 0 && d < 0 ? opts.length - 1 : (active + d + opts.length) % opts.length;
     opts.forEach((o, i) => o.setAttribute('aria-selected', String(i === active)));
@@ -140,7 +144,7 @@ export function initSearch(D) {
     else if (e.key === 'ArrowUp') { e.preventDefault(); move(-1); }
     else if (e.key === 'Enter') {
       e.preventDefault();
-      const opts = [...res.querySelectorAll('.qopt')];
+      const opts = [...res.querySelectorAll('a.qopt')];
       go(opts[active] ?? opts[0]);
     } else if (e.key === 'Escape') {
       e.preventDefault();
@@ -149,7 +153,7 @@ export function initSearch(D) {
   });
   res.addEventListener('mousedown', e => { if (e.target.closest('.qopt')) e.preventDefault(); }); // keep focus while clicking
   res.addEventListener('click', e => {
-    const a = e.target.closest('.qopt');
+    const a = e.target.closest('a.qopt');
     if (!a) return;
     e.preventDefault();
     go(a);

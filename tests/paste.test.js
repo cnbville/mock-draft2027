@@ -29,3 +29,30 @@ test('a pasted ranking: slips and short first names are guessed, the rest is sai
   assert.deepEqual(r.missed, [{ text: 'Arch Manning', staying: true }, { text: 'Nobody Known', staying: false }]);
   assert.deepEqual(r.tiers, { 100: 'Tier 1: blue chips', 101: 'Tier 2' });
 });
+test('a pasted ranking: text under the names names others, and they stay out', () => {
+  const espn = `1. Jeremiah Smith, WR, Ohio State
+Height: 6-3 | Weight: 223 | Class: Junior
+Previous ranking: 2
+Smith has been the best receiver in the country for three seasons, and Colin Simmons said in October that nobody was harder to chase down in the open field.
+2. T.J. Moore, WR, Clemson
+Previous ranking: 7
+Moore is a smooth route runner who reminds some scouts of a young Ellis Robinson with the ball in his hands after every single catch he makes.
+3. Kyngstonn Viliamu-Asa, LB, Notre Dame: quicker than Cameron Cook and most backs he has to cover in the middle of the field
+Previous ranking: not ranked`;
+  const r = readRanking(espn, P);
+  assert.deepEqual(r.players.map(p => p.id - 100), [0, 3, 5]);
+  assert.deepEqual(r.missed, []);
+  assert.deepEqual(ids('Jeremiah Smith\nHe is better than Colin Simmons and everybody else who plays the game right now\nT.J. Moore\nEllis Robinson'), [0, 3, 9]);
+});
+test('a pasted ranking: two columns, one cell on each line, short forms next to the names', () => {
+  assert.deepEqual(ids('1 Jeremiah Smith WR 3 T.J. Moore WR\n2 Colin Simmons EDGE 4 Cameron Cook RB'), [0, 1, 3, 6]);
+  const cells = readRanking('Rank\nPlayer\nSchool\n1\nJeremiah Smith\nWR\nOhio State\n223\n2\nEllis Robinson\nCB\nGeorgia\n190\n3\nAhmad Moten\nDT\nMiami\n', P);
+  assert.deepEqual([cells.players.map(p => p.id - 100), cells.missed], [[0, 9, 4], []]);
+  const cbs = readRanking('1\nJ. Smith\nJeremiah Smith\nWR • Ohio State • Junior\n2\nT. Green\nTrey\'Dez Green\nTE • LSU • Junior\n3\nC. Cook\nCameron Cook\nRB • West Virginia', P);
+  assert.deepEqual([cbs.players.map(p => p.id - 100), cbs.missed], [[0, 2, 6], []]);
+  assert.deepEqual(ids('Moten Sr., Ahmad\nViliamu-Asa, Kyngstonn\n"Moore, T.J."'), [4, 5, 3]);
+  assert.deepEqual(ids('1,"Smith, Jeremiah",WR\n2,"Robinson IV, Ellis",CB'), [0, 9]);
+});
+test('a pasted ranking: grades in front of the names are no ranks', () => {
+  assert.deepEqual(ids('98 Jeremiah Smith\n97 Colin Simmons\n95 T.J. Moore'), [0, 1, 3]);
+});

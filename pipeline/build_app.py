@@ -348,7 +348,8 @@ def main():
         })
     # "schema" is the shape of the app data; the Mac app only uses a downloaded data set with its own schema.
     meta = {"schema": 1, "built": pd.Timestamp.now().strftime("%Y-%m-%d %H:%M"), "boards": BOARDS,
-            "pool_size": len(out), "unmatched_board_players": unmatched, "staying": staying, "decided_by": max(d["date"] for d in decisions.load()), "groups": GROUPS,
+            "pool_size": len(out), "unmatched_board_players": unmatched, "staying": staying,
+            "plays_on": sorted(([d["name"], d["school"]] for d in decisions.load() if d["status"] == "out"), key=lambda d: d[0].split()[-1]), "decided_by": max(d["date"] for d in decisions.load()), "groups": GROUPS,
             "traits": {g: [t[0] for t in v] for g, v in TRAITS.items()}}
     (APP_DATA / "prospects.json").write_text(json.dumps(out, separators=(",", ":")))
     (APP_DATA / "combine_pct.json").write_text(json.dumps(pcts))

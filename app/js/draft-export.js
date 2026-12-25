@@ -7,6 +7,7 @@ import { classRanks, classGrades, explainPick, needsOf } from './draft.js';
 import { label, assetValue } from './ai/market.js';
 import { PARTS } from './ai/why.js';
 import { POS_ORDER, dateLong } from './ui/fmt.js';
+import { find } from './ui/glossary.js';
 
 const HOW = { ai: 'AI', user: 'You', 'user-auto': 'AI, for you' };
 const pc = x => (x == null ? null : 100 * x);
@@ -57,7 +58,7 @@ export function draftFile(D, S, opts = {}) {
     { label: 'Worth, you give', width: 10, type: 0, means: `Points on the chart of real draft-day trades (${points}).` }, { label: 'Worth, you get', width: 10, type: 0 }, { label: 'Answer', width: 20 }, { label: 'What they said', width: 60 }], rows: talks };
 
   const grades = classGrades(S), groups = POS_ORDER.filter(g => g !== 'LS');
-  const teams = { name: 'Teams', cols: [{ label: 'Team', width: 24 }, { label: 'Record', width: 8 }, { label: 'Picked by', width: 10 }, { label: 'Picks', width: 7, type: 0 }, { label: 'Class grade', width: 8, means: 'The players taken against the picks spent, plus what the trades won or lost, compared with the other classes.' }, { label: 'Trade balance', width: 9, type: 0, means: 'What the team got in its trades minus what it gave, in points on the chart of real draft-day trades.' }, { label: 'Positions taken', width: 34 },
+  const teams = { name: 'Teams', cols: [{ label: 'Team', width: 24 }, { label: 'Record', width: 8 }, { label: 'Picked by', width: 10 }, { label: 'Picks', width: 7, type: 0 }, { label: 'Class grade', width: 8, means: find('class grade').text }, { label: 'Trade balance', width: 9, type: 0, means: 'What the team got in its trades minus what it gave, in points on the chart of real draft-day trades.' }, { label: 'Positions taken', width: 34 },
     ...groups.map((g, i) => ({ label: `Need ${g}`, width: 8, type: 2, ...(i ? {} : { name: 'Need', means: 'How many times as likely as an average team the roster makes it to take the position in rounds 1 and 2, before the draft. 1 is average, 2 twice as likely. The AI\'s own number.' }) }))],
   rows: D.teams.order.map(t => {
     const mine = grades[t].picks.map(p => P(p.player).group), needs = needsOf(D, t);

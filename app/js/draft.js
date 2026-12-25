@@ -92,6 +92,11 @@ export const TUNING = {
     fairBuy: [0.08, 0.08, 0.08, 0.16, 0.16, 0.16, 0.16],
     fairRisk: 0.05,
   },
+  // Class grades. A player who falls does so for a reason (medicals, interviews), so `league` of his value is where the league had him in this
+  // draft and the rest where the public board did. At one of the team's three biggest needs he counts for more, where it is set for less, and
+  // least of all behind a quarterback who stays (estimated). With the public board alone, always taking the first name on it was the best class
+  // of 32 every time.
+  grades: { league: 0.5, top: 1.15, small: 0.85, qb: 0.5 },
 };
 
 export function rng(seed) {
@@ -412,11 +417,12 @@ export function classRanks(state) {
   return m;
 }
 
-// Class grade: the value of the players taken against the value of the picks spent, plus what the team won or lost in trades as a share of
+// Class grade: the value of the players taken for this team (TUNING.grades) against the value of the picks spent, plus what the team won or lost in trades as a share of
 // the picks it started with (`trades` and `held`, points on the chart of real trades, 2028 picks and veterans too), ranked against the
 // other classes.
 export function classGrades(state) {
-  const rank = classRanks(state), worth = x => assetValue(state, '_market', x), sum = list => list.reduce((n, x) => n + worth(x), 0);
+  const rank = classRanks(state), worth = x => assetValue(state, '_market', x), sum = list => list.reduce((n, x) => n + worth(x), 0), G = TUNING.grades;
+  const seen = i => state.P[i].talent + state.shared[i], league = new Map([...rank.keys()].sort((a, b) => seen(b) - seen(a)).map((i, k) => [i, k + 1]));
   const out = {};
   for (const t of state.teamIds) out[t] = { picks: [], surplus: 0, spent: 0, trades: 0, held: 0 };
   state.picks.forEach((p, k) => { out[p.owner].held += worth(k); });
@@ -426,9 +432,11 @@ export function classGrades(state) {
     out[t.buyer].held -= now; out[t.seller].held += now;
   }
   const floor = 0.2 * sum([...state.picks.keys()]) / state.teamIds.length;      // a team that started with next to nothing
-  for (const p of state.picks) {
+  for (const [k, p] of state.picks.entries()) {
     if (p.player == null) continue;
-    const got = state.value(rank.get(p.player)), cost = state.value(p.overall);
+    const group = state.P[p.player].group, needs = needsNow(state, p.owner, k), at = needs.findIndex(n => n.g === group);
+    const fit = at < 3 ? G.top : needs[at].x >= 0.7 ? 1 : group === 'QB' ? G.qb : G.small;
+    const got = fit * (G.league * state.value(league.get(p.player)) + (1 - G.league) * state.value(rank.get(p.player))), cost = state.value(p.overall);
     const o = out[p.owner];
     o.picks.push(p);
     o.surplus += got - cost;

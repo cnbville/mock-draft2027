@@ -138,7 +138,7 @@ export function view(el, D) {
     const ta = bs.body.querySelector('textarea'), out = bs.body.querySelector('[data-read]');
     let got = null;
     const read = () => {
-      got = ta.value.trim() ? readRanking(ta.value, D.prospects, D.meta.staying) : null;
+      got = ta.value.trim() ? readRanking(ta.value, D.prospects, (D.meta.plays_on ?? []).map(([name]) => ({ name }))) : null;
       const n = got?.players.length ?? 0, some = (list, f) => h`${list.slice(0, 8).map((x, i) => h`${i ? ', ' : ''}${f(x)}`)}${list.length > 8 ? ` and ${list.length - 8} more` : ''}`;
       const away = got?.missed.filter(x => !x.staying) ?? [], stay = got?.missed.filter(x => x.staying) ?? [];
       out.innerHTML = !got ? '' : String(h`<p><b>${plural(n, 'player')} found.</b>${n ? h` ${some(got.players.slice(0, 3), p => p.name)}${n > 3 ? ', …' : ''}` : ' Is there a full name on each line?'}</p>

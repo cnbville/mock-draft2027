@@ -119,7 +119,7 @@ A web page, opened from the repo (`npm start` serves it locally; no internet nee
 11. AI pick weights and noise sizes (in `app/js/draft.js`, all in one place, labelled estimated): position values (QB 1.18 if needed, EDGE 1.08, OT 1.06 ... RB 0.9), need weight 0.3 in round 1 rising to 0.5, reach chance 4% in round 1 rising to 18%, grade spread 1.6, board noise 0.2.
 12. Placeholder compensatory picks.
 13. Draft order uses the average projected slot; the mock doesn't yet redraw the order per simulation.
-14. Class grades and steals/reaches use each player's rank among the players who entered that mock. The grade also counts what the team won or lost in trades (2026-12-25).
+14. Class grades and steals/reaches use each player's rank among the players who entered that mock. The grade also counts how the league saw the player in that draft, the team's needs, and what it won or lost in trades (2026-12-25).
 15. Needs weights: 65% pay percentile at the position, 35% draft pedigree, minus age past a decline age per position, minus 0.25 for a contract ending after 2026; kicker and punter needs halved.
 
 ## 5. The realism pass (planned next)
