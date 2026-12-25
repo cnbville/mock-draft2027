@@ -342,7 +342,7 @@ def team_block(Y, S=None, roster_file=None):
     teams = {}
     for t in asof.TEAMS:
         part = nf[nf.team == t]
-        needs = {r.group: {f: round(float(getattr(r, f)), 4) for f in asof.NEED_FEATURES} | {"starters": r.starters} |
+        needs = {r.group: {f: round(float(getattr(r, f)), 4) for f in [*asof.NEED_FEATURES, "recent1"]} | {"starters": r.starters} |
                  ({"odds": r.odds} if r.group == "QB" else {}) for r in part.itertuples()}
         scheme = {**prev.get(t, {}), **sc[t]}
         lab = PR.scheme_labels(Y, t) or PR.scheme_labels(S, t)

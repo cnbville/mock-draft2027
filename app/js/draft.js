@@ -36,9 +36,9 @@ export const TUNING = {
   trades: {
     window: [40, 40, 32, 32, 32, 32, 32],      // how far behind a buyer can be, by round (slots; estimated)
     // Chance a workable deal gets done when a team calls, by round (most don't: minutes, few calls, cold feet).
-    // Tuned with overconfidence so trade counts match real draft weekends 2018-2023.
-    // Rounds 2-3 lowered with their calmer day noise (noise.day), which made more deals workable there.
-    dealRate: [0.1, 0.09, 0.06, 0.13, 0.13, 0.13, 0.13],
+    // Tuned with overconfidence so that each round has as many trades as in the drafts of 2016 to 2026: 5.5, 7, 5.6, 5.6, 5, 3 and 0.8,
+    // and two with a veteran.
+    dealRate: [0.1, 0.09, 0.068, 0.09, 0.105, 0.22, 0.8],
     // Round 1: [pick, times that rate], a straight line in between. A deal is rarest at the top: on the 16 draft days from 2011 to 2026 the
     // first pick never moved, picks 2 to 5 moved 0.4 times a year, 6 to 10 once, 11 to 20 1.1 times and 21 to 32 2.7 times.
     dealTop: [[1, 0.04], [2, 0.28], [5, 0.52], [8, 1.3], [15, 0.5], [22, 1.05], [32, 1.65]],
@@ -48,6 +48,11 @@ export const TUNING = {
     // A team with many picks in this draft has no room for them all and rather bundles them; a team with few wants more. A deal is this much
     // likelier (in the exponent) for each pick the team moving up has more than the team moving down.
     crowd: 0.2,
+    // Rivals in a division trade half as often as other pairs: 5% of the 359 real trades of 2016 to 2026, where 10% would be chance (3 of 31).
+    division: 0.5,
+    // A team that moved down hardly pays to come right back up: [picks behind the one it sold, times the chance], a straight line in between.
+    // In a real draft 0.7 teams do so within ten picks and 1.6 within the next ten (the same trades).
+    buyBack: [[1, 0.2], [10, 0.25], [15, 0.7], [25, 1]],
     maxPerRound: [12, 12, 12, 10, 10, 10, 10],  // a safety cap only
     attachment: 0.6,        // how much a team on the clock charges for loving its player (share of the gap)
     // How much a buyer pays over the gain it expects, by round. Teams overrate the right to choose (Massey and
@@ -83,6 +88,9 @@ export const TUNING = {
     // How far below its price it opens (share of the price), by round: not at all on the first two days, where real prices sit close to the
     // chart; on day 3 the smallest pick you can add is often worth more than the gap, so there it takes the nearest one.
     openBelow: [0, 0, 0, 0.3, 0.3, 0.3, 0.3],
+    // The most it asks for, against what you get (on the chart), by round. Nine of ten real moves up of 2016 to 2026 cost less than 1.09, 1.05,
+    // 1.12, 1.15, 1.21 and 1.49 times that in rounds 1 to 6.
+    askMost: [1.2, 1.2, 1.2, 1.2, 1.3, 1.5, 1.5],
     // Your offers only (the AI-to-AI market doesn't use these). Tuned on the offers test for 2020-2023 (every real
     // draft-day trade put to the AI both ways, and 15% short) and checked on 2024-2026.
     // callPremium: when you call to move up, the team wasn't shopping its pick, so it takes no deep-tier discount.

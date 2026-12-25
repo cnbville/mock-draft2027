@@ -46,6 +46,8 @@ def all_features(pff=None):
         with Pool(4) as pool:
             F = pd.concat(pool.map(one_year, YEARS), ignore_index=True)
         F.to_pickle(f)
+    if "recent1" not in F:
+        F["recent1"] = [asof.recent1(Y, t, g) for Y, t, g in zip(F.year, F.team, F.group)]
     for k, first in SINCE.items():
         F.loc[F.year < first, k] = np.nan
     if pff:
@@ -66,8 +68,9 @@ def picks():
 
 
 def design(F, d, facts):
-    """The choices: X[pick, group, fact] (standardised, 0 where it is unknown), y the group taken, b the round bucket, and year and round."""
-    X = np.zeros((len(d), len(GROUPS), len(facts) + 1))
+    """The choices: X[pick, group, fact] (standardised, 0 where it is unknown), y the group taken, b the round bucket, and year and round.
+    Behind the facts: a round 1 pick of its own there in the last two drafts (0 or 1, in round 1 only), and how many it took in this draft."""
+    X = np.zeros((len(d), len(GROUPS), len(facts) + 2))
     row = {k: i for i, k in enumerate(zip(F.year, F.team, F.group))}
     at, y, b, taken = [], [], [], []
     for (Y, t), part in d.groupby(["season", "team"], sort=False):
@@ -84,7 +87,9 @@ def design(F, d, facts):
         X[:, :, j] = z.fillna(0.0).values.astype(float)[at]
     X[:, :, -1] = taken
     order = np.concatenate([p.index.values for _, p in d.groupby(["season", "team"], sort=False)])
-    return X, np.array(y), np.array(b), d.season.loc[order].values, d["round"].loc[order].values
+    rnd = d["round"].loc[order].values
+    X[:, :, -2] = F.recent1.values[at] * (rnd == 1)[:, None]
+    return X, np.array(y), np.array(b), d.season.loc[order].values, rnd
 
 
 def fit(X, y, b, needs=True):
@@ -121,7 +126,7 @@ def left_out(X, y, b, year, needs=True):
 
 
 def named(m, facts):
-    return {f"need|{f}|{k}": round(float(m[1][k, j]), 4) for j, f in enumerate(facts) for k in range(len(BUCKETS))}
+    return {f"need|{f}|{k}": round(float(m[1][k, j]), 4) for j, f in enumerate(facts) for k in range(len(BUCKETS))} | {"recent1|r1": round(float(m[1][0, len(facts)]), 4)}
 
 
 def main():
@@ -151,7 +156,7 @@ def main():
              *[f"| {n} | {int(w.sum())} | {score(base, w):.3f} | {score(mine, w):.3f} | {top3[w].mean():.0%} |" for n, w in parts], "",
              "Weights by round (per standard deviation of the fact; above 0 means the team drafts the position more often):", "",
              "| Fact | " + " | ".join(f"Rounds {lo}-{hi}" for lo, hi in BUCKETS) + " |", "|---|" + "---|" * len(BUCKETS),
-             *[f"| {f} | " + " | ".join(f"{m[1][k, j]:+.2f}" for k in range(len(BUCKETS))) + " |" for j, f in enumerate(facts + ["taken"])]]
+             *[f"| {f} | " + " | ".join(f"{m[1][k, j]:+.2f}" for k in range(len(BUCKETS))) + " |" for j, f in enumerate(facts + ["own round 1 pick of the last two drafts (yes or no, counts in round 1)", "taken"])]]
     print("\n".join(lines[4:]))
     if not a.pff:
         (ROOT / "docs" / "needs-model.md").write_text("\n".join(lines) + "\n")

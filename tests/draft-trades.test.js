@@ -3,6 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as D from '../app/js/draft.js';
 import { assetValue, pickOfValue } from '../app/js/ai/market.js';
+import { executeTrade, goodPartners } from '../app/js/ai/trades.js';
 import { teams, chart, market, draft } from './draft-data.js';
 
 test('AI trades: the buyer pays about the market price in every round and takes its target', () => {
@@ -131,6 +132,47 @@ test('calls: AI teams call you to move up or back, and accepting one makes the t
     }
   }
   assert.ok(seen > 0 && accepted > 0, `${seen} calls, ${accepted} accepted`);
+});
+
+test('rivals in a division trade less, and a team that moved down hardly buys the pick right behind', () => {
+  const st = draft({ seed: 3 }), div = t => teams.teams[t].division, own = k => st.picks[k].owner, { division, buyBack } = st.tuning;
+  const rivals = st.teamIds.filter(t => t !== 'DAL' && div(t) === div('DAL')), far = st.teamIds.filter(t => div(t) !== div('DAL'));
+  assert.equal(rivals.length, 3);
+  assert.equal(goodPartners(st, 'DAL', rivals[0], 20), division);
+  assert.equal(goodPartners(st, 'DAL', far[0], 20), 1);
+  // Pick 11 is sold: the seller stays away from the next ones, the buyer doesn't, and further back it is as before.
+  const s = own(10), b = st.teamIds.find(t => t !== s && div(t) !== div(s) && st.picks.some(p => p.owner === t && p.overall > 11)), o = st.teamIds.find(t => ![s, b].includes(t) && div(t) !== div(s) && div(t) !== div(b));
+  executeTrade(st, b, s, [st.picks.findIndex(p => p.owner === b && p.overall > 11), st.future[b][2]], [10]);
+  assert.equal(goodPartners(st, s, o, 11), buyBack[0][1]);
+  assert.equal(goodPartners(st, s, o, 60), 1);
+  assert.equal(goodPartners(st, b, o, 11), 1);
+  assert.equal(goodPartners(st, s, o, 5), 1);                  // a pick in front of it is a real move up
+  assert.ok(goodPartners(st, s, o, 11) < goodPartners(st, s, o, 24));
+});
+
+test('calls: no team asks far more than the move is worth, and after a no it only calls again with more', () => {
+  let sells = 0, buys = 0;
+  for (let n = 0; n < 6; n++) {
+    const mine = st => st.teamIds.filter((_, i) => i % 4 === n % 4), st0 = draft({}), users = mine(st0), st = draft({ seed: 900 + n, userTeams: users }), said = new Map();
+    const v = l => l.reduce((a, x) => a + assetValue(st, '_market', x), 0);
+    for (let guard = 0; guard < 2000 && st.next < st.picks.length; guard++) {
+      const got = D.advance(st);
+      if (got === 'user') { D.makePick(st, D.choices(st, st.picks[st.next].owner, 1)[0].i, 'user'); continue; }
+      if (got !== 'call') break;
+      for (const c of [...st.calls]) {
+        const price = c.kind === 'buy' ? v(c.userGets) / v(c.userGives) : v(c.userGives) / v(c.userGets);
+        assert.match(c.note, new RegExp(`^The ${teams.teams[c.team].name.split(' ').at(-1)} (want|are) `));
+        if (c.kind === 'sell') { sells++; assert.ok(price <= st.tuning.askMost[st.picks[c.at].round - 1] + 1e-9, `${c.note} ${price}`); }
+        else {
+          const k = [c.team, c.user, c.target].join(); buys++;
+          if (said.has(k)) assert.ok(price > said.get(k) + 0.01, `${c.note} the same offer again`);
+          said.set(k, price);
+        }
+        D.declineCall(st, c);
+      }
+    }
+  }
+  assert.ok(sells > 100 && buys > 50, `${sells} ${buys}`);
 });
 
 test('a counteroffer asks for little more than what your offer is short', () => {

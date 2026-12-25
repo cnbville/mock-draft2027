@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as D from '../app/js/draft.js';
-import { playerFacts, topPull } from '../app/js/ai/model.js';
+import { needOf, playerFacts, topPull } from '../app/js/ai/model.js';
 import { waiting } from '../app/js/ai/market.js';
 import { parts } from '../app/js/ai/why.js';
 import { prospects, teams, chart, model, market, draft } from './draft-data.js';
@@ -85,6 +85,15 @@ test('quarterbacks: nobody takes two in round 1, and a team trades its own only 
   const want = t => teams.teams[t].needs.QB.odds.r1;
   for (const [t, x] of Object.entries(teams.teams)) assert.ok(Number.isFinite(x.needs.QB.odds.r1) && Number.isFinite(x.needs.QB.odds.r2) && Number.isFinite(x.needs.QB.odds.late), t);
   assert.ok(want('NYJ') > 1 && want('SEA') < want('NYJ') - 2 && want('BUF') < -1);
+});
+
+test('round 1: a team looks elsewhere than where its own first-round picks of the last two drafts went', () => {
+  const lately = Object.entries(teams.teams).flatMap(([t, x]) => Object.entries(x.needs).filter(([, n]) => n.recent1).map(([g]) => `${t} ${g}`));
+  assert.ok(lately.includes('TEN EDGE') && lately.includes('LAC EDGE') && lately.length > 40 && lately.length < 80, lately.join(', '));
+  assert.ok(!lately.some(x => / (QB|K|P)$/.test(x)));                      // quarterbacks have their own study
+  const st = draft({}), need = round => needOf(st.C, st.T.TEN, 'EDGE', round), before = [need(1), need(2)];
+  st.T.TEN.recent1.EDGE = 0;
+  assert.ok(need(1) > before[0] + 0.3 && need(2) === before[1]);
 });
 
 test('a team that passed on the quarterbacks at the top holds back until the end of round 1', () => {

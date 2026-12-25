@@ -23,8 +23,8 @@ export const BUCKETS = [[1, 2], [3, 4], [5, 7]];
 export const bucketOf = round => (round <= 2 ? 0 : round <= 4 ? 1 : 2);
 // Round 1 also gets its own talent and position terms on top of rounds 1-2 (the first round is where teams pay
 // for premium positions and quarterbacks). Utility caches keep one slot per round 1, round 2, rounds 3-4, 5, 6-7.
-export const slotOf = round => (round <= 2 ? round - 1 : round <= 4 ? 2 : round === 5 ? 3 : 4);
-export const SLOT_ROUND = [1, 2, 3, 5, 6];
+export const slotOf = round => (round <= 2 ? round - 1 : round <= 4 ? 2 : round - 2);
+export const SLOT_ROUND = [1, 2, 3, 5, 6, 7];
 
 // Quarterbacks go at the very top far more often than late in round 1: in the six drafts the weights come from, 13 of the 30 picks from 1 to 5
 // were quarterbacks and 2 of the 102 from 16 on. 1 at the first pick, 0 at the 32nd and after.
@@ -50,7 +50,7 @@ export function featureNames() {
   for (const g of GROUPS) out.push(`again|${g}`);
   out.push('talent|r1');
   for (const g of GROUPS) out.push(`pos|${g}|r1`);
-  out.push('pos|QB|top');
+  out.push('pos|QB|top', 'recent1|r1');
   out.push('fit|dt_heavy34', 'fit|edge_light34', 'fit|ol_heavy_gap', 'fit|ol_ath_zone', 'fit|cb_speed_man',
     'fit|cb_height_man', 'fit|wr_speed_vertical');
   out.push('gm|pos', 'gm|ath', 'gm|p4', 'gm|senior', 'gm|size', 'gm|sb');
@@ -82,7 +82,7 @@ export function probit(p) {
 // 28 a draft, 20 of them after pick 200, 7 from 151 to 200, 1 before that (computed; the shape is estimated).
 // Boards list more late quarterbacks than teams want: of the 11 from 251 to 300 one was drafted, against 36% of the others (computed). So for
 // them it starts at 250, with a bigger step.
-export const BOARD = 300, DEEP = { step: 0.3, places: 273, round: [6, 6, 4, 4, 0.55], QB: { from: 250, step: 0.9 } };
+export const BOARD = 300, DEEP = { step: 0.3, places: 273, round: [6, 6, 4.5, 1.8, 1, 0.55], QB: { from: 250, step: 0.9 } };
 const lastOf = g => DEEP[g]?.from ?? BOARD;
 const deep = (g, place) => DEEP.round.map(x => x * ((DEEP[g]?.step ?? DEEP.step) + (place - lastOf(g)) / DEEP.places));
 // When all public boards are short (150 names in the fall), a player they don't reach (guess) was passed over by a list half as long: half of
@@ -90,7 +90,7 @@ const deep = (g, place) => DEEP.round.map(x => x * ((DEEP[g]?.step ?? DEEP.step)
 // about as often as teams did (docs/ai-design.md). Long boards leave out most kickers, punters and long snappers too, so those have their own
 // numbers: four or five go in a test draft, one in two drafts before round 5, as in real ones. A past draft has no guess at all, only on the
 // board or not.
-const SHORT_BOARD = 0.5, SPECIALIST = [0.8, 0.8, 0.8, 0.6, 0.6], SPECIALISTS = new Set(['K', 'P', 'LS']), flat = x => SLOT_ROUND.map(() => x);
+const SHORT_BOARD = 0.5, SPECIALIST = [0.8, 0.8, 0.8, 0.6, 0.6, 0.6], SPECIALISTS = new Set(['K', 'P', 'LS']), flat = x => SLOT_ROUND.map(() => x);
 const offboard = (p, listed, rank) => !listed && p.guess == null ? flat(1) : SPECIALISTS.has(p.group) ? SPECIALIST : p.guess ? flat(SHORT_BOARD) : deep(p.group, rank);
 
 // Per-player facts that don't depend on the team. `rank` is his place on the public boards, or for a player off the board the place his
@@ -139,6 +139,8 @@ export function teamFacts(team, model) {
   const hot = fo.new_hc ? 0 : clip(((0.45 - (st.win_pct ?? 0.5)) + (0.45 - (st.win_pct_prev ?? 0.5))) * 2, 0, 1);
   return {
     abbr: team.abbr, need, qb: { ...team.needs?.QB?.odds },
+    // A round 1 pick of its own at the position in the last two drafts: only counts in round 1
+    recent1: Object.fromEntries(GROUPS.map(g => [g, team.needs?.[g]?.recent1 ?? 0])),
     front34: sc.front === '34' ? 1 : 0,
     gap: sc.run_scheme === 'gap_power' ? 1 : 0,
     zone: sc.run_scheme === 'outside_zone' || sc.run_scheme === 'inside_zone_duo' || sc.off_family === 'shanahan_wcoast' ? 1 : 0,
@@ -180,6 +182,7 @@ export function features(C, T, P, dyn, out = []) {
   put(A.scarce[b], Math.log(dyn.groupRank));
   out.push(A.pos[n][b], 1);
   if (dyn.round === 1) { put(A.talent1, P.talent); out.push(A.pos1[n], 1); if (g === 'QB') dyn.first == null ? push('pos|QB|top', topOf(dyn.overall)) : dyn.taken || put(A.again[n], passedOf(dyn.overall, dyn.first)); }
+  if (dyn.round === 1) push('recent1|r1', T.recent1[g]);
   if (g === 'QB') push(`qb|${qbRound(dyn.round)}`, T.qb[qbRound(dyn.round)]);
   const nd = T.need[g];
   if (nd) for (let f = 0; f < NEED_FEATURES.length; f++) if (nd[f]) out.push(A.need[f][b], nd[f]);
@@ -214,8 +217,8 @@ export function features(C, T, P, dyn, out = []) {
 // What the team's roster does to its odds of taking this position in this round, as a log: 0 is an average need, +0.7 doubles the odds.
 export function needOf(C, T, g, round) {
   if (g === 'QB') return (C.w[C.idx[`qb|${qbRound(round)}`]] ?? 0) * (T.qb[qbRound(round)] ?? 0);
-  const b = bucketOf(round);
-  return (T.need[g] ?? []).reduce((s, v, n) => s + C.w[C.idx[`need|${NEED_FEATURES[n]}|${b}`]] * v, 0);
+  const b = bucketOf(round), lately = round === 1 ? C.w[C.idx['recent1|r1']] * T.recent1[g] : 0;
+  return (T.need[g] ?? []).reduce((s, v, n) => s + C.w[C.idx[`need|${NEED_FEATURES[n]}|${b}`]] * v, lately);
 }
 
 // What the players a team already took at a position in this draft do to its score for another one there: [for each of them, once].

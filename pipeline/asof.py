@@ -264,6 +264,24 @@ def recent_picks(Y):
     return d.groupby(["team", "group"]).size().to_dict()
 
 
+@lru_cache(maxsize=None)
+def _first_round():
+    """{(season, team): the positions it took in round 1}, at the position each player had before his draft (class_depth.py)."""
+    import class_depth
+    from build_app import NAME_ALIASES
+    read = lambda name: pd.read_csv(RAW / name, low_memory=False)
+    d = read("draft_picks.csv")
+    d = d[(d.season >= 2006) & (d["round"] == 1)].copy()
+    d["group"] = class_depth.positions(d, read("combine.csv"), read("players.csv"), class_depth.past_boards(), NAME_ALIASES)
+    return d.assign(team=d.team.map(fix)).groupby(["season", "team"]).group.agg(set).to_dict()
+
+
+def recent1(Y, team, g):
+    """1 when the team took this position in round 1 of one of the two drafts before Y, else 0. It hardly ever does so again: 5% of the round 1 picks
+    of 2017 to 2026 went to such a position, 11% by chance (computed, without quarterbacks). From three years on it makes no difference."""
+    return float(any(g in _first_round().get((Y - n, team), ()) for n in (1, 2)))
+
+
 NEED_FEATURES = ["pay", "ped", "snap", "snap_prev", "old", "exp_now", "exp_next", "depth", "open", "invest"]
 
 
@@ -297,7 +315,7 @@ def need_features(Y, S=None, roster_file=None):
             open_ = float((n - (st.role >= (0.15 if g in ("K", "P") else 0.3)).sum()) / n)
             rows.append({"year": Y, "team": t, "group": g, "pay": pay, "ped": ped, "snap": snap,
                          "snap_prev": snap_prev, "old": old, "exp_now": exp_now, "exp_next": exp_next,
-                         "depth": depth, "open": open_, "invest": float(inv.get((t, g), 0)),
+                         "depth": depth, "open": open_, "invest": float(inv.get((t, g), 0)), "recent1": 0.0 if g == "QB" else recent1(Y, t, g),
                          "odds": Q.odds(qb[t], Y) if g == "QB" else None,
                          "starters": [{"name": p.full_name, "pff": pff_ids().get(p.gsis_id), "age": None if pd.isna(p.age) else round(float(p.age), 1),
                                        "snap_share": round(float(p.share), 2), **({"hurt": True} if p.hurt else {}),

@@ -4,7 +4,7 @@
 
 import { snapshot, assetValue, sellerAsk, buyerMax, nextPick, picksOf, spareAssets, giveBacks, findPackage, pickOfValue, label,
   isCurrent, isFuture } from './market.js';
-import { executeTrade, propensity, onLine } from './trades.js';
+import { executeTrade, goodPartners, propensity, onLine } from './trades.js';
 
 export { executeTrade };
 
@@ -12,6 +12,8 @@ export { executeTrade };
 export const CLOCK = [10, 7, 5, 5, 5, 5, 4];
 const MINUTES_PER_CALL = 1;   // estimated: one offer and answer takes about a minute
 
+// "The Panthers"
+const club = (state, t) => `The ${(state.teams.teams[t]?.name ?? t).split(' ').at(-1)}`;
 const ownerOf = (state, x) => (isCurrent(x) ? state.picks[x].owner : x.owner);
 const same = (a, b) => (isCurrent(a) || isCurrent(b) ? a === b
   : a.round === b.round && a.original === b.original && (a.season ?? 0) === (b.season ?? 0));
@@ -102,13 +104,13 @@ export function evaluateOffer(state, user, give, get) {
     pressure = Math.min(1, state.clock.used / limit);
   }
   const f = firmness(state, partner, round);
-  if (f.lowballs >= 3) return { decision: 'reject', reason: `${partner} has stopped taking your calls this round.`, partner };
+  if (f.lowballs >= 3) return { decision: 'reject', reason: `${club(state, partner)} have stopped taking your calls this round.`, partner };
   const j = judge(state, partner, give, get, { pressure });
   const size = Math.max(marketValue(state, give), marketValue(state, get), 1);
   if (j.net >= 0) return { decision: 'accept', reason: acceptReason(state, j, size), partner, judge: j };
   if (j.net < -0.15 * size) {
     f.lowballs++;
-    if (f.lowballs >= 3) return { decision: 'reject', reason: `That's three lowballs. ${partner} is done talking this round.`, partner, judge: j };
+    if (f.lowballs >= 3) return { decision: 'reject', reason: `That's three lowballs. ${club(state, partner)} are done talking this round.`, partner, judge: j };
   }
   const nextPressure = onClock ? Math.min(1, (state.clock.used + MINUTES_PER_CALL) / CLOCK[round - 1]) : 0;
   const c = findCounter(state, user, partner, give, get, nextPressure, j);
@@ -201,15 +203,18 @@ export function makeCalls(state) {
     }
     cands.sort((x, y) => y.bm.max / y.gap - x.bm.max / x.gap);
     for (const c of cands.slice(0, 3)) {
-      if (state.r() >= rate * propensity(state, c.b, 'up')) continue;
+      if (state.r() >= rate * propensity(state, c.b, 'up') * goodPartners(state, c.b, user, k)) continue;
       // Their opening offer: about the market price, never above their most.
       const need = Math.min(c.bm.max, c.gap * (1 + tr.margin));
       const pkg = findPackage(state, { payer: c.b, payee: '_market', need: need * 0.98, cap: c.bm.max,
         payerAssets: spareAssets(state, c.b, c.j), payeeAssets: giveBacks(state, user, c.j), least: 1 });
       if (!pkg) continue;
+      // You turned the same team down for the same player: it only calls again with more.
+      const price = (get, give) => marketValue(state, get) / marketValue(state, give), now = price([c.j, ...pkg.extras], [k, ...pkg.back]);
+      if (state.callLog.some(x => x.answer === 'declined' && x.team === c.b && x.user === user && x.target === c.bm.target && now < price(x.userGets, x.userGives) + 0.02)) continue;
       calls.push({ id: `${k}-${c.b}`, kind: 'buy', team: c.b, user, at: k, target: c.bm.target,
         userGives: [k, ...pkg.back], userGets: [c.j, ...pkg.extras],
-        note: `${c.b} wants to move up to ${pk.overall}.` });
+        note: `${club(state, c.b)} want to move up to ${pk.overall}.` });
     }
   } else if (pk.target == null) {
     const s = pk.owner;
@@ -219,13 +224,14 @@ export function makeCalls(state) {
       const sa = sellerAsk(state, s, k, j, null);
       if (sa.loss >= sa.gap) continue;     // only a team whose tier is deep shops its pick
       const near = 2 * (1 - (j - k) / (W + 1)), top = round === 1 ? onLine(tr.dealTop, pk.overall) : 1;      // the first picks are hardly ever for sale
-      if (state.r() >= tr.shopRate[round - 1] * near * top * propensity(state, s, 'down')) continue;
-      const pkg = findPackage(state, { payer: user, payee: s, need: sa.ask, payerAssets: spareAssets(state, user, j),
-        payeeAssets: giveBacks(state, s, j), give: tr.openBelow[round - 1], least: 1 });
+      if (state.r() >= tr.shopRate[round - 1] * near * top * propensity(state, s, 'down') * goodPartners(state, user, s, k)) continue;
+      // It doesn't ask for a pick worth far more than the move, only because you have no smaller one.
+      const pkg = findPackage(state, { payer: '_market', payee: s, need: sa.ask, payerAssets: spareAssets(state, user, j), payeeAssets: giveBacks(state, s, j),
+        give: tr.openBelow[round - 1], cap: tr.askMost[round - 1] * assetValue(state, '_market', k) - assetValue(state, '_market', j), firm: true, least: 1 });
       if (!pkg) continue;
       calls.push({ id: `${k}-${s}`, kind: 'sell', team: s, user, at: k,
         userGives: [j, ...pkg.extras], userGets: [k, ...pkg.back],
-        note: `${s} is open to moving back from ${pk.overall}.` });
+        note: `${club(state, s)} are open to moving back from ${pk.overall}.` });
     }
   }
   return calls;

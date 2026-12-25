@@ -351,7 +351,7 @@ export function findPackage(state, opts) {
   return null;
 }
 
-function searchPackage(state, { payer, payee, need, cap = Infinity, target = null, payerAssets, payeeAssets = [], max = 3, least = 0, backOnly = false, give = state.tuning.slack ?? 0 }) {
+function searchPackage(state, { payer, payee, need, cap = Infinity, target = null, payerAssets, payeeAssets = [], max = 3, least = 0, backOnly = false, give = state.tuning.slack ?? 0, firm = false }) {
   const tr = state.tuning;
   const A = payerAssets.map(a => ({ a, toPayee: assetValue(state, payee, a), toPayer: assetValue(state, payer, a) }));
   const B = [null, ...payeeAssets.map(a => ({ a, toPayee: assetValue(state, payee, a), toPayer: assetValue(state, payer, a) }))];
@@ -364,8 +364,8 @@ function searchPackage(state, { payer, payee, need, cap = Infinity, target = nul
     for (const g of B) {
       if (g && set.length === 0 && !backOnly) continue;
       const ee = vPayee - (g?.toPayee ?? 0), er = vPayer - (g?.toPayer ?? 0);
-      // To get a deal done in minutes, either side gives a little (slack, a share of the price; tuned).
-      if (ee < need - slack || er > cap + slack) continue;
+      // To get a deal done in minutes, either side gives a little (slack, a share of the price; tuned), unless the payer's cap is firm.
+      if (ee < need - slack || er > cap + (firm ? 0 : slack)) continue;
       const score = Math.abs(ee - (target ?? need)) + scale * tr.assetFuss * (set.length + (g ? 1 : 0));
       if (!best || score < best.score) best = { score, extras: set.map(x => x.a), back: g ? [g.a] : [], toPayee: ee, toPayer: er };
     }

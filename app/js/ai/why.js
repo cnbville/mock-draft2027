@@ -18,7 +18,7 @@ export const PARTS = [
   ['scouts', 'Own scouts', 'Random, drawn once per draft for each player and team: how this team sees him compared with the league.'],
   ['luck', 'The day', 'Random, drawn for every player at every pick: the call in the room.'],
 ];
-const KIND = { talent: 'board', new_gm_talent: 'board', model_gap: 'model', offboard: 'offboard', pos: 'position', need: 'need', qb: 'need', fit: 'scheme', gm: 'gm',
+const KIND = { talent: 'board', new_gm_talent: 'board', model_gap: 'model', offboard: 'offboard', pos: 'position', need: 'need', recent1: 'need', qb: 'need', fit: 'scheme', gm: 'gm',
   taken: 'now', again: 'now', run: 'now', scarce: 'now' };
 
 // The parts of utility(state, team, i, round, groupRank), by key, plus what the team saves by waiting (market.js) and the day's draw, when there was one.

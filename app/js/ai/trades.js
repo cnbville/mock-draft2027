@@ -23,6 +23,20 @@ export function propensity(state, team, side) {
   return h != null && state.avgTradeRate ? Math.sqrt(h / state.avgTradeRate) : 1;
 }
 
+// How likely these two do business at pick k, against any other pair (1): rivals in a division trade half as often, and a team that has just
+// moved down hardly pays to come back up to a pick right behind the one it sold (TUNING.trades division and buyBack).
+export function goodPartners(state, buyer, seller, k) {
+  const tr = state.tuning, home = t => state.teams.teams[t]?.division;
+  const at = state.picks[k].overall;
+  let back = 1;
+  for (const t of state.tradeLog) {
+    if (t.seller !== buyer || t.withPlayer) continue;
+    const sold = Math.min(...t.gotAssets.filter(isCurrent).map(p => state.picks[p].overall));
+    if (sold < at) back = Math.min(back, onLine(tr.buyBack, at - sold));
+  }
+  return back * (home(buyer) && home(buyer) === home(seller) ? tr.division : 1);
+}
+
 // Moves assets between two teams and logs the trade. `a` gives `giveA`, `b` gives `giveB`.
 export function executeTrade(state, a, b, giveA, giveB, note = '', meta = {}) {
   const move = (x, from, to) => {
@@ -112,7 +126,7 @@ export function tryMarket(state) {
     // room are keener, against the price and against what the pick is worth.
     const keen = Math.min(1, d.room / Math.max(1, 0.25 * d.bm.gap)) * Math.min(1, d.room / Math.max(1e-9, tr.effort[round - 1] * assetValue(state, '_market', k)));
     const have = t => state.picks.reduce((n, p) => n + (p.owner === t), 0);
-    const p = tr.dealRate[round - 1] * (round === 1 ? onLine(tr.dealTop, pk.overall) : 1) * propensity(state, d.b, 'up') * propensity(state, s, 'down') * keen
+    const p = tr.dealRate[round - 1] * (round === 1 ? onLine(tr.dealTop, pk.overall) : 1) * propensity(state, d.b, 'up') * propensity(state, s, 'down') * goodPartners(state, d.b, s, k) * keen
       * Math.exp(tr.crowd * (have(d.b) - have(s)));
     if (state.r() >= p) continue;
     executeTrade(state, d.b, s, [d.j, ...pkg.extras], [k, ...pkg.back],
