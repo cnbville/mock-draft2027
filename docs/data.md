@@ -38,7 +38,7 @@ The public boards were copied from the public pages by a summariser on 2026-10-1
 - **Past drafts to college players**: last roster season S, drafted in S+1, by normalised name and school, then by name alone when it is unique that year. Matched share of real picks: 82-85% for 2017-18, 90-99% from 2019. Before 2017 the rosters are too thin, so the model trains on 2017-2026.
 - **Board players to roster players**: by normalised name, then school. Two nicknames are mapped by hand (`NAME_ALIASES` in `pipeline/build_app.py`). A player who declared or stands on a board but is on no 2026 roster (he sat out, or the list misses him) comes from his 2025 roster (`off_roster` in `pipeline/players.py`): ten players, for example Brendan Sorsby, Ezra Christensen and Jabari Mack. All board players are found now.
 - **Positions**: the boards' position wins. Otherwise the roster position, with vague ones split by size (OL: 6'5" and up is a tackle; DL: 285 lb and up is an interior lineman unless he has a sack every three games, and 280 lb and up is one in the app when no board lists him, which is right for 26 of the 27 who are on a board; DB: 200 lb and up is a safety). Estimated cut-offs.
-- **Pick ownership**: each team's own picks moved by the trade list in date order. When a team traded a pick in a round where it held two, the data doesn't say which; the tool assumes its own. `data/pick_overrides.csv` can fix a known case (empty for now).
+- **Pick ownership**: `data/pick-owners-2027.csv` (in git) lists every 2027 and 2028 pick that is not with its own team, with the trade, its date and the source. Published, checked 2026-12-24; all other picks are at home. Trades after that date come from nflverse's list.
 
 ## Team art (logos and colours)
 
@@ -63,8 +63,8 @@ Built by `pipeline/art.py` into `app/data/art.json` and `app/img/nfl/<ABBR>.webp
 - "Games" counts games with a recorded stat, so it undercounts defenders and can't tell injury from depth.
 - ESPN's class year was broken before 2017 in the rosters, so class is also estimated from seasons on a roster.
 - College birth dates aren't in the data, so age can't be used.
-- Trades in the data end in April 2026. Summer 2026 trades and the coming trade deadline are missing.
-- Compensatory picks are announced in March 2027; the mock uses 33 placeholders in rounds 3-7.
+- The veterans in nflverse's trade list end in April 2026. For the picks, `data/pick-owners-2027.csv` has everything up to 24 December 2026.
+- Compensatory picks are announced in March 2027. Until then `data/comp-picks-2027.csv` has NFL.com's projection.
 - Cap space uses contract averages and an estimated $305M 2027 cap.
 - Some board players may have been hurt or changed position since the board was written.
 - The College Football Data API itself, ESPN and Pro Football Reference were blocked by the build machine's network. The data came through the GitHub mirrors above.

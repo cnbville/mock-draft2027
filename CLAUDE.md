@@ -16,21 +16,22 @@ A front-office draft room for the real 2027 NFL draft. Owner: Raichel (GitHub `c
 
 ## Layout
 - `pipeline/`: Python that turns `raw/` downloads into `app/data/*.json`. `fetch.py` downloads, `run_all.py` rebuilds (about 2 minutes).
-- `app/`: the app's front end (Showtime look, plain ES modules, no build). `js/draft.js` and `js/ai/` are the mock draft engine (pure logic, every tuning number in `TUNING`); `js/views/` are the screens; `js/ui/` the shared parts (every stat needs an explanation in `js/ui/glossary.js`, shown on hover); `js/platform.js` the browser/Mac layer; `js/store.js` saves your board and your standings entries; `js/standings.js` and `js/live.js` fetch live standings and re-project the draft order; `js/export.js` and `js/draft-export.js` say what goes in the Excel files; `js/draft-save.js` packs a mock draft and `js/drafts.js` keeps your last 25 on this computer (IndexedDB).
+- `app/`: the app's front end (Showtime look, plain ES modules, no build). `js/draft.js` and `js/ai/` are the mock draft engine (pure logic, every tuning number in `TUNING`); `js/views/` are the screens; `js/ui/` the shared parts (every stat needs an explanation in `js/ui/glossary.js`, shown on hover); `js/tracker.js` reads the player tracker's data, with one file per idea next to it (`compare`, `similar`, `splits`, `changes`, `combine`, `past-drafts`, `team-season`, `searches`); `js/platform.js` the browser/Mac layer; `js/store.js` saves your board and your standings entries; `js/standings.js` and `js/live.js` fetch live standings and re-project the draft order; `js/export.js` and `js/draft-export.js` say what goes in the Excel files; `js/draft-save.js` packs a mock draft and `js/drafts.js` keeps your last 25 on this computer (IndexedDB).
 - `mac/`: the Player Tracker app (Swift, one window around `app/`), which reads the owner's PFF files. How it works, how to build the .dmg and how to test it: `docs/player-tracker-app.md`.
 - `src-tauri/`: the free Mock Draft 2027 app (Tauri 2), without PFF. How it works: `docs/mac-app.md`. GitHub builds the .dmg (`.github/workflows/mac.yml`, artifact Mock-Draft-2027-mac). Claude's redesign picks waiting for Raichel: `docs/redesign-picks.md`.
 - `tracker/`: reads the owner's PFF files into the player tracker (`docs/tracker.md`) and scores the 2027 class with the PFF draft model (`docs/pff-model.md`). PFF data must never be committed: this repo is public. `tools/fake_pff.py` makes a made-up PFF folder of the real size to try it on.
 - `data/boards/`: public big boards copied by hand, one CSV per board and date. Add a new one and list it in `BOARDS` in `pipeline/build_app.py`.
-- `data/qb-need.json`: when teams take a quarterback, learned from every draft since 2006 (`pipeline/quarterbacks.py`; once a year, after the draft).
+- `data/qb-need.json`: when teams take a quarterback, learned from every draft since 2006 (`pipeline/quarterbacks.py`; once a year, after the draft). `data/need-weights.json`: what a hole at any other position is worth (`pipeline/needs_model.py`).
+- `data/pick-owners-2027.csv` and `data/comp-picks-2027.csv`: who owns which 2027 and 2028 pick, and the projected compensatory picks. Copied by hand, each line with its source.
 - `data/decisions-2027.csv`: who declared (`in`) and who stays in college (`out`), each with its source. Rebuild after a change (`run_all.py`), then `tracker/class-2027.json.gz` carries it to the tracker.
 - `data/research/allstar.csv` (who accepted the Senior Bowl or Shrine Bowl, counts as declared) and `data/missed-games-2026.csv` (why a player missed games): copied by hand, each line with its source.
 - `data/bowl-out-2026.csv` (who sits out his bowl game): copied by hand, each line with its source. `python3 pipeline/college_games.py` puts it in the app for the Games to watch screen (`js/college-games.js`, `js/views/watch.js`).
 - `tests/`: `npm test` (engine) and `python3 -m unittest discover tests` (data).
 
 ## Commands
-- `mac/build.sh --dmg`: build Player Tracker and its .dmg, on a Mac.
+- `mac/check.sh`: build Player Tracker, try every screen on a clone of the PFF folder and make the .dmg, on a Mac (about 10 minutes). `mac/build.sh --dmg` only builds.
 - `python3 tracker/serve.py ~/Downloads/pff`: update the tracker's data and open it in the browser, for work on the page.
 - `npm start`: serve the app at http://localhost:8027.
 - `npm run app:dev` / `npm run app:build`: run or build the Mac app (on a Mac, after `npm ci`).
 - `npm test` and `python3 -m unittest discover tests`.
-- `python3 pipeline/fetch.py --fresh && python3 pipeline/run_all.py`: weekly refresh in season.
+- `python3 pipeline/fetch.py --fresh && python3 pipeline/run_all.py`: weekly refresh in season. It needs Node too.

@@ -87,8 +87,8 @@ Computed from the data: low games played in a season (could be injury, suspensio
 ### 3.10 Teams, picks and order
 - **Draft order**: the 2026 season so far plus the rest simulated 2,000 times from each team's point margin so far, blended with last season (computed). Non-playoff teams pick 1-18 by record; playoff teams 19-32 by how far they go. The page shows each team's likely range.
 - **Live standings** (added 2026-10-21): the app re-projects the order itself each time it opens, from nflverse's `games.csv` fetched live (free, no key; `app/js/standings.js`, the same model as `pipeline/nfl.py`). Ties go to the weaker strength of schedule (published rule). If the fetch fails it uses the games this computer last fetched, or the games built into `teams.json`, whichever is newer. The Standings screen (`#standings`) lets you enter a team's W-L-T and, after the season, its playoff result; your record replaces the team's until the games show more games than it. Real playoff results in the data are used once played.
-- **Pick ownership**: each team's own seven picks, moved by the listed trades. Where a team gave a pick in a round it held twice, the trade data doesn't say which; a small hand table fixes known cases (marked "from memory, check").
-- **Compensatory picks** (rounds 3-7) are announced in March and aren't modelled yet; the draft has 224 picks plus a placeholder count of 33 compensatory picks spread across rounds 3-7 at the end of each round (estimated) so it reaches the usual 257.
+- **Pick ownership**: published, every 2027 and 2028 pick that is not with its own team stands in `data/pick-owners-2027.csv` with its trade, date and source (checked 2026-12-24). Trades after that date come from nflverse.
+- **Compensatory picks** (rounds 3-7) are announced in March. Until then the app uses NFL.com's projection, team by team (`data/comp-picks-2027.csv`, checked 2026-12-24).
 - **Needs**: for each position group, the team's current starters by 2026 snaps, their pay as a share of the cap, the pick spent on them, their age and whether their contract ends after 2026. A starter on injured reserve still counts. What each fact is worth is fitted on real drafts (computed); quarterbacks have their own study since 2006 (`pipeline/quarterbacks.py`).
 - **Cap**: 2027 commitments from active contracts, estimated from contract averages. Real cap sheets differ.
 
@@ -118,7 +118,7 @@ A web page, opened from the repo (`npm start` serves it locally; no internet nee
 9. Team habits instead of GM habits.
 10. The consensus: average rank of the three boards, the newest board counted double. Since 2026-12-24 the consensus of 26 boards counts three times.
 11. AI pick weights and noise sizes (in `app/js/draft.js`, all in one place, labelled estimated): position values (QB 1.18 if needed, EDGE 1.08, OT 1.06 ... RB 0.9), need weight 0.3 in round 1 rising to 0.5, reach chance 4% in round 1 rising to 18%, grade spread 1.6, board noise 0.2.
-12. Placeholder compensatory picks.
+12. Compensatory picks as NFL.com projects them, until the league awards the real ones in March.
 13. Draft order uses the average projected slot; the mock doesn't yet redraw the order per simulation.
 14. Class grades and steals/reaches use each player's rank among the players who entered that mock. The grade also counts how the league saw the player in that draft, the team's needs, and what it won or lost in trades (2026-12-25).
 15. Needs weights: 65% pay percentile at the position, 35% draft pedigree, minus age past a decline age per position, minus 0.25 for a contract ending after 2026; kicker and punter needs halved.
@@ -141,8 +141,7 @@ Things real draft rooms have that tonight's build leaves for later:
 - No birth dates for college players.
 - The three boards were copied by a summariser; spot-check them.
 - Draft order is a projection until January.
-- Compensatory picks are placeholders until March.
-- Pick ownership comes from trade data that ends in April 2026, plus a small hand table.
+- Compensatory picks are a projection until March.
 
 ## PFF (2026-12-24)
 The player tracker (`docs/tracker.md`) and the draft model rebuilt on the owner's PFF files (`docs/pff-model.md`). Both run on the owner's Mac, in the Player Tracker app (`docs/player-tracker-app.md`); the data never enters this repo.
@@ -164,6 +163,12 @@ Picked by Claude in that work, confirm later:
 - A team weighs its next pick when that is at most 24 picks away, and as much as the one on the clock.
 - How often round 1 deals get done, by pick (`TUNING.trades.dealTop`).
 - Veterans for sale: players in the last year of their contract, at every position the team on the clock needs, for about the price of its pick.
+
+The night of 2026-12-25 (Raichel asked for constant improvements and new features while asleep). All of it was picked by Claude, confirm later:
+- **Tracker**: single games and latest games; one season up close with players like him; past drafts and combine results; the Experience filter with transfers; strong opponents apart; every season against the one before; a page for every team's season; saved searches; notes on any player. What each does: `docs/tracker.md`.
+- **2027 class**: Games to watch with who sits out his bowl; all-star invitations and reasons for missed games; paste any ranking into My Board; Excel files of My Board, the Big Board and the simulations.
+- **Mock draft**: drafts are saved while they run; class grades that count needs and trades; veteran prices by how good he is. The numbers: `docs/ai-design.md`.
+- Not done, a question for Raichel: PFF tables that are not read yet (play action, screens, slot, run direction, who covered whom).
 
 ## Build status (2026-10-15)
 
