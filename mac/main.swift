@@ -240,6 +240,7 @@ final class Tracker: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuIt
         window.makeKeyAndOrderFront(nil)
         NSApp.activate(ignoringOtherApps: true)
         #endif
+        uncoverTopBar()
         web.load(URLRequest(url: URL(string: "tracker://localhost/")!))
         look()
     }
@@ -257,7 +258,17 @@ final class Tracker: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuIt
 
     // In full screen the window buttons are away, and an empty toolbar would leave a black strip.
     func windowWillEnterFullScreen(_ note: Notification) { window.toolbar = nil; dress(full: true) }
-    func windowWillExitFullScreen(_ note: Notification) { window.toolbar = tallBar; dress(full: false) }
+    func windowWillExitFullScreen(_ note: Notification) { window.toolbar = tallBar; uncoverTopBar(); dress(full: false) }
+    func windowDidExitFullScreen(_ note: Notification) { uncoverTopBar() }
+
+    /// The empty toolbar only has to make the title bar tall. Its view lies over the page's top bar and would keep every click on the tabs and
+    /// the search field, so it is hidden. The title bar stays as tall. macOS makes that view again after full screen.
+    private func uncoverTopBar() {
+        func hide(_ view: NSView) {
+            if String(describing: type(of: view)) == "NSToolbarView" { view.isHidden = true } else { view.subviews.forEach(hide) }
+        }
+        web.superview?.subviews.filter { $0 !== web }.forEach(hide)
+    }
 
     /// Tells the page how much room the window buttons take (app/css/app.css).
     private func dress(full: Bool? = nil) {

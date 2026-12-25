@@ -73,7 +73,11 @@ def headers(pff, out):
         for folder in sorted(p for p in (pff / league).iterdir() if p.is_dir()):
             seasons = sorted({p.name.split('.')[0] for p in folder.iterdir() if p.name[:4].isdigit()})
             path = history.newest(str(folder / seasons[-1])) if seasons else None
-            rows = history.read_rows(path) if path else []
+            try:
+                rows = history.read_rows(path) if path else []
+            except ValueError as e:                       # a few tables hold their rows one level deeper; the app doesn't use them
+                print(f'{league}/{folder.name}: {e}')
+                rows = []
             names = sorted({k for r in rows for k in r})
             tables[f'{league}/{folder.name}'] = {'season': seasons[-1:], 'seasons': len(seasons), 'rows': len(rows), 'columns': {k: sum(r.get(k) not in (None, '') for r in rows) for k in names}}
     out.write_text(json.dumps(tables, indent=1))
