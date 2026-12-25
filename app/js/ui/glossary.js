@@ -261,7 +261,7 @@ const T = {
   'sim.avg': E('Average pick', 'His average pick over the simulated drafts where he was taken.', 'Computed from your last simulations'),
   flags: E('Flags', 'Things to know from the data, such as few games played or one-year production. A flag is a question to check, not a verdict.', 'Computed'),
   'board.num': E('Rank', 'His rank in the order you chose for this list.', ''),
-  'board rank': E('Board rank', 'His place on the draft AI\'s board: 80% consensus and 20% model. A player on no public board starts behind everybody who is on one, in the order of the model and with about as many players at each position as the boards usually have.', 'Estimated'),
+  'board rank': E('Board rank', 'His place on the draft AI\'s board: 80% consensus and 20% model. A player on no public board starts behind everybody who is on one, in the order of the model and with about as many players at each position as the boards usually have. In the draft room a player you gave a place with your own call stands there.', 'Estimated'),
   'board.gap': E('Gap between rankings', 'How many spots lie between the rankings shown on this card. A big gap means the sources disagree about him.', 'Computed'),
   diff: E('Difference', 'His consensus rank minus your rank. Plus means you like him more than the boards do; minus means less.', 'Computed from your board'),
   grade: E('Your grade', 'The average of the trait grades you gave him, 1 to 10.', 'Yours'),

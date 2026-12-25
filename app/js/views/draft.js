@@ -751,7 +751,8 @@ function paintCards() {
     const hit = matcher(ui.q);
     list = list.filter(i => hit(`${D.prospects[i].name} ${D.prospects[i].school}`));
   }
-  const cons = (a, b) => D.prospects[a].board_rank - D.prospects[b].board_rank;
+  // A player you gave a place with your own call stands there, just as the draft AI has him (calls.js)
+  const seat = i => (D.prospects[i].league != null ? D.prospects[i].league - 0.5 : D.prospects[i].board_rank), cons = (a, b) => seat(a) - seat(b);
   list.sort(ui.sort === 'mine' ? (a, b) => (myRank.get(D.prospects[a].id) ?? 1e9) - (myRank.get(D.prospects[b].id) ?? 1e9) || cons(a, b) : cons);
   list = list.slice(0, 30);
   // The chance he lasts to your next pick, from the engine's own projection of the picks in between.
@@ -781,7 +782,7 @@ function paintCards() {
       }
     }
     return h`<article class="dr-card" style="${raw(playerStyle(p))}" aria-label="${p.name}, ${posName(p.group)}, ${p.school}">
-      <div class="card-top"><span class="rk" data-tip="board rank" aria-hidden="true">${p.board_rank}</span>${face(p, 'cut')}
+      <div class="card-top"><span class="rk" data-tip="board rank" aria-hidden="true">${p.league ?? p.board_rank}</span>${face(p, 'cut')}
         <span class="tags">${posPill(p.group)}${needTop.has(p.group) ? pill(`${nick(needTeam)} need`, 'good') : ''}${mr ? h`<span data-tip="my board">${pill(`My Board ${mr}`, 'gold')}</span>` : ''}</span></div>
       <div class="card-body">
         <div><h3 class="wide"><a href="#player/${p.id}">${p.name}</a></h3><p class="sub">${p.school} · ${classShort(p.class_year)} · ${ht(p.height)}, ${wt(p.weight)}</p>
