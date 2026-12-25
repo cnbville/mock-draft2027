@@ -13,6 +13,8 @@ import { face } from '../ui/face.js';
 import { playerStyle } from '../ui/art.js';
 import { classShort, reported, date, ht, wt, pct, int, posName, posPlural, POS_ORDER, dash } from '../ui/fmt.js';
 import { starBtn, chips, src, ring, setRing, empty } from '../ui/parts.js';
+import { fromPffModel } from '../stats.js';
+import { matcher } from '../names.js';
 import { shared } from './shared.js';
 import { runSimsInBackground } from '../ui/sims-run.js';
 
@@ -95,7 +97,7 @@ export function view(el, D) {
       <p class="lede">The ${P.length} players most likely to be drafted in April 2027. The Board rank is what the AI teams start from: three public boards, with the draft model filling in below them. The star adds a player to My Board.</p>
       <p class="bd-legend">
         ${src('published', `Consensus and ${boards.map(b => b.short).join(', ')}: public boards (${boardDates})`)}
-        ${src('computed', 'Model rank: the draft model. Board, expected pick and chance drafted: the public boards and the model')}
+        ${src('computed', `Model rank: the draft model, ${fromPffModel() ? 'made from your PFF files' : 'made from free college stats'}. Board, expected pick and chance drafted: the public boards and the model`)}
         ${src('estimated', 'Chance declares: from who came back in past years, until he has said so')}
       </p>
       ${staying.length ? h`<details class="bd-out"><summary>${icon('down')}${staying.length} players from the public boards play on in college and are left out</summary>
@@ -148,9 +150,9 @@ export function view(el, D) {
 
   let list = [], shown = 0;
   function filtered() {
-    const s = S.q.trim().toLowerCase();
+    const hit = S.q.trim() && matcher(S.q);
     const out = P.filter(p => (S.g === 'All' || p.group === S.g) && (S.lvl === 'All' || p.level === S.lvl) &&
-      (!S.ob || p.consensus_rank) && (!s || p.name.toLowerCase().includes(s) || p.school.toLowerCase().includes(s)));
+      (!S.ob || p.consensus_rank) && (!hit || hit(`${p.name} ${p.school}`)));
     const { get } = sortBy(S.sort), d = dirOf();
     return out.sort((a, b) => {
       const x = get(a), y = get(b);

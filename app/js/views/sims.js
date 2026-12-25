@@ -14,6 +14,7 @@ import { logo, teamArt, teamStyle, playerStyle, roomColors } from '../ui/art.js'
 import { ring, setRing, seg, chips, statTiles, src, starBtn, empty } from '../ui/parts.js';
 import { pct, num, int, rank, plural, POS_ORDER, posName, dash } from '../ui/fmt.js';
 import { buildPicks } from '../draft.js';
+import { matcher } from '../names.js';
 import { shared } from './shared.js';
 import { runSimsInBackground } from '../ui/sims-run.js';
 
@@ -203,13 +204,13 @@ export function view(el, D) {
       more.innerHTML = shown < rows.length ? String(h`<button type="button" class="btn glass small">Show more (${int(rows.length - shown)} left)</button>`) : '';
     };
     const list = () => {
-      const q = view_.q.trim().toLowerCase();
+      const q = view_.q.trim(), hit = matcher(q);
       const sort = SORTS.find(x => x.value === view_.sort) ?? SORTS[0];
       rows = all.filter(r => (view_.pos === 'All' || r.p.group === view_.pos) &&
-        (!q || r.p.name.toLowerCase().includes(q) || String(r.p.school).toLowerCase().includes(q))).sort(sort.fn);
+        (!q || hit(`${r.p.name} ${r.p.school}`))).sort(sort.fn);
       shown = 0;
       box.innerHTML = '';
-      count.textContent = `${plural(rows.length, 'player')}${view_.pos !== 'All' ? ` at ${posName(view_.pos).toLowerCase()}` : ''}${q ? ` matching "${view_.q.trim()}"` : ''}.`;
+      count.textContent = `${plural(rows.length, 'player')}${view_.pos !== 'All' ? ` at ${posName(view_.pos).toLowerCase()}` : ''}${q ? ` matching "${q}"` : ''}.`;
       if (!rows.length) { box.innerHTML = String(empty({ title: 'No players match', text: 'Try another position or search.' })); more.innerHTML = ''; return; }
       addPage();
     };

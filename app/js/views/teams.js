@@ -17,7 +17,7 @@ import { posPill, src, statTiles, seg, empty, starBtn } from '../ui/parts.js';
 import { money, pct, num, int, rank, ordinal, date, dateLong, posName, plural, dash } from '../ui/fmt.js';
 import { fromPff } from '../stats.js';
 import { buildPicks, needsOf } from '../draft.js';
-import { needBar } from '../ui/draft-parts.js';
+import { needBar, nick } from '../ui/draft-parts.js';
 import { shared } from './shared.js';
 import { standingsBar, wireRefresh } from './standings.js';
 
@@ -47,27 +47,20 @@ function teamOrder(D) {
   return T.order.map((t, i) => ({ t, slot: i + 1, x: T.teams[t], first: picksOf(D, t)[0] ?? null }));
 }
 
-// "trade 1966 (2025-08-24): KC's round 6 pick, KC -> NYJ (conditional)"
-const TRADE = /^trade (\d+) \((\d{4}-\d{2}-\d{2})\): (\w+)'s round (\d) pick, (\w+) -> (\w+)( \(conditional\))?$/;
-function parseTrade(line) {
-  const m = TRADE.exec(line);
-  return m ? { id: m[1], date: m[2], orig: m[3], round: +m[4], from: m[5], to: m[6], cond: !!m[7], line } : { line };
-}
-
 // ---------- pieces ----------
 
-function tradeRow(tr, focus) {
-  if (!tr.orig) return h`<li class="tm-trade raw">${tr.line}</li>`;
-  const side = focus ? (tr.to === focus ? h`<span class="pill good">Got</span>` : h`<span class="pill quiet">Sent</span>`) : '';
+function tradeRow(m, focus) {
+  const side = focus ? (m.to === focus ? h`<span class="pill good">Got</span>` : h`<span class="pill quiet">Sent</span>`) : '';
   return h`<li class="tm-trade">
-    <span class="tm-tr-date">${date(tr.date)}<small>${tr.date.slice(0, 4)}</small></span>
-    <span class="tm-tr-what"><b>${tr.orig}'s round ${tr.round} pick</b><small>Trade ${tr.id}${tr.cond ? ', conditional' : ''}</small></span>
-    <span class="tm-tr-move">${logo(tr.from, 30)}${icon('right')}${logo(tr.to, 30)}</span>${side}
+    <span class="tm-tr-date">${date(m.date)}<small>${m.date.slice(0, 4)}</small></span>
+    <span class="tm-tr-what"><b>${m.original}'s round ${m.round} pick</b><small>${/^picks/.test(m.trade) ? `For ${m.trade}` : `${m.trade} trade`}</small></span>
+    <span class="tm-tr-move">${logo(m.from, 30)}${icon('right')}${logo(m.to, 30)}</span>${side}
   </li>`;
 }
 
-function tradeNote() {
-  return h`<p class="note">${src('published', 'nflverse trade list')} It ends in April 2026. When a team traded a pick in a round where it held two, the data doesn't say which; the app assumes its own.</p>`;
+function tradeNote(T) {
+  const swaps = (T.swaps ?? []).map(s => `The ${nick(s.better)} get the earlier of ${s.picks.map(t => `${nick(t)}'`).join(' and ')} round ${s.round} picks and the ${nick(s.other)} the other one, so that follows the projected order.`);
+  return h`<p class="note">${src('published', `Tankathon and Wikipedia, checked ${dateLong(T.picks_checked)}`)} Later trades come from nflverse's list. The date and the name belong to the trade that brought the pick to its present team. ${swaps.join(' ')}</p>`;
 }
 
 function tile({ t, slot, x, first }, D) {
@@ -116,8 +109,8 @@ function grid(el, D) {
     <div class="tm-bar-row"><span class="tm-mode"></span></div>
     <div class="tm-body"></div>
     <section class="tm-sec tm-alltrades">
-      <details class="surface"><summary><span><b>Pick trades applied</b><small>${plural(T.trade_log.length, 'pick')} moved before the 2027 draft</small></span>${icon('down')}</summary>
-        <div class="tm-det">${tradeNote()}<ul class="tm-trades">${T.trade_log.map(l => tradeRow(parseTrade(l)))}</ul></div></details>
+      <details class="surface"><summary><span><b>Pick trades applied</b><small>${T.moves.length} of the 224 picks in the 2027 draft belong to another team</small></span>${icon('down')}</summary>
+        <div class="tm-det">${tradeNote(T)}<ul class="tm-trades">${T.moves.map(m => tradeRow(m))}</ul></div></details>
     </section>
   </div>`);
   const body = el.querySelector('.tm-body');
@@ -156,7 +149,7 @@ function picksBlock(D, t, picks) {
       <span class="label">Round ${r}</span>
       <div class="tm-round-picks">${(byRound[r] ?? []).length ? byRound[r].map(p => {
         const from = p.original !== t;
-        return h`<span class="tm-pk ${from ? 'from' : ''} ${p.comp ? 'comp' : ''}" title="${p.comp ? 'Compensatory placeholder (estimated)' : from ? `From the ${teamArt(p.original).name}` : 'Own pick'}">
+        return h`<span class="tm-pk ${from ? 'from' : ''} ${p.comp ? 'comp' : ''}" title="${p.comp ? `Projected compensatory pick for losing ${p.for}` : from ? `From the ${teamArt(p.original).name}` : 'Own pick'}">
           <b>${p.overall}</b><small>${p.comp ? 'Comp.' : from ? h`${logo(p.original, 18)}${p.original}` : 'Own'}</small></span>`;
       }) : h`<span class="tm-pk none"><small>Traded</small></span>`}</div></div>`)}</div>`;
 }
@@ -290,7 +283,7 @@ function teamPage(el, D, t) {
   roomColors(el, a.c1, a.c2);
   const picks = picksOf(D, t);
   const first = picks[0];
-  const trades = D.teams.trade_log.map(parseTrade).filter(tr => tr.orig ? [tr.orig, tr.from, tr.to].includes(t) : new RegExp(`\\b${t}\\b`).test(tr.line));
+  const trades = D.teams.moves.filter(m => [m.original, m.from, m.to].includes(t));
   const slot = D.teams.order.indexOf(t) + 1;
   const r1 = picks.filter(p => p.round === 1);
   const firstText = first ? `${rank(first.overall)}${first.round > 1 ? `, round ${first.round}` : ''}` : dash;
@@ -333,7 +326,7 @@ function teamPage(el, D, t) {
         <section class="glass panel tm-picks-panel">
           <h2>2027 picks <small>${plural(picks.length, 'pick')}</small></h2>
           ${picksBlock(D, t, picks)}
-          <p class="note">${src('computed', 'Pick numbers follow the projected order')} ${src('estimated', 'Compensatory picks are placeholders')} Real compensatory picks come out in March.</p>
+          <p class="note">${src('computed', 'Pick numbers follow the projected order')} ${src('estimated', 'Compensatory picks: NFL.com\'s projection')} The league awards the real ones in March.</p>
         </section>
       </div>
 
@@ -361,7 +354,7 @@ function teamPage(el, D, t) {
       <section class="tm-sec">
         <div class="tm-head"><h2>Pick trades applied</h2><span class="note">${trades.length ? plural(trades.length, 'pick') : 'None'} moved for this team</span></div>
         ${trades.length ? h`<ul class="tm-trades surface">${trades.map(tr => tradeRow(tr, t))}</ul>` : h`<p class="muted">No pick trades on record for this team.</p>`}
-        ${tradeNote()}
+        ${tradeNote(D.teams)}
       </section>
     </div>`);
   };

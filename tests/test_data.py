@@ -1,4 +1,5 @@
 """Checks on the built app data and the pipeline helpers: python3 -m unittest discover tests"""
+import csv
 import json
 import re
 import sys
@@ -54,6 +55,27 @@ class AppData(unittest.TestCase):
         self.assertEqual(top[0]["name"], "Jeremiah Smith")
         self.assertGreater(len(top), 190)
         self.assertGreater(min(p["p_taken"] for p in top[:32]), 0.8)           # the model alone gives some of them 10%
+
+    def test_who_owns_each_pick(self):
+        listed = (ROOT / "data" / "pick-owners-2027.csv").read_text().splitlines()
+        checked = re.search(r"\d{4}-\d\d-\d\d", listed[0])[0]
+        rows = [r for r in csv.DictReader(listed[1:])]
+        teams = set(self.T["teams"])
+        self.assertEqual(len({(r["season"], r["round"], r["original"]) for r in rows}), len(rows))
+        for r in rows:
+            self.assertTrue({r["original"], r["owner"]} <= teams and r["original"] != r["owner"] and r["date"] <= checked, r)
+        picks = {(p["original"], p["round"]): p["owner"] for p in self.T["picks"]}
+        self.assertEqual(len(picks), 224)
+        if self.T["picks_checked"] == checked and all(m["date"] <= checked for m in self.T["moves"]):   # no later trade on top yet
+            want = {(r["original"], int(r["round"])): r["owner"] for r in rows if r["season"] == "2027"}
+            for s in self.T["swaps"]:
+                a, b = sorted(s["picks"], key=self.T["order"].index)
+                want[(a, s["round"])], want[(b, s["round"])] = s["better"], s["other"]
+            self.assertEqual({k: v for k, v in picks.items() if v != k[0]}, want)
+        future = [f for t in self.T["teams"].values() for f in t["future_picks"]]
+        self.assertEqual(len(future), 224)
+        comp = self.T["comp_picks"]
+        self.assertTrue(len(comp) == 33 and {c["team"] for c in comp} <= teams and all(3 <= c["round"] <= 7 for c in comp))
 
     def test_who_stays_in_college_is_left_out(self):
         said, stay = decisions.by_player(), load("meta")["staying"]

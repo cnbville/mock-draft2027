@@ -1,14 +1,15 @@
 // Standings and the projected 2027 draft order, worked out in the page so the order follows the season.
 // Games come live from nflverse (free, no key). If that fails: the last games this browser fetched, or the games
 // built into teams.json, whichever is newer. Records you enter on the Standings page replace a team's own.
-// The projection is pipeline/nfl.py's, ported: a rating from point margins, the rest of the season and the playoffs
-// simulated, then the published order rules (non-playoff teams by record, playoff teams by how far they went,
-// ties by strength of schedule: the weaker schedule picks first).
+// The projection (pipeline/nfl.py runs this same code for teams.json): a rating from point margins, the rest of the
+// season and the playoffs simulated, then the published order rules (non-playoff teams by record, playoff teams by how
+// far they went, ties by strength of schedule: the weaker schedule picks first). Once playoff games are known, who is
+// in, who meets whom and who lost come from them.
 import { rng } from './draft.js';
 
 export const GAMES_URL = 'https://raw.githubusercontent.com/nflverse/nfldata/master/data/games.csv';
 const CACHE_KEY = 'mockdraft2027.games.v1';
-// Estimated, as in pipeline/nfl.py: game margin spread, home edge, and how many games of last season's form the
+// Estimated: game margin spread, home edge, and how many games of last season's form the
 // rating starts from.
 const MARGIN_SD = 13.5, HOME_EDGE = 1.5, PRIOR_K = 4;
 export const SIMS = 2000;
@@ -80,6 +81,17 @@ export function cleanManual(manual, games = null) {
   return out;
 }
 
+// A conference's seven playoff teams in seed order, read from its three wild card games. The hosts are seeds 2 to 4, by
+// record, and each visitor's seed follows from its host's. The bye went to the one division winner that isn't in them: it
+// hosts in the next round, or, before those games are set, it has the best record of the division that hosts none.
+function realField(wildCard, divisional, divisions, better) {
+  const hosts = wildCard.map(g => g.home).sort(better);
+  const busy = new Set(wildCard.flatMap(g => [g.home, g.away]));
+  const bye = divisional.map(g => g.home).find(t => !busy.has(t))
+    ?? divisions.find(d => !d.some(t => hosts.includes(t))).filter(t => !busy.has(t)).sort(better)[0];
+  return [bye, ...hosts, ...hosts.map(h => wildCard.find(g => g.home === h).away).reverse()];
+}
+
 // games: compact games for this season and the one before; teams: teams.json's teams (conference, division).
 export function project({ games, teams, season, manual = {}, sims = SIMS, seed = 2027 }) {
   const T = Object.keys(teams).sort();
@@ -123,8 +135,12 @@ export function project({ games, teams, season, manual = {}, sims = SIMS, seed =
   const open = cur.map((_, k) => k).filter(k => !doneH[k] || !doneA[k]);
   const mu = cur.map(g => rate[g.home] - rate[g.away] + (g.neutral ? 0 : HOME_EDGE));
   const pairKey = (r, a, b) => `${r}|${[a, b].sort().join('|')}`;
-  const realPost = new Map(games.filter(g => g.s === season && ROUND[g.type] && played(g) && g.hs !== g.as)
+  const post = games.filter(g => g.s === season && ROUND[g.type]);
+  const realPost = new Map(post.filter(g => played(g) && g.hs !== g.as)
     .map(g => [pairKey(ROUND[g.type], g.home, g.away), g.hs > g.as ? g.home : g.away]));
+  const known = (r, conf) => post.filter(g => ROUND[g.type] === r && (!conf || teams[g.home].conference === conf));
+  // Who meets whom in a round: the real games once they are set, else the pairs the seeds give.
+  const meet = (r, conf, pairs) => { const g = known(r, conf); return g.length === pairs.length ? g.map(x => [x.home, x.away]) : pairs; };
   const confs = {};
   for (const t of T) ((confs[teams[t].conference] ??= {})[teams[t].division] ??= []).push(t);
 
@@ -141,6 +157,7 @@ export function project({ games, teams, season, manual = {}, sims = SIMS, seed =
     const better = (a, b) => w[b] - w[a] || tb[b] - tb[a];
     const seeds = {};
     for (const [conf, divs] of Object.entries(confs)) {
+      if (known(1, conf).length === 3) { seeds[conf] = realField(known(1, conf), known(2, conf), Object.values(divs), better); continue; }
       const ok = t => exit(t) !== 0;
       const all = Object.values(divs).flat();
       const winners = Object.values(divs).map(d => (d.filter(ok).length ? d.filter(ok) : d).slice().sort(better)[0]).sort(better);
@@ -164,7 +181,7 @@ export function project({ games, teams, season, manual = {}, sims = SIMS, seed =
       return rate[a] - rate[b] + (r < 4 ? HOME_EDGE : 0) + R.normal() * MARGIN_SD > 0 ? [a, b] : [b, a];
     };
     const champs = [];
-    for (const sd of Object.values(seeds)) {
+    for (const [conf, sd] of Object.entries(seeds)) {
       const alive = [sd[0]];
       for (const [hi, lo] of [[1, 6], [2, 5], [3, 4]]) {
         const [x, y] = game(sd[hi], sd[lo], 1);
@@ -172,15 +189,15 @@ export function project({ games, teams, season, manual = {}, sims = SIMS, seed =
       }
       alive.sort((a, b) => sd.indexOf(a) - sd.indexOf(b));
       const nxt = [];
-      for (const [a, b] of [[alive[0], alive[3]], [alive[1], alive[2]]]) {
+      for (const [a, b] of meet(2, conf, [[alive[0], alive[3]], [alive[1], alive[2]]])) {
         const [x, y] = game(a, b, 2);
         out[y] = 2; nxt.push(x);
       }
       nxt.sort((a, b) => sd.indexOf(a) - sd.indexOf(b));
-      const [x, y] = game(nxt[0], nxt[1], 3);
+      const [x, y] = game(...meet(3, conf, [nxt])[0], 3);
       out[y] = 3; champs.push(x);
     }
-    const [x, y] = game(champs[0], champs[1], 4);
+    const [x, y] = game(...meet(4, null, [champs])[0], 4);
     out[y] = 4; out[x] = 5;
     const key = (a, b) => w[a] - w[b] || sos[a] - sos[b] || tb[a] - tb[b];
     const order = [...T.filter(t => out[t] == null).sort(key), ...T.filter(t => out[t] != null).sort((a, b) => out[a] - out[b] || key(a, b))];
@@ -227,6 +244,11 @@ export function applyProjection(T, p, info = {}) {
   // Once the real pick list is out (every pick numbered), it stands; until then picks follow the projected order.
   if (!T.picks.every(x => x.overall != null)) {
     const owner = new Map(T.picks.map(x => [`${x.original}|${x.round}`, x.owner]));
+    // The better of two picks (the Jets get the earlier of Dallas's and Green Bay's firsts): settled by the new order.
+    for (const s of T.swaps ?? []) {
+      const [first, second] = s.picks.slice().sort((a, b) => p.order.indexOf(a) - p.order.indexOf(b));
+      owner.set(`${first}|${s.round}`, s.better).set(`${second}|${s.round}`, s.other);
+    }
     T.picks = [];
     for (let r = 1; r <= 7; r++) {
       p.order.forEach((t, i) => T.picks.push({ round: r, slot: i + 1, original: t, owner: owner.get(`${t}|${r}`) ?? t }));

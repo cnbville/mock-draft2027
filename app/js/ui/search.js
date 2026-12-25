@@ -6,11 +6,11 @@ import { $, h, icon } from './dom.js';
 import { face } from './face.js';
 import { logo, teamArt } from './art.js';
 import { rank } from './fmt.js';
+import { words } from '../names.js';
 import { loadTracker, search as searchHistory } from '../tracker.js';
 import { mark, homeOf, head, span } from './tracker-parts.js';
 
-const norm = s => String(s ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
-  .replace(/[^a-z0-9 ]+/g, ' ').replace(/\s+/g, ' ').trim();
+const norm = s => words(s).join(' ');
 
 // 0 best ... 5 worst, null = no match
 function scoreText(text, q, toks) {
@@ -19,7 +19,7 @@ function scoreText(text, q, toks) {
   if (text.startsWith(q)) return 0.5;
   const words = text.split(' ');
   if (toks.every(t => words.some(w => w.startsWith(t)))) return 1;
-  if (text.includes(q)) return 2;
+  if (text.includes(q) || text.replaceAll(' ', '').includes(toks.join(''))) return 2;
   return null;
 }
 
@@ -29,8 +29,6 @@ export function initSearch(D) {
 
   const players = D.prospects.map(p => ({ p, n: norm(p.name), s: norm(p.school), t: norm(p.teams?.split('|').join(' ')),
     all: norm(`${p.name} ${p.group} ${p.teams?.split('|').join(' ') ?? p.school}`) }));
-  const firstPick = {};
-  for (const pk of D.teams.picks ?? []) if (pk.round === 1 && firstPick[pk.owner] == null) firstPick[pk.owner] = pk.slot;
   const teams = Object.values(D.teams.teams ?? {}).map(t => {
     const a = teamArt(t.abbr);
     return { t, a, n: norm(a.name), k: norm(a.nick), ab: t.abbr.toLowerCase() };
@@ -62,7 +60,8 @@ export function initSearch(D) {
   }
 
   function render() {
-    const q = input.value;
+    const q = input.value, firstPick = {};
+    for (const pk of D.teams.picks) if (pk.round === 1) firstPick[pk.owner] ??= pk.slot;      // the order can change while the app is open
     const f = find(q);
     items = [];
     const teamHtml = f.teams.length ? h`<p class="qgroup">Teams</p>${f.teams.map(([, x]) => {
@@ -103,7 +102,7 @@ export function initSearch(D) {
   function move(d) {
     const opts = [...res.querySelectorAll('.qopt')];
     if (!opts.length) return;
-    active = (active + d + opts.length) % opts.length;
+    active = active < 0 && d < 0 ? opts.length - 1 : (active + d + opts.length) % opts.length;
     opts.forEach((o, i) => o.setAttribute('aria-selected', String(i === active)));
     input.setAttribute('aria-activedescendant', opts[active].id);
     opts[active].scrollIntoView({ block: 'nearest' });
@@ -165,7 +164,7 @@ export function initSearch(D) {
     }
   });
   document.addEventListener('md:search', open);      // the Mac app's Edit menu
-  input.placeholder = 'Search players and teams';
+  input.placeholder = 'Players and teams';
   btn?.setAttribute('aria-label', 'Search players and teams');
   if (btn && !btn.innerHTML.trim()) btn.innerHTML = String(icon('search'));
 }

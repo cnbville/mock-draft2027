@@ -36,7 +36,8 @@ main > section{min-height:60vh}
 
 /* ---------- top bar ---------- */
 body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:41;background:var(--ground)}
-.top{position:fixed;top:0;left:0;right:0;z-index:40;height:calc(env(safe-area-inset-top,0px) + var(--top-h));display:grid;grid-template-columns:minmax(max-content,1fr) auto minmax(max-content,1fr);align-items:center;gap:18px;padding-top:env(safe-area-inset-top,0px);padding-left:calc(var(--gl) + var(--app-left));padding-right:var(--gr);background:linear-gradient(rgba(7,8,11,.86),rgba(7,8,11,0));transition:background .3s, box-shadow .3s, backdrop-filter .3s}
+.top{position:fixed;top:0;left:0;right:0;z-index:40;height:calc(env(safe-area-inset-top,0px) + var(--top-h));display:grid;grid-template-columns:max-content auto minmax(0,1fr);align-items:center;gap:18px;padding-top:env(safe-area-inset-top,0px);padding-left:calc(var(--gl) + var(--app-left));padding-right:var(--gr);background:linear-gradient(rgba(7,8,11,.86),rgba(7,8,11,0));transition:background .3s, box-shadow .3s, backdrop-filter .3s}
+@media (min-width:1640px){.top{grid-template-columns:minmax(max-content,1fr) auto minmax(0,1fr)}} /* room to center the tabs */
 .top.solid{background:var(--chrome);backdrop-filter:saturate(1.6) blur(22px);-webkit-backdrop-filter:saturate(1.6) blur(22px);box-shadow:0 1px 0 var(--hair)}
 .brand{justify-self:start;font-size:18px;line-height:1;white-space:nowrap;text-transform:uppercase;color:var(--fg);padding:6px 0}
 .brand span{color:var(--fg3);transition:color .3s}
@@ -46,10 +47,10 @@ body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset
 .tab:hover{color:var(--fg)}
 .tab[aria-current="page"]{background:var(--fg);color:var(--on-fg)}
 .tab:focus-visible{outline-offset:1px;border-radius:999px}
-.tools{justify-self:end;display:flex;align-items:center;gap:10px;min-width:0}
+.tools{display:flex;justify-content:flex-end;align-items:center;gap:10px;min-width:0}
 
 /* search: a field on wide windows, a round button that opens into a field on narrow ones */
-.search-slot{position:relative;width:236px;height:40px;flex:none}
+.search-slot{position:relative;width:236px;min-width:40px;height:40px;flex:0 999 auto}   /* makes room for a long word in the pill beside it */
 @media (min-width:1400px){.search-slot{width:248px}} /* room for the whole placeholder in Safari, which sets text a little wider */
 .search{position:absolute;right:0;top:0;width:100%;height:40px;display:flex;align-items:center;border-radius:999px;background:rgba(255,255,255,.08);box-shadow:inset 0 0 0 1px rgba(255,255,255,.06);transition:width .3s var(--ease), background .2s, box-shadow .2s}
 .search:hover{background:rgba(255,255,255,.12)}
@@ -75,9 +76,11 @@ body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset
 @keyframes qin{from{opacity:0;transform:translateY(-6px)}to{opacity:1;transform:none}}
 
 /* data pill: when the data was built; turns gold when newer data is downloaded */
-.datapill{display:inline-flex;align-items:center;gap:8px;height:32px;padding:0 12px;border-radius:999px;font-size:12px;font-weight:600;color:var(--fg2);white-space:nowrap;box-shadow:inset 0 0 0 1px var(--hair);transition:background .2s, color .2s}
+.datapill{display:inline-flex;min-width:32px;align-items:center;gap:8px;height:32px;padding:0 12px;border-radius:999px;font-size:12px;font-weight:600;color:var(--fg2);white-space:nowrap;box-shadow:inset 0 0 0 1px var(--hair);transition:background .2s, color .2s}
+.datapill span{overflow:hidden;text-overflow:ellipsis}
 .datapill:hover{background:var(--fill-1);color:var(--fg)}
 .datapill i{width:7px;height:7px;border-radius:50%;background:var(--good);flex:none;box-shadow:0 0 0 3px color-mix(in oklab, var(--good) 20%, transparent)}
+.datapill.bad i{background:var(--bad);box-shadow:0 0 0 3px color-mix(in oklab, var(--bad) 20%, transparent)}
 .datapill.ready{color:#1a1400;background:var(--gold);box-shadow:none}
 .datapill.ready i{background:#1a1400;box-shadow:none;animation:pulse-d 1.6s infinite}
 @keyframes pulse-d{0%{box-shadow:0 0 0 0 rgba(26,20,0,.5)}70%{box-shadow:0 0 0 6px rgba(26,20,0,0)}100%{box-shadow:0 0 0 0 rgba(26,20,0,0)}}

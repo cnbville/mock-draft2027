@@ -18,7 +18,7 @@ import draft_model  # noqa: E402  chance to declare, pool and places behind the 
 
 # Board files: weight in the consensus (picked by Claude: the board that is itself the average of 26 counts three times).
 BOARDS = [
-    {"file": "consensus26_2026-12-22.csv", "label": "Consensus of 26 boards (Stick to the Model)", "short": "Cons.", "date": "2026-12-22", "weight": 3.0},
+    {"file": "consensus26_2026-12-22.csv", "label": "Consensus of 26 boards (Stick to the Model)", "short": "26 boards", "date": "2026-12-22", "weight": 3.0},
     {"file": "cbs-renner_2026-12-09.csv", "label": "CBS Sports (Mike Renner)", "short": "CBS", "date": "2026-12-09", "weight": 1.0},
     {"file": "pfn_2026-12-14.csv", "label": "Pro Football Network", "short": "PFN", "date": "2026-12-14", "weight": 1.0},
 ]

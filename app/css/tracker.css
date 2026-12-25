@@ -178,6 +178,7 @@
 /* Getting new PFF data (ui/pff-update.js), only in the Player Tracker Mac app */
 pff-update{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;min-height:32px;font-size:14px;color:var(--fg2);font-variant-numeric:tabular-nums}
 pff-update:not(:defined){display:none}
+.surface + pff-update{margin-top:18px}
 pff-update .bad{color:#ffb4ae}
 .pffbar{flex:none;width:min(260px,40vw);height:6px;border-radius:9px;background:rgba(255,255,255,.12);overflow:hidden}
 .pffbar i{display:block;height:100%;border-radius:9px;background:var(--good);transition:width .4s var(--ease)}

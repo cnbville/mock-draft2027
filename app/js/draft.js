@@ -41,6 +41,9 @@ export const TUNING = {
     // Nobody calls to gain next to nothing: a deal with less room than this share of the pick's value is less likely. Round 1 only, where
     // moves of one or two spots cost little (tuned with overconfidence so that teams move as far as in the 84 real trades since 2011).
     effort: [0.03, 0, 0, 0, 0, 0, 0],
+    // A team with many picks in this draft has no room for them all and rather bundles them; a team with few wants more. A deal is this much
+    // likelier (in the exponent) for each pick the team moving up has more than the team moving down.
+    crowd: 0.2,
     maxPerRound: [12, 12, 12, 10, 10, 10, 10],  // a safety cap only
     attachment: 0.6,        // how much a team on the clock charges for loving its player (share of the gap)
     // How much a buyer pays over the gain it expects, by round. Teams overrate the right to choose (Massey and
@@ -53,7 +56,10 @@ export const TUNING = {
     qbUrgency: 1.35,        // a QB-needy buyer pays more for a QB
     margin: 0.02,           // the team moving down wants a little more than chart value
     maxOverpay: 1.35,       // the most a buyer pays over the chart gap (more for a QB it needs; estimated)
-    assetFuss: 0.1,         // simple deals win: each extra pick counts against a package (share of the price; tuned)
+    // Simple deals win: each extra pick counts against a package (share of the price). Tuned to the 389 real draft-day trades of 2014 to
+    // 2026: the team moving down ends with one more pick in 56% of them, with two or more in 10%.
+    assetFuss: 0.4,
+    futureShare: 0.35,      // how often the buyer puts next year's picks on the table from the start (24% of the real ones have one; tuned)
     slack: 0.3,             // either side gives a little to get a deal done in minutes (share of the price; tuned)
     vetRate: [0.04, 0.04, 0.025, 0.015, 0, 0, 0],  // chance per pick of a veteran-for-pick look, by round (estimated)
     callRate: [0.6, 0.5, 0.45, 0.35, 0.35, 0.3, 0.3], // chance an interested AI team calls you, by round (estimated)
@@ -104,27 +110,21 @@ export function makeValue(chart) {
   return pick => v.get(Math.max(1, Math.min(262, Math.round(pick)))) ?? 1;
 }
 
-// Build the 257 picks: 224 owned picks plus 33 placeholder compensatory picks in rounds 3-7.
+// Build the 257 picks: 224 owned picks plus 33 compensatory ones in rounds 3-7, at the end of their round.
 export function buildPicks(teams) {
   // A full real pick list (past drafts, or this year's once compensatory picks are out) is used as it is.
   if (teams.picks.length >= 250 && teams.picks.every(p => p.overall != null)) {
     return teams.picks.slice().sort((a, b) => a.overall - b.overall)
       .map(p => ({ round: p.round, owner: p.owner, original: p.original ?? p.owner, comp: !!p.comp, overall: p.overall }));
   }
-  const order = teams.order;
   const byRound = {};
   for (const p of teams.picks) (byRound[p.round] ??= []).push(p);
-  const comp = { 3: 7, 4: 7, 5: 7, 6: 6, 7: 6 };  // estimated spread of 33 compensatory picks
   const out = [];
   for (let r = 1; r <= 7; r++) {
     const list = byRound[r].slice().sort((a, b) => a.slot - b.slot);
     for (const p of list) out.push({ round: r, owner: p.owner, original: p.original, comp: false });
-    const n = comp[r] ?? 0;
-    // Placeholder: compensatory picks go to the better teams, in reverse order (real ones come out in March).
-    for (let i = 0; i < n; i++) {
-      const t = order[order.length - 1 - ((i * 3 + r) % order.length)];
-      out.push({ round: r, owner: t, original: t, comp: true });
-    }
+    // Projected (data/comp-picks-2027.csv): the league awards the real ones in March.
+    for (const c of teams.comp_picks ?? []) if (c.round === r) out.push({ round: r, owner: c.team, original: c.team, comp: true, for: c.for });
   }
   out.forEach((p, i) => { p.overall = i + 1; });
   return out;
@@ -429,38 +429,35 @@ export function explainPick(state, k) {
   return out;
 }
 
-// Many drafts: landing ranges per prospect and likely picks per team.
-export function simulate({ prospects, teams, chart, model, market, n = 200, seed = 7, allDeclare = false, trades = true, onProgress }) {
-  const res = prospects.map(() => ({ picks: [], teams: {} }));
-  const firstPick = {};
-  let tradeCount = 0;
+// Many drafts: landing ranges per prospect and likely picks per team. A long run can go in parts: every call adds its drafts to the
+// same tally, and what it returns counts all of them.
+export const newTally = players => ({ n: 0, players: Array.from({ length: players }, () => ({ picks: [], teams: {} })), firstPick: {}, trades: 0 });
+export function simulate({ prospects, teams, chart, model, market, n = 200, seed = 7, allDeclare = false, trades = true, onProgress, tally = newTally(prospects.length) }) {
+  const count = (o, k) => { o[k] = (o[k] ?? 0) + 1; };
   for (let s = 0; s < n; s++) {
     const st = newDraft({ prospects, teams, chart, model, market, seed: seed + s * 7919, allDeclare, trades });
     advance(st, { stopAtUser: false });
-    tradeCount += st.tradeLog.filter(t => t.round === 1).length;
+    tally.n++;
+    tally.trades += st.tradeLog.filter(t => t.round === 1).length;
     const seen = new Set();
     for (const p of st.picks) {
       if (p.player == null) continue;
-      res[p.player].picks.push(p.overall);
-      res[p.player].teams[p.owner] = (res[p.player].teams[p.owner] ?? 0) + 1;
-      if (!seen.has(p.owner)) {
-        seen.add(p.owner);
-        const f = (firstPick[p.owner] ??= {});
-        f[p.player] = (f[p.player] ?? 0) + 1;
-      }
+      tally.players[p.player].picks.push(p.overall);
+      count(tally.players[p.player].teams, p.owner);
+      if (!seen.has(p.owner)) { seen.add(p.owner); count(tally.firstPick[p.owner] ??= {}, p.player); }
     }
     if (onProgress) onProgress(s + 1, n);
   }
-  const summary = res.map((x, i) => {
+  const summary = tally.players.map((x, i) => {
     const sorted = x.picks.slice().sort((a, b) => a - b);
     const q = f => sorted.length ? sorted[Math.min(sorted.length - 1, Math.floor(f * sorted.length))] : null;
     return {
-      i, drafted: sorted.length / n, mean: sorted.length ? sorted.reduce((a, b) => a + b, 0) / sorted.length : null,
-      p10: q(0.1), p50: q(0.5), p90: q(0.9), r1: sorted.filter(v => v <= 32).length / n,
-      teams: Object.entries(x.teams).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([t, c]) => [t, c / n]),
+      i, drafted: sorted.length / tally.n, mean: sorted.length ? sorted.reduce((a, b) => a + b, 0) / sorted.length : null,
+      p10: q(0.1), p50: q(0.5), p90: q(0.9), r1: sorted.filter(v => v <= 32).length / tally.n,
+      teams: Object.entries(x.teams).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([t, c]) => [t, c / tally.n]),
     };
   });
-  return { n, summary, firstPick, round1TradesPerDraft: tradeCount / n };
+  return { n: tally.n, summary, firstPick: tally.firstPick, round1TradesPerDraft: tally.trades / tally.n };
 }
 
 export { GROUPS, bucketOf, futureValue, CLOCK };

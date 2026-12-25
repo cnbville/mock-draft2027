@@ -5,23 +5,22 @@ import { h, raw, bottomSheet, toast } from './dom.js';
 import { logo, teamArt } from './art.js';
 import { pill, src } from './parts.js';
 import { num } from './fmt.js';
-import { proposeTrade, acceptCall, declineCall, CLOCK } from '../draft.js';
+import { proposeTrade, acceptCall, declineCall } from '../draft.js';
 import { assetValue, label } from '../ai/market.js';
 import { ledger, scale, nick } from './draft-parts.js';
 
 const openPicks = (S, t) => S.picks.map((x, k) => ({ x, k })).filter(({ x }) => x.owner === t && x.player == null);
 
-function clockLine(S, me) {
-  const pk = S.picks[S.next];
-  if (!pk || pk.owner !== me) return '';
-  const limit = CLOCK[pk.round - 1];
-  const used = S.clock.pick === S.next ? S.clock.used : 0;
-  return h`<p class="note">You are on the clock: ${used} of ${limit} minutes used. Each offer takes about a minute (estimated).
+// clock(): the time left on your clock, or null when it isn't running. offerTime: the seconds of it each offer takes.
+function clockLine(S, me, clock, offerTime) {
+  const left = S.picks[S.next]?.owner === me ? clock?.() : null;
+  if (!left) return '';
+  return h`<p class="note">You are on the clock with <b class="tnum" data-uleft>${left}</b> left. Each offer takes ${offerTime} seconds of it (estimated).
     Teams that want your pick offer less as your time runs out.</p>`;
 }
 
 // Trade builder. onDone(res) runs after a deal goes through.
-export function openTradeSheet(S, D, { me: me0, partner: p0, onDone, onClose } = {}) {
+export function openTradeSheet(S, D, { me: me0, partner: p0, clock, offerTime, onDone, onClose } = {}) {
   const users = [...S.userTeams];
   if (!users.length) { toast('Pick a team in a new draft to trade.'); return null; }
   const others = S.teamIds.filter(t => !S.userTeams.has(t)).sort((a, b) => teamArt(a).name.localeCompare(teamArt(b).name));
@@ -56,7 +55,7 @@ export function openTradeSheet(S, D, { me: me0, partner: p0, onDone, onClose } =
         <div><p class="label">${nick(st.partner)} give</p>${side(st.partner, 'get', st.get)}</div>
       </div>
       <div data-sum>${ledger(S, give, get)}${scale(S, give, get)}</div>
-      ${clockLine(S, st.me)}
+      ${clockLine(S, st.me, clock, offerTime)}
       ${c ? h`<div class="dr-counter" role="status"><div class="dr-sheethead">${logo(c.partner, 36)}<span><b>${teamArt(c.partner).name} counter</b><small>${c.reason}</small></span></div>
           ${ledger(S, c.give, c.get)}${scale(S, c.give, c.get)}
           <div class="dr-row"><button type="button" class="btn primary" data-act="take">Accept the counter</button><button type="button" class="btn glass" data-act="drop">No thanks</button></div></div>`

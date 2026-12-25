@@ -15,6 +15,7 @@ import { newDraft, advance, makePick, available, choices, explainPick, classRank
 import { odds, survival } from '../ai/market.js';
 import { store } from '../store.js';
 import { needBar, needWord, keyStats, nextOwnPick, tradeRow, quickRead, miniRow, nick, hitBand, exportDraft, EXPORT_TITLE } from '../ui/draft-parts.js';
+import { matcher } from '../names.js';
 import { openTradeSheet, openCallSheet, answerCall, callText } from '../ui/draft-trade.js';
 import { recapView } from '../ui/draft-recap.js';
 
@@ -287,7 +288,7 @@ async function go(mode = 'auto') {
     M.banner.innerHTML = '';
   }
   running = mode;
-  M.resumeMode = mode === 'one' ? 'auto' : mode;
+  M.resumeMode = mode;
   S.paused = false;
   paintOtc(); paintCtrl();
   let n = 0, heavy = 0;
@@ -440,7 +441,7 @@ function afterCall(res) {
 function openTrade(partner) {
   const wasRunning = running;
   const sh = track(openTradeSheet(S, M.D, {
-    partner,
+    partner, clock: () => (uc?.pick === S.next ? clockText(uc.left) : null), offerTime: Math.round(PICK_MS / 1000 / CLOCK[S.picks[S.next].round - 1]),
     onDone: () => {
       if (!M) return;
       paint();
@@ -456,7 +457,7 @@ function resume() {
   if (!S || !M) return;
   S.paused = false;
   if (userTurn() && !S.calls.length) { startClock(); paint(); return; }
-  go(M.resumeMode ?? 'auto');
+  go(M.resumeMode === 'one' ? 'auto' : M.resumeMode ?? 'auto');      // one pick was made: from here it runs on
 }
 
 // Your clock runs 2:00 of real time. It also sets the engine's clock (S.clock, in the round's NFL minutes), so
@@ -508,9 +509,9 @@ const clockText = ms => { const s = Math.ceil(ms / 1000); return `${Math.floor(s
 
 function paintClock() {
   if (!M || !uc || !userTurn()) return;
-  const box = M.otc.querySelector('[data-uclock]');
+  const box = M.otc.querySelector('[data-uclock]'), txt = clockText(uc.left);
+  for (const x of document.querySelectorAll('[data-uleft]')) if (x.textContent !== txt) x.textContent = txt;      // the trade builder shows it too
   if (!box) return;
-  const txt = clockText(uc.left);
   setRing(box.querySelector('.ring'), uc.left / PICK_MS, `${txt} left on your clock${S.paused ? ', paused' : ''}`);
   const t = box.querySelector('[data-time]');
   if (t && t.textContent !== txt) t.textContent = txt;
@@ -533,7 +534,7 @@ function paintOtc() {
   const rec = M.D.teams.teams[pk.owner]?.record;
   const needs = needsNow(S, pk.owner).slice(0, 3);
   const html = String(h`<div class="otc-team">${logo(pk.owner, 76)}<div><p class="label">${mine ? 'You are on the clock' : 'On the clock'}</p><h1 class="wide">${t.name}</h1>
-      <p>Pick ${pk.overall} · Round ${pk.round}${pk.owner !== pk.original ? ` · from the ${nick(pk.original)}` : ''}${pk.comp ? ' · compensatory pick (placeholder)' : ''}${rec ? ` · ${rec} this season` : ''}</p></div></div>
+      <p>Pick ${pk.overall} · Round ${pk.round}${pk.owner !== pk.original ? ` · from the ${nick(pk.original)}` : ''}${pk.comp ? ` · projected compensatory pick for losing ${pk.for}` : ''}${rec ? ` · ${rec} this season` : ''}</p></div></div>
     <div class="dr-clock" ${raw(mine ? 'data-uclock' : '')}>${mine
       ? ring(left / PICK_MS, { size: 92, cls: left <= 30000 && !S.paused ? 'live' : '', label: `${clockText(left)} left on your clock${S.paused ? ', paused' : ''}`, inner: h`<b data-time>${clockText(left)}</b><small>${S.paused ? 'paused' : 'your clock'}</small>` })
       : ring(0.28, { size: 92, cls: running && !S.paused ? 'thinking' : '', label: `Pick ${pk.overall}, ${S.paused ? 'paused' : running ? 'picking now' : 'waiting'}`, inner: h`${pk.overall}<small>${S.paused ? 'paused' : running ? 'picking' : 'waiting'}</small>` })}
@@ -584,7 +585,7 @@ function feedItem(k) {
     return ['now', String(h`<span class="n">${pk.overall}</span>${logo(pk.owner, 32)}<span class="who"><b>${t.name}</b><small>${S.userTeams.has(pk.owner) ? 'You are on the clock' : 'On the clock'}${from}</small></span>${pill('Live', 'live')}`)];
   }
   const needs = needsNow(S, pk.owner).slice(0, 2).map(n => n.g).join(', ');
-  return [`future${mine ? ' mine' : ''}`, String(h`<span class="n">${pk.overall}</span>${logo(pk.owner, 32)}<span class="who"><b>${t.name}</b><small>${mine ? 'Your pick' : `Needs ${needs}`}${from}${pk.comp ? ' · comp. placeholder' : ''}</small></span>`)];
+  return [`future${mine ? ' mine' : ''}`, String(h`<span class="n">${pk.overall}</span>${logo(pk.owner, 32)}<span class="who"><b>${t.name}</b><small>${mine ? 'Your pick' : `Needs ${needs}`}${from}${pk.comp ? ' · comp. pick' : ''}</small></span>`)];
 }
 
 function paintFeed() {
@@ -624,8 +625,8 @@ function paintCards() {
   let list = available(S);
   if (ui.pos !== 'All') list = list.filter(i => D.prospects[i].group === ui.pos);
   if (ui.q) {
-    const q = ui.q.toLowerCase();
-    list = list.filter(i => `${D.prospects[i].name} ${D.prospects[i].school}`.toLowerCase().includes(q));
+    const hit = matcher(ui.q);
+    list = list.filter(i => hit(`${D.prospects[i].name} ${D.prospects[i].school}`));
   }
   const cons = (a, b) => D.prospects[a].board_rank - D.prospects[b].board_rank;
   list.sort(ui.sort === 'mine' ? (a, b) => (myRank.get(D.prospects[a].id) ?? 1e9) - (myRank.get(D.prospects[b].id) ?? 1e9) || cons(a, b) : cons);

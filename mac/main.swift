@@ -189,6 +189,7 @@ final class Tracker: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuIt
     private var lastLook = Date.distantPast
 
     /// What the page shows: phase (idle, look, fetch or read), done and total while it works, and error, updated and failed once it is over.
+    /// folder is true when the error is about the PFF folder, so the page offers to choose another one.
     private(set) var state: [String: Any] = ["phase": "idle"] {
         didSet {
             guard let web = web, let json = try? JSONSerialization.data(withJSONObject: state) else { return }
@@ -202,13 +203,7 @@ final class Tracker: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuIt
         let settings = WKWebViewConfiguration()
         settings.setURLSchemeHandler(pages, forURLScheme: "tracker")
         settings.userContentController.addScriptMessageHandler(self, contentWorld: .page, name: "tracker")
-        // Your board as last saved on disk, in case the page's own storage is ever emptied
-        let board = (try? String(contentsOf: Place.board, encoding: .utf8)) ?? ""
-        let hello = try! JSONSerialization.data(withJSONObject: ["board": board, "folder": (Place.pff.path as NSString).abbreviatingWithTildeInPath])
-        settings.userContentController.addUserScript(WKUserScript(source: "window.__TRACKER__ = \(String(decoding: hello, as: UTF8.self));", injectionTime: .atDocumentStart, forMainFrameOnly: true))
-        #if SELFTEST
-        settings.userContentController.addUserScript(SelfTest.watch)
-        #endif
+        greet(settings.userContentController)
 
         web = WKWebView(frame: .zero, configuration: settings)
         web.navigationDelegate = self
@@ -246,6 +241,17 @@ final class Tracker: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuIt
         #endif
         web.load(URLRequest(url: URL(string: "tracker://localhost/")!))
         look()
+    }
+
+    /// What the page knows from the start: the PFF folder, and your board as last saved on disk, in case the page's own storage is ever emptied.
+    private func greet(_ page: WKUserContentController) {
+        let board = (try? String(contentsOf: Place.board, encoding: .utf8)) ?? ""
+        let hello = try! JSONSerialization.data(withJSONObject: ["board": board, "folder": (Place.pff.path as NSString).abbreviatingWithTildeInPath])
+        page.removeAllUserScripts()
+        page.addUserScript(WKUserScript(source: "window.__TRACKER__ = \(String(decoding: hello, as: UTF8.self));", injectionTime: .atDocumentStart, forMainFrameOnly: true))
+        #if SELFTEST
+        page.addUserScript(SelfTest.watch)
+        #endif
     }
 
     // In full screen the window buttons are away, and an empty toolbar would leave a black strip.
@@ -298,11 +304,12 @@ final class Tracker: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuIt
         guard !busy else { return }
         state = ["phase": phase]
         DispatchQueue.global(qos: .userInitiated).async {
-            let problem = Place.problem() ?? (Place.python == nil ? "Player Tracker needs Apple's command line tools to read the PFF files. Open Terminal and run: xcode-select --install" : nil)
+            let folder = Place.problem()
+            let problem = folder ?? (Place.python == nil ? "Player Tracker needs Apple's command line tools to read the PFF files. Open Terminal and run: xcode-select --install" : nil)
             let moved = problem == nil && Place.takeOver()
             DispatchQueue.main.async {
                 if moved { self.web.reload() }
-                if let problem = problem { self.state = ["phase": "idle", "error": problem] } else { work() }
+                if let problem = problem { self.state = ["phase": "idle", "error": problem, "folder": folder != nil] } else { work() }
             }
         }
     }
@@ -363,6 +370,8 @@ final class Tracker: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuIt
         panel.beginSheetModal(for: window) { answer in
             guard answer == .OK, let folder = panel.url else { return }
             Place.pff = folder
+            self.greet(self.web.configuration.userContentController)
+            self.web.reload()                                     // it names the folder
             self.look()
         }
     }
@@ -374,6 +383,7 @@ final class Tracker: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuIt
         switch text("cmd") {
         case "state": replyHandler(state, nil)
         case "get": getNew(); replyHandler(true, nil)
+        case "look": look(); replyHandler(true, nil)
         case "folder": if !busy { chooseFolder() }; replyHandler(true, nil)
         case "drag": if let press = NSApp.currentEvent { window.performDrag(with: press) }; replyHandler(true, nil)
         case "zoom": window.performZoom(nil); replyHandler(true, nil)

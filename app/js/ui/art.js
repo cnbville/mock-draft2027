@@ -94,7 +94,7 @@ export function teamArt(abbr) {
 export const teamStyle = abbr => { const t = teamArt(abbr); return accentStyle(t.c1, t.c2); };
 
 const imgTag = (src, cls = '') =>
-  `<img src="${esc(src)}" alt="" loading="lazy" decoding="async" draggable="false"${cls ? ` class="${cls}"` : ''} onload="this.parentNode.classList.add('img-ok')" onerror="this.remove()">`;
+  `<img src="${esc(src)}" alt="" loading="lazy" decoding="async" draggable="false"${cls ? ` class="${cls}"` : ''} onload="this.parentNode?.classList.add('img-ok')" onerror="this.remove()">`;
 
 export function logo(abbr, size = 44) {
   const t = teamArt(abbr);

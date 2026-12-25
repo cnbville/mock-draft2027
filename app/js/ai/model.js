@@ -18,6 +18,7 @@ const qbRound = round => QB_ROUNDS[Math.min(round, 3) - 1];
 // A second quarterback in the same draft, as a log of the odds: of the 91 teams that took one in round 1 since 1994, none took another before
 // round 4 and 7 did after it, against 26% of the teams without one (computed; for rounds 1 and 2 as low as "never in 91" allows).
 const QB_AGAIN = { r1: -5, r2: -5, late: -1.4 };
+const QB_THIRD = -4;        // and a third: no team has taken three since 2010, 7 took two (computed; estimated size)
 export const BUCKETS = [[1, 2], [3, 4], [5, 7]];
 export const bucketOf = round => (round <= 2 ? 0 : round <= 4 ? 1 : 2);
 // Round 1 also gets its own talent and position terms on top of rounds 1-2 (the first round is where teams pay
@@ -195,7 +196,7 @@ export function needOf(C, T, g, round) {
 // What the players a team already took at a position in this draft do to its score for another one there: [for each of them, once].
 export function tookTerms(C, g, round) {
   const w = name => C.w[C.idx[name]] ?? 0;
-  return g === 'QB' ? [0, w('again|QB') * QB_AGAIN[qbRound(round)]] : [w(`taken|${bucketOf(round)}`), w(`again|${g}`)];
+  return g === 'QB' ? [QB_THIRD, w('again|QB') * QB_AGAIN[qbRound(round)] - QB_THIRD] : [w(`taken|${bucketOf(round)}`), w(`again|${g}`)];
 }
 
 // A team's needs in rounds 1 and 2, biggest first: [{ g, x }]. x: how many times as likely as an average team its roster makes it to take the

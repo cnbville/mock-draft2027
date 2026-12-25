@@ -25,8 +25,9 @@ const FINAL = process.argv.includes('--final');
 // weights start from 1, not 0. The need facts start from the weights of pipeline/needs_model.py: for the test, from the drafts before it.
 const NEEDS = JSON.parse(fs.readFileSync(arg('--start', 'data/need-weights.json'), 'utf8'));
 const start = weights => ({ ...Object.fromEntries(QB_ROUNDS.map(r => [`qb|${r}`, 1])), 'again|QB': 1, ...weights });
-// Public medical and character flags: too few flagged players a year to fit, and the boards mostly price them in. Estimated.
-const OFF = ['flag_med', 'flag_char'];
+// Not fitted, estimated. Public medical and character flags: too few flagged players a year, and the boards mostly price them in. Long
+// snappers in rounds 1 to 4: none since 2010 (the first of nine went at the end of round 5), which a fit on six drafts can't know.
+const HELD = { flag_med: 0, flag_char: 0, 'pos|LS|0': -8, 'pos|LS|1': -4 };
 const MAX_PICK = Object.fromEntries((arg('--max-pick', '') || '').split(',').filter(Boolean).map(x => x.split(':').map(Number)));
 const load = Y => JSON.parse(fs.readFileSync(`${DIR}/draft_${Y}.json`, 'utf8'));
 
@@ -167,14 +168,14 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     shipped = fit(all.flatMap(Y => situations(load(Y), m, F)), F.names.length, start(NEEDS.weights));
     res.final_years = all;
   }
-  const weights = Object.fromEntries(names.map((n, i) => [n, OFF.includes(n) ? 0 : +shipped[i].toFixed(5)]).filter(([n, v]) => v !== 0 || OFF.includes(n)));
+  const weights = Object.fromEntries(names.map((n, i) => [n, HELD[n] ?? +shipped[i].toFixed(5)]).filter(([n, v]) => v !== 0 || n in HELD));
   const top = Object.entries(weights).filter(([n]) => !n.startsWith('pos|')).sort((a, b) => Math.abs(b[1]) - Math.abs(a[1])).slice(0, 40);
   console.error(top.map(([n, v]) => `${n} ${v}`).join('\n'));
   if (OUT) {
     const prev = fs.existsSync(OUT) ? JSON.parse(fs.readFileSync(OUT, 'utf8')) : {};
     const source = FINAL ? `conditional logit fitted on the ${res.final_years.join(', ')} drafts with their consensus boards (computed). The test: the same fit on ${TRAIN.join(', ')}, scored on ${TEST.join(', ')}`
       : `conditional logit fitted on the ${TRAIN.join(', ')} drafts with their consensus boards (computed); tested on ${TEST.join(', ')}`;
-    const notes = [`${OFF.join(' and ')}: too few flagged players a year to fit, and the public boards mostly price them in already. Set to 0 (estimated).`];
+    const notes = [`Not fitted but set (estimated, reasons in tools/fit_pick_model.mjs): ${Object.entries(HELD).map(x => x.join(' ')).join(', ')}.`];
     fs.writeFileSync(OUT, JSON.stringify({ ...prev, source, needs: shipNeeds, weights, fit: res, notes }, null, 1));
   }
 }

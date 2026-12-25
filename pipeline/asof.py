@@ -7,13 +7,14 @@ draft). The live app calls it with Y = 2027 while season 2026 is still being pla
 Raw inputs (pipeline/fetch.py downloads them): raw/hist/roster_<S>.csv, snaps_<S>.csv, stats_reg_<S>.csv,
 depth_<S>.csv, part_<S>.csv, raw/contracts.parquet, raw/draft_picks.csv, raw/trades.csv, raw/games.csv.
 """
+import re
 from collections import defaultdict
 from functools import lru_cache
 
 import numpy as np
 import pandas as pd
 
-from common import RAW, norm_name
+from common import DATA, RAW, norm_name
 
 HIST = RAW / "hist"
 
@@ -404,29 +405,60 @@ def scheme_computed(S):
     return out
 
 
-def future_picks(Y):
-    """Who holds each team's Y+1 picks on draft eve (rounds 1-7), from trades dated before the draft."""
+def hand_list(name):
+    """A list copied by hand from public pages (data/): the date in its first line, and its rows."""
+    p = DATA / name
+    return re.search(r"\d{4}-\d\d-\d\d", p.open().readline())[0], pd.read_csv(p, comment="#")
+
+
+# The better of two picks, which only the final order settles. Quinnen Williams to Dallas, 4 November 2025: the Jets get the
+# earlier of Dallas's own first-round pick and Green Bay's, which Dallas holds (published, NBC Sports).
+SWAPS = {2027: [{"round": 1, "picks": ["DAL", "GB"], "better": "NYJ", "other": "DAL"}]}
+
+
+def settle_swaps(owner, season, order):
+    """Writes who gets which pick of a swap into `owner`, for a draft order."""
+    for s in SWAPS.get(season, []):
+        first, second = sorted(s["picks"], key=order.index)
+        owner[(first, s["round"])], owner[(second, s["round"])] = s["better"], s["other"]
+
+
+def pick_moves(season, before=None):
+    """Who holds each team's picks of one draft: {(original team, round): owner}, and the trades that moved them.
+    From nflverse's trades in date order. They lag behind (in December 2026 they still ended in April), so for the drafts in
+    data/pick-owners-2027.csv that list comes first, and only trades after its date are added. A past draft never sees it.
+    When a team traded a pick in a round where it held two, nflverse doesn't say which: its own is assumed."""
     owner = {(t, r): t for t in TEAMS for r in range(1, 8)}
-    holds = defaultdict(list)
-    for t in TEAMS:
-        for r in range(1, 8):
-            holds[(t, r)].append(t)
-    tr = pd.read_csv(RAW / "trades.csv", low_memory=False)
-    eve = DRAFT_EVE.get(Y)
-    tr = tr[(tr.pick_season == Y + 1) & (tr.trade_date < eve)].sort_values(["trade_date", "trade_id"])
-    for r in tr.itertuples():
-        if pd.isna(r.pick_round):
-            continue
-        gave, got, rnd = fix(r.gave), fix(r.received), int(r.pick_round)
-        if gave not in TEAMS or got not in TEAMS:
-            continue
-        held = holds[(gave, rnd)]
-        if not held:
-            continue
-        orig = gave if gave in held else held[0]
-        held.remove(orig)
+    holds = {(t, r): [t] for t in TEAMS for r in range(1, 8)}
+    moves, since = [], ""
+
+    def move(orig, rnd, gave, got, **info):
+        holds[(gave, rnd)].remove(orig)
         holds[(got, rnd)].append(orig)
         owner[(orig, rnd)] = got
+        moves.append({"original": orig, "round": rnd, "from": gave, "to": got, **info})
+
+    checked, listed = hand_list("pick-owners-2027.csv")
+    for r in listed[(listed.season == season) & (before is None or checked < before)].itertuples():
+        since = checked
+        move(r.original, int(r.round), r.original, r.owner, trade=r.trade, date=r.date)
+    tr = pd.read_csv(RAW / "trades.csv", low_memory=False)
+    players = tr[tr.pfr_name.notna()].groupby("trade_id").pfr_name.first()
+    tr = tr[(tr.pick_season == season) & tr.pick_round.notna() & (tr.trade_date > since)]
+    if before:
+        tr = tr[tr.trade_date < before]
+    for r in tr.sort_values(["trade_date", "trade_id"]).itertuples():
+        gave, got, rnd = fix(r.gave), fix(r.received), int(r.pick_round)
+        held = holds.get((gave, rnd))
+        if not held or got not in TEAMS:  # no such team, or a pick it doesn't hold any more
+            continue
+        move(gave if gave in held else held[0], rnd, gave, got, trade=players.get(r.trade_id, "picks only"), date=r.trade_date)
+    return owner, moves
+
+
+def future_picks(Y):
+    """Who holds each team's Y+1 picks on draft eve (rounds 1-7), from trades dated before the draft."""
+    owner, _ = pick_moves(Y + 1, before=DRAFT_EVE.get(Y))
     return [{"round": r, "original": t, "owner": owner[(t, r)]} for r in range(1, 8) for t in TEAMS]
 
 

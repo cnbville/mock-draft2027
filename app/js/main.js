@@ -195,15 +195,17 @@ function dataStatus() {
   return { short: `Draft data: ${date(built)}`, long: `Data built ${dateLong(built)} at ${String(built).slice(11, 16) || '–'}.` };
 }
 
-function setPill(ready, busy) {
+function setPill(ready, busy, problem) {
   const pill = $('#datapill');
   const st = dataStatus();
   pill.hidden = false;
   pill.classList.toggle('ready', !!ready);
   pill.classList.toggle('busy', !!busy);
-  pill.querySelector('span').textContent = ready ? 'New data ready, reload' : busy || st.short;
-  pill.title = ready ? 'Newer data is on this computer. Reload to use it.' : `${st.long} Open Model and data.`;
-  pill.setAttribute('aria-label', ready ? 'New data ready. Reload to use it.' : `${st.short}. Open Model and data.`);
+  pill.classList.toggle('bad', !!problem);
+  pill.href = problem ? '#players' : '#about';
+  pill.querySelector('span').textContent = ready ? 'New data ready, reload' : busy || (problem ? 'No PFF files' : st.short);
+  pill.title = ready ? 'Newer data is on this computer. Reload to use it.' : problem || `${st.long} Open Model and data.`;
+  pill.setAttribute('aria-label', ready ? 'New data ready. Reload to use it.' : problem || `${st.short}. Open Model and data.`);
   pill.onclick = ready ? e => { e.preventDefault(); location.reload(); } : null;
 }
 
@@ -278,6 +280,7 @@ async function boot() {
   idle(() => ['home', 'board', 'player', 'draft', 'mine', 'teams', 'sims', 'about'].forEach(m => loadMod(m).catch(() => {})));
   startPff({
     busy: text => { if (!updated) setPill(false, text); },
+    problem: text => setPill(false, null, text),
     ready() {
       updated = new Date().toISOString().slice(0, 10);
       setPill(updated);

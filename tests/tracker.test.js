@@ -102,6 +102,6 @@ test('getting new PFF data: what the Mac app is doing, in plain words', () => {
   assert.deepEqual([
     { phase: 'idle' }, { phase: 'look' }, { phase: 'fetch', done: 0, total: 0 }, { phase: 'fetch', done: 12, total: 434 }, { phase: 'read', done: 2, total: 3 },
     { phase: 'read', done: 0, total: 0 }, { phase: 'idle', fetched: true, updated: 345, failed: 0 }, { phase: 'idle', error: 'No key.' },
-  ].map(updateWords), ['', 'Looking for new PFF files', 'Getting new PFF data', 'Getting new PFF data: 12 of 434', 'Reading your PFF files: 2 of 3',
-    'Rating the draft class again', '345 files updated.', 'No key.']);
+  ].map(updateWords), ['', 'Looking for new PFF files', 'Asking PFF which games there are', 'Getting new PFF data: 12 of 434', 'Reading your PFF files: 2 of 3',
+    'Rating the draft class', '345 files updated.', 'No key.']);
 });

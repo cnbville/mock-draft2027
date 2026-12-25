@@ -30,6 +30,7 @@ const PLAIN = {
   'trades.dealRate': 'Chance a workable deal gets done, by round',
   'trades.dealTop': 'Round 1: that chance is multiplied by this, by pick (a straight line in between)',
   'trades.effort': 'Gain below which few teams bother to call, by round (share of the pick\'s value)',
+  'trades.crowd': 'How much likelier a deal is for each pick the team moving up has more than the other team',
   'trades.maxPerRound': 'Most trades in a round (a safety cap)',
   'trades.attachment': 'Extra a team charges for loving its player',
   'trades.overconfidence': 'How much a buyer pays over its expected gain, by round',
@@ -40,6 +41,7 @@ const PLAIN = {
   'trades.margin': 'Extra the team moving down wants over the chart',
   'trades.maxOverpay': 'Most a buyer pays over the chart gap',
   'trades.assetFuss': 'Penalty for each extra pick in a package',
+  'trades.futureShare': 'How often next year\'s picks are on the table from the start',
   'trades.slack': 'Give on either side to close a deal in minutes',
   'trades.vetRate': 'Chance of a veteran-for-pick look, by round',
   'trades.callRate': 'Chance an interested team calls you, by round',
@@ -262,7 +264,8 @@ export function view(el, D) {
     on(el, 'click', '[data-folder]', () => tracker.call('folder'));
     loadTracker().then(T => {
       const line = el.querySelector('[data-through]');
-      if (T && line) line.textContent = `Games through ${dateLong(T.meta.seasons.reduce((a, s) => (s.through > a ? s.through : a), ''))}. Read from ${tracker.folder}.`;
+      const last = T?.meta.seasons.reduce((a, s) => (s.through > a ? s.through : a), '');
+      if (last && line) line.textContent = `Games through ${dateLong(last)}. Read from ${tracker.folder}.`;
     });
   }
   const off = on(el, 'click', '.ab-toc a', (e, a) => {

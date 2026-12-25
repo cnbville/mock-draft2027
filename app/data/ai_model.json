@@ -191,7 +191,7 @@
   "pos|S|0": -0.04545,
   "pos|K|0": -0.17239,
   "pos|P|0": -0.1665,
-  "pos|LS|0": -0.07521,
+  "pos|LS|0": -8,
   "need|pay|0": 0.03881,
   "need|ped|0": -0.13267,
   "need|snap|0": -0.1131,
@@ -220,7 +220,7 @@
   "pos|S|1": 0.1295,
   "pos|K|1": -0.37239,
   "pos|P|1": -0.32348,
-  "pos|LS|1": -0.17636,
+  "pos|LS|1": -4,
   "need|pay|1": -0.06919,
   "need|ped|1": -0.11999,
   "need|snap|1": -0.12079,
@@ -370,6 +370,6 @@
   ]
  },
  "notes": [
-  "flag_med and flag_char: too few flagged players a year to fit, and the public boards mostly price them in already. Set to 0 (estimated)."
+  "Not fitted but set (estimated, reasons in tools/fit_pick_model.mjs): flag_med 0, flag_char 0, pos|LS|0 -8, pos|LS|1 -4."
  ]
 }

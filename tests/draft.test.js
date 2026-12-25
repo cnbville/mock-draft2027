@@ -19,6 +19,10 @@ test('the draft has 257 picks, every team owns picks, and the order is the proje
   const owners = new Set(picks.map(p => p.owner));
   assert.ok(owners.size >= 30);
   assert.equal(picks[0].original, teams.order[0]);
+  const comp = picks.filter(p => p.comp);
+  assert.deepEqual(comp.map(p => [p.round, p.owner]), teams.comp_picks.map(c => [c.round, c.team]));
+  assert.ok(comp.every(p => p.for && p.round >= 3));
+  for (const p of comp) assert.notEqual(picks[p.overall]?.comp === false && picks[p.overall].round, p.round, 'they end their round');
 });
 
 test('a full AI draft fills every pick with a different declared player', () => {
@@ -98,6 +102,12 @@ test('simulations: about 257 players drafted per run, sensible first-round shape
   // In the drafts of 2020 and 2023 to 2026, 53 picks a year came from beyond the first 300 names of a list like this one.
   const deep = s.summary.reduce((a, x) => a + (prospects[x.i].ai.guess && prospects[x.i].ai.model_rank > 300 ? x.drafted : 0), 0);
   assert.ok(deep > 35 && deep < 75, `${deep} picks from beyond 300`);
+});
+
+test('a run in parts counts the same as one run', () => {
+  const args = { prospects, teams, chart, model, market }, tally = D.newTally(prospects.length);
+  D.simulate({ ...args, n: 2, seed: 7, tally });
+  assert.deepEqual(D.simulate({ ...args, n: 1, seed: 7 + 2 * 7919, tally }), D.simulate({ ...args, n: 3, seed: 7 }));
 });
 
 test('a player the short public boards do not reach is not held against as if a long one had passed him over', () => {

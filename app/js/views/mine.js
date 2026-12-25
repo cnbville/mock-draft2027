@@ -121,7 +121,7 @@ export function view(el, D) {
       label: 'Clear my board',
       initialFocus: '[data-keep]',
       content: String(h`<div class="mine-sheet"><h3>Clear everything?</h3>
-        <p>This clears your ranking (${plural(me.board.length, 'player')}), tiers, notes (${num(noted)}), trait grades (${plural(graded, 'player')}), combine entries, reports and flags on this device.</p>
+        <p>This clears your ranking (${plural(me.board.length, 'player')}), tiers, notes (${num(noted)}), trait grades (${plural(graded, 'player')}), combine entries, reports and flags. The players you follow, the records you entered in Standings and your settings go too.</p>
         <p class="note">Export first if you want a copy. You can undo right after.</p>
         <div class="actions"><button class="btn small danger" type="button" data-clear>${icon('trash')}Clear everything</button><button class="btn small" type="button" data-keep>Keep my board</button></div></div>`),
     });

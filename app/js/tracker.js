@@ -7,6 +7,7 @@
 //   leaders(group, picks)    leaderboard rows for a stat group over [{lg, season}]
 //   search(index, opts, teams) / applyFilters(rows, conds) / totals(...)  pure, tested in tests/tracker.test.js
 //   whereTest(teams, opts) / conferences(T, lgs, season)  team and conference filters, by the season he played there
+import { norm, words } from './names.js';
 import { isApp } from './platform.js';
 
 export const LEVELS = { fbs: 'FBS', fcs: 'FCS', nfl: 'NFL' };
@@ -45,10 +46,7 @@ const cached = path => {
   return files.get(path);
 };
 
-export const norm = s => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
-  .replace(/[.'’`]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
-
-const initials = s => s.replace(/\b([a-z]) (?=[a-z]\b)/g, '$1'); // "c j stroud" -> "cj stroud"
+export { norm };
 
 // One typing slip apart: a letter added, missing, changed or swapped with its neighbour
 export function oneOff(a, b) {
@@ -62,7 +60,7 @@ export function oneOff(a, b) {
 }
 // Names close to a search that found nothing, the most snaps first
 export function near(index, q, n = 5) {
-  const toks = initials(norm(q)).split(' ').filter(Boolean);
+  const toks = words(q);
   if (!toks.some(t => t.length > 3)) return [];
   const hit = p => { const w = p.n.split(' '); return toks.every(t => w.some(x => (t.length > 3 ? oneOff(t, x) : t === x))); };
   return index.filter(hit).sort((a, b) => b.snaps - a.snaps).slice(0, n);
@@ -100,9 +98,9 @@ export function loadTracker() {
 
 // What the Mac app is doing with the PFF files (its state in mac/main.swift), in plain words. '' when there is nothing to say.
 export function updateWords(s) {
-  const of = s.total ? `: ${s.done} of ${s.total}` : '';
-  if (s.phase === 'fetch') return `Getting new PFF data${of}`;
-  if (s.phase === 'read') return s.total ? `Reading your PFF files${of}` : 'Rating the draft class again';
+  const of = `: ${s.done} of ${s.total}`;
+  if (s.phase === 'fetch') return s.total ? `Getting new PFF data${of}` : 'Asking PFF which games there are';
+  if (s.phase === 'read') return s.total && s.done < s.total ? `Reading your PFF files${of}` : 'Rating the draft class';
   if (s.phase === 'look') return 'Looking for new PFF files';
   if (s.error) return s.error;
   if (!s.fetched) return '';
@@ -181,7 +179,7 @@ export function conferences(T, lgs, season = '') {
 // Every word must start a word of the name, or (after at least one name word) of a school, NFL team or position.
 // Level, season, team and conference must all fit the same season of his. teams: meta.teams, for the last two.
 export function search(index, { q = '', pos = '', level = '', season = '', school = '', conf = '' } = {}, teams = null) {
-  const toks = initials(norm(q)).split(' ').filter(Boolean), out = [];
+  const toks = words(q), out = [];
   const year = +season || 0, whole = toks.join(' '), lgs = LGS[level], there = whereTest(teams, { school, conf });
   const played = p => lgs.some(lg => p[lg === 'nfl' ? 'pro' : lg].some(y => (!year || y === year) && (!there || teamsIn(p, lg, y).some(f => there(lg, f, y)))));
   for (const p of index) {

@@ -218,7 +218,7 @@ textarea.input{height:auto;min-height:88px;padding:10px 14px;line-height:1.5;res
 /* ---------- ambient room: the subject's colours as slow blurred light ---------- */
 .room{position:fixed;inset:0;z-index:-1;overflow:hidden;pointer-events:none;background:color-mix(in oklab, var(--t1) 46%, #000);transition:--t1 1s ease, --t2 1s ease}
 .room.inline{position:absolute}
-.room > i{position:absolute;border-radius:50%;filter:blur(90px);opacity:.7;will-change:transform;animation:drift 22s ease-in-out infinite alternate}
+.room > i{position:absolute;border-radius:50%;filter:blur(90px);opacity:.7;will-change:transform;animation:drift 22s ease-in-out 4 alternate both}   /* then it rests: a page left open must not keep the Mac busy */
 .room > i:nth-of-type(1){width:60vmax;height:60vmax;left:-15vmax;top:-20vmax;background:var(--t1)}
 .room > i:nth-of-type(2){width:50vmax;height:50vmax;right:-18vmax;top:10vmax;background:var(--t2);animation-duration:28s;animation-direction:alternate-reverse}
 .room > i:nth-of-type(3){width:40vmax;height:40vmax;left:25%;bottom:-25vmax;background:color-mix(in oklab, var(--t1) 60%, #fff);opacity:.3;animation-duration:34s}
@@ -232,7 +232,7 @@ textarea.input{height:auto;min-height:88px;padding:10px 14px;line-height:1.5;res
   radial-gradient(70% 90% at 80% 25%, color-mix(in oklab, var(--accent) 70%, transparent) 0%, transparent 62%),
   radial-gradient(60% 70% at 8% 100%, color-mix(in oklab, var(--accent-2) 40%, transparent), transparent 70%),
   linear-gradient(170deg, color-mix(in oklab, var(--accent) 55%, #000), #000 85%);transition:--accent 1s ease, --accent-2 1s ease}
-.beam{position:absolute;top:-30%;right:-10%;width:85%;height:160%;background:conic-gradient(from 198deg at 72% 0%, transparent 0deg, rgba(255,255,255,.12) 9deg, transparent 20deg, rgba(255,255,255,.06) 31deg, transparent 44deg);filter:blur(6px);mix-blend-mode:screen;animation:sway 14s ease-in-out infinite alternate;pointer-events:none}
+.beam{position:absolute;top:-30%;right:-10%;width:85%;height:160%;background:conic-gradient(from 198deg at 72% 0%, transparent 0deg, rgba(255,255,255,.12) 9deg, transparent 20deg, rgba(255,255,255,.06) 31deg, transparent 44deg);filter:blur(6px);mix-blend-mode:screen;animation:sway 14s ease-in-out 6 alternate both;pointer-events:none}
 .hero-num{position:absolute;right:2vw;top:7%;z-index:-2;font-stretch:68%;font-weight:900;font-size:clamp(280px, 40vw, 640px);line-height:.8;letter-spacing:-.04em;color:transparent;-webkit-text-stroke:2px rgba(255,255,255,.16);user-select:none;pointer-events:none}
 .hero-face{position:absolute;right:max(2vw, var(--gr));bottom:0;width:min(52vw, 660px);aspect-ratio:350/254;z-index:-1;pointer-events:none}
 .hero-face .face{width:100%;height:100%;background:none}

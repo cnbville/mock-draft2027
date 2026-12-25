@@ -104,13 +104,15 @@ export function tryMarket(state) {
     const target = d.sa.ask + state.r() * tr.split * d.room;
     const pkg = findPackage(state, {
       payer: d.b, payee: s, need: d.sa.ask, cap: d.bm.max, target,
-      payerAssets: spareAssets(state, d.b, d.j), payeeAssets: giveBacks(state, s, d.j),
+      payerAssets: spareAssets(state, d.b, d.j), payeeAssets: giveBacks(state, s, d.j), freeFuture: state.r() < tr.futureShare,
     });
     if (!pkg) continue;
     // Friction: a workable deal still needs both sides to make the call and agree in time. Teams with more
     // room are keener, against the price and against what the pick is worth.
     const keen = Math.min(1, d.room / Math.max(1, 0.25 * d.bm.gap)) * Math.min(1, d.room / Math.max(1e-9, tr.effort[round - 1] * assetValue(state, '_market', k)));
-    const p = tr.dealRate[round - 1] * (round === 1 ? onLine(tr.dealTop, pk.overall) : 1) * propensity(state, d.b, 'up') * propensity(state, s, 'down') * keen;
+    const have = t => state.picks.reduce((n, p) => n + (p.owner === t), 0);
+    const p = tr.dealRate[round - 1] * (round === 1 ? onLine(tr.dealTop, pk.overall) : 1) * propensity(state, d.b, 'up') * propensity(state, s, 'down') * keen
+      * Math.exp(tr.crowd * (have(d.b) - have(s)));
     if (state.r() >= p) continue;
     executeTrade(state, d.b, s, [d.j, ...pkg.extras], [k, ...pkg.back],
       d.bm.isQB ? 'moved up for a quarterback' : d.sa.loss < 0.5 * d.sa.gap ? 'moved down from a deep tier' : '');

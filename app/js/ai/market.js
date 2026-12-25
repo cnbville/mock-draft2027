@@ -325,12 +325,12 @@ export function nextPick(state, team, after, skip = []) {
 
 // Finds extras from `payer` worth at least `need` to `payee` and at most `cap` to the payer, as close to `target`
 // (default: `need`) as it can, with up to `max` assets. Teams deal in this year's picks first; 2028 picks come in only when this
-// year's picks can't make it work (or when the payer's GM spends future picks freely), and the team moving down
+// year's picks can't make it work (or when the payer's GM spends future picks freely, or `freeFuture`), and the team moving down
 // hands back a later pick only when that is what makes it fit. Each extra pick also counts against a package
 // (assetFuss, a share of the price), so simple deals win.
 export function findPackage(state, opts) {
   const { payer, payerAssets, payeeAssets = [] } = opts;
-  const freeFuture = (state.teams.teams[payer]?.front_office?.profile?.future_tilt ?? 0) < -0.1;
+  const freeFuture = opts.freeFuture || (state.teams.teams[payer]?.front_office?.profile?.future_tilt ?? 0) < -0.1;
   const cur = payerAssets.filter(a => !isFuture(a));
   const tiers = freeFuture ? [[payerAssets, []], [payerAssets, payeeAssets]]
     : [[cur, []], [cur, payeeAssets], [payerAssets, []], [payerAssets, payeeAssets]];

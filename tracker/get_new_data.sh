@@ -20,9 +20,12 @@ rushing/summary rushing/direction
 defense/summary defense/pass_rush defense/run defense/coverage defense/coverage_scheme defense/coverage_matchup
 special/summary field_goal/summary kickoff/summary punting/summary return/summary"
 pff_key
-NEW="$(mktemp -d)"; trap 'rm -rf "$NEW"' EXIT
 mkdir -p "$KEEP"
-OLD="$KEEP/before-last-update"
+LAST="$KEEP/before-last-update"; OLD="$LAST.new"
+# The files this run replaces take the place of the last run's, once there are any
+keep_old() { if [ -d "$OLD" ]; then rm -rf "$LAST"; mv "$OLD" "$LAST"; fi; }
+keep_old
+NEW="$(mktemp -d)"; trap 'rm -rf "$NEW"; keep_old' EXIT
 LOG="$KEEP/update-log.txt"; echo "--- run $(date), season $SEASON" >> "$LOG"
 export ROOT NEW OLD LOG
 caffeinate -i -w $$ 2> /dev/null &   # the Mac stays awake until this is done

@@ -34,7 +34,7 @@ export async function initFaces() {
 export const hasPhoto = id => custom.has(String(id));
 
 const imgHtml = (src, user) =>
-  `<img src="${esc(src)}" alt="" loading="lazy" decoding="async" draggable="false"${user ? ' data-user="1"' : ''} onload="this.classList.add('in');this.parentNode.classList.add('has-img')" onerror="this.parentNode.classList.remove('has-img');this.remove()">`;
+  `<img src="${esc(src)}" alt="" loading="lazy" decoding="async" draggable="false"${user ? ' data-user="1"' : ''} onload="this.classList.add('in');this.parentNode?.classList.add('has-img')" onerror="this.parentNode?.classList.remove('has-img');this.remove()">`;
 
 export function face(p, cls = '') {
   if (!p) return new Html(`<span class="face ${esc(cls)}">${SIL}</span>`);

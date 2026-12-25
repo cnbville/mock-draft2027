@@ -48,9 +48,9 @@ export const wireFollow = (el, T, after) => on(el, 'click', '[data-follow]', (e,
 
 export function noData() {
   return h`<div class="page below-top"><div class="screen-head"><p class="label">Player tracker</p><h1 class="screen-title">Players</h1></div>
-    <div class="surface">${tracker ? empty({ title: 'Your PFF files come first', text: `Player Tracker reads them in ${tracker.folder}. That takes about two minutes the first time, and this page then opens by itself.`, iconName: 'search' })
+    <div class="surface">${tracker ? empty({ title: 'Your PFF files come first', text: `Player Tracker reads them in ${tracker.folder}.`, iconName: 'search' })
       : empty({ title: 'No player history on this computer yet', text: 'The history is built from PFF files and never leaves the computer they are on. The Player Tracker app for the Mac shows it.', iconName: 'search' })}</div>
-    <pff-update></pff-update></div>`;
+    <pff-update first></pff-update></div>`;
 }
 
 export function view(el, D, arg) {
@@ -65,7 +65,7 @@ export function view(el, D, arg) {
     const ys = lg => T.meta.seasons.filter(s => lg.includes(s.lg)).map(s => s.season);
     el.innerHTML = String(h`<div class="page below-top">
       <div class="screen-head"><p class="label">Player tracker</p><h1 class="screen-title">Players</h1>
-        <p class="lede">${int(college)} college players since ${Math.min(...ys(['fbs', 'fcs']))}, and every NFL player since ${Math.min(...ys(['nfl']))}. Games through ${dateLong(newest)}.</p>
+        <p class="lede">${int(college)} college players since ${Math.min(...ys(['fbs', 'fcs']))}, and every NFL player since ${Math.min(...ys(['nfl']))}.${newest ? ` Games through ${dateLong(newest)}.` : ''}</p>
         <p class="note">${src('published', 'Grades and stats: PFF, from your files')}</p><pff-update></pff-update></div>
       <div class="tk-tabs"></div><div class="tk-body"></div></div>`);
     el.querySelector('.tk-tabs').append(tabs(tab));

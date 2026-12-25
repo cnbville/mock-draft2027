@@ -11,6 +11,7 @@ import { posName, posPlural, className, canStay, reported, ht, wt, pct, num, ran
 import { facts, statTiles, outcomeBar, empty, src, ring, meter } from '../ui/parts.js';
 import { keyStats, tackles } from '../ui/draft-parts.js';
 import { store, save } from '../store.js';
+import { buildPicks } from '../draft.js';
 import { shared } from './shared.js';
 import { loadTracker, norm } from '../tracker.js';
 
@@ -295,8 +296,7 @@ function projection(p, D) {
 }
 
 function landing(p, D, sim, sims) {
-  const picks = D.teams?.picks ?? [];
-  const total = picks.length || 224;
+  const picks = buildPicks(D.teams), total = picks.length;
   const ends = [];
   picks.forEach((k, i) => { if (picks[i + 1]?.round !== k.round) ends.push(i + 1); });
   const may = canStay(p) && !sims.allDeclare ? 'Includes the chance he stays in school' : '';
@@ -372,7 +372,7 @@ function seasons(p) {
 // ---------- athletic testing: the user's combine entries ----------
 function combine(p, D) {
   const mine = store.get().combine[p.id] ?? {};
-  return h`<div class="pl-head"><h3 id="plCombineH">Athletic testing</h3><span class="note">Your entries. The combine is in late February and March.</span></div>
+  return h`<div class="pl-head"><h3 id="plCombineH">Athletic testing</h3><span class="note">Your entries. The combine is from March 1 to 8, 2027.</span></div>
     <div class="pl-card pl-ath">
       <div class="pl-score" id="plScore" data-tip="athletic score"></div>
       <div class="pl-tests">${TESTS.map(([k, l, u]) => h`<label class="pl-test"><span>${l}</span>

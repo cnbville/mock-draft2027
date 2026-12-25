@@ -43,7 +43,6 @@
 .v-teams .tm-trades{list-style:none;display:grid;gap:2px;padding:6px}
 .v-teams .tm-trade{display:grid;grid-template-columns:70px minmax(0,1fr) auto auto;align-items:center;gap:14px;padding:9px 10px;border-radius:var(--radius-sm)}
 .v-teams .tm-trade:nth-child(odd){background:rgba(255,255,255,.03)}
-.v-teams .tm-trade.raw{display:block;font-size:13px;color:var(--fg2)}
 .v-teams .tm-tr-date{font-weight:700;font-variant-numeric:tabular-nums;font-size:14px}
 .v-teams .tm-tr-date small,.v-teams .tm-tr-what small{display:block;font-size:12px;font-weight:500;color:var(--fg3)}
 .v-teams .tm-tr-what{min-width:0}

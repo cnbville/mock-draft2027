@@ -1,0 +1,84 @@
+# Checked 2026-12-24. Every 2027 and 2028 pick that is not with its own team; all others are at home. Trades after this date come from nflverse.
+season,round,original,owner,trade,date,source
+2027,1,IND,NYJ,Sauce Gardner,2025-11-04,Tankathon
+2027,1,DAL,NYJ,Quinnen Williams,2025-11-04,Tankathon
+2027,1,GB,DAL,Micah Parsons,2025-08-28,Tankathon
+2027,1,LA,CLE,Myles Garrett,2026-06-01,Tankathon
+2027,1,JAX,PHI,Jordan Davis,2026-11-09,Tankathon
+2027,1,CHI,TEN,Jeffery Simmons,2026-10-29,Tankathon
+2027,2,HOU,ARI,Marvin Harrison Jr.,2026-10-12,Tankathon
+2027,2,JAX,ATL,Jessie Bates III,2026-11-09,Tankathon
+2027,2,BUF,TEN,Amani Hooker,2026-11-10,Tankathon
+2027,3,PHI,MIN,Jonathan Greenard,2026-04-25,Tankathon
+2027,3,DAL,PIT,Broderick Jones,2026-08-29,Tankathon
+2027,3,LA,KC,Trent McDuffie,2026-03-04,Tankathon
+2027,3,SEA,IND,Quenton Nelson,2026-10-27,Tankathon
+2027,3,MIN,LV,Kirk Cousins,2026-11-10,Tankathon
+2027,4,BAL,ARI,Jacoby Brissett,2026-11-06,Tankathon
+2027,4,DAL,GB,Rashan Gary,2026-03-09,Tankathon
+2027,4,NYG,CLE,picks in the 2026 draft,2026-04-24,Tankathon
+2027,4,PIT,DAL,Broderick Jones,2026-08-29,Tankathon
+2027,4,SEA,CLE,picks in the 2026 draft,2026-04-25,Tankathon
+2027,4,KC,IND,Josh Downs,2026-11-10,Tankathon
+2027,4,MIN,CAR,Adam Thielen,2025-08-27,Tankathon
+2027,4,CHI,TEN,Jeffery Simmons,2026-10-29,Tankathon
+2027,4,SF,IND,DeForest Buckner,2026-10-27,Tankathon
+2027,5,TEN,BUF,Amani Hooker,2026-11-10,Tankathon
+2027,5,ATL,CHI,Gervon Dexter,2026-08-30,Tankathon
+2027,5,ARI,BAL,Jacoby Brissett,2026-11-06,Tankathon
+2027,5,BAL,PHI,Cam Jurgens,2026-10-07,Tankathon
+2027,5,HOU,CLE,picks in the 2025 draft,2025-04-24,Tankathon
+2027,5,DAL,PIT,George Pickens,2025-05-07,Tankathon
+2027,5,CAR,MIN,Adam Thielen,2025-08-27,Tankathon
+2027,5,NE,PHI,A.J. Brown,2026-06-01,Tankathon
+2027,5,PIT,MIA,Minkah Fitzpatrick,2025-06-30,Tankathon
+2027,5,NYG,MIN,J.J. McCarthy,2026-09-28,Tankathon
+2027,5,KC,IND,Josh Downs,2026-11-10,Tankathon
+2027,5,CHI,NE,Garrett Bradbury,2026-03-06,Tankathon
+2027,6,LAC,NO,Trevor Penning,2025-11-04,Tankathon
+2027,6,IND,BUF,Sedrick Van Pran-Granger,2026-08-30,Tankathon
+2027,6,NO,NE,Ja'Lynn Polk,2025-09-13,Tankathon
+2027,6,PHI,NYJ,Michael Carter II,2025-10-29,Tankathon
+2027,6,ARI,HOU,Marvin Harrison Jr.,2026-10-12,Tankathon
+2027,6,ATL,KC,Wanya Morris,2026-06-16,Tankathon
+2027,6,BAL,IND,Keenan Allen,2026-11-10,Tankathon
+2027,6,HOU,NE,Marte Mapu,2026-04-07,Tankathon
+2027,6,DAL,PIT,Joey Porter Jr.,2026-09-30,Tankathon
+2027,6,NYJ,MIN,Harrison Phillips,2025-08-20,Tankathon
+2027,6,CLE,HOU,Cam Robinson,2025-09-29,Tankathon
+2027,6,SEA,LAC,Avery Smith,2026-08-30,Tankathon
+2027,6,KC,LV,Jordan Meredith,2026-08-31,Tankathon
+2027,6,MIN,NE,picks in the 2026 draft,2026-04-25,Tankathon
+2027,6,JAX,NYG,Daniel Faalele,2026-08-19,Tankathon
+2027,6,SF,KC,Skyy Moore,2025-08-20,Tankathon
+2027,7,MIA,PIT,Minkah Fitzpatrick,2025-06-30,Tankathon
+2027,7,LAC,DET,David Montgomery,2026-03-02,Tankathon
+2027,7,NO,DEN,Devaughn Vele,2025-08-20,Tankathon
+2027,7,PHI,NE,Walter Rouse,2026-08-30,Tankathon
+2027,7,DAL,PHI,picks in the 2026 draft,2026-04-23,Tankathon
+2027,7,LV,BUF,picks in the 2026 draft,2026-04-25,Tankathon
+2027,7,NYJ,CAR,Andy Dalton,2026-03-18,Tankathon
+2027,7,HOU,CLE,Cam Robinson,2025-09-29,Tankathon
+2027,7,LA,LAC,Odafe Oweh,2025-10-07,Tankathon
+2027,7,NE,HOU,Marte Mapu,2026-04-07,Tankathon
+2027,7,NYG,MIA,Darren Waller,2025-07-01,Tankathon
+2027,7,KC,SF,Skyy Moore,2025-08-20,Tankathon
+2027,7,BUF,KC,Josh Downs,2026-11-10,Tankathon
+2027,7,SF,ARI,Marvin Harrison Jr.,2026-10-12,Tankathon
+2028,1,NE,PHI,A.J. Brown,2026-06-01,Wikipedia
+2028,1,CHI,TEN,Jeffery Simmons,2026-10-29,Wikipedia
+2028,2,LA,CLE,Myles Garrett,2026-06-01,Wikipedia
+2028,2,DAL,PIT,Joey Porter Jr.,2026-09-30,Wikipedia
+2028,2,BAL,PHI,Cam Jurgens,2026-10-07,Wikipedia
+2028,5,TEN,CHI,Jeffery Simmons,2026-10-29,Wikipedia
+2028,5,SEA,IND,Quenton Nelson,2026-10-27,Wikipedia
+2028,5,JAX,ATL,Jessie Bates III,2026-11-09,Wikipedia
+2028,6,NO,DAL,Asim Richards,2025-08-27,Wikipedia
+2028,6,JAX,MIA,Quinn Ewers,2026-08-29,Wikipedia
+2028,6,CAR,LAC,TeRah Edwards,2026-08-30,Wikipedia
+2028,6,DET,NYJ,Andre Cisco,2026-11-09,Wikipedia
+2028,6,BAL,ATL,Ryan Neuzil,2026-11-10,Wikipedia
+2028,7,NE,NO,Ja'Lynn Polk,2025-09-13,Wikipedia
+2028,7,CLE,LA,KT Leveston,2025-08-26,Wikipedia
+2028,7,HOU,NE,Kayshon Boutte,2026-08-25,Wikipedia
+2028,7,BAL,ARI,Jacoby Brissett,2026-11-06,Wikipedia

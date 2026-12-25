@@ -14,7 +14,7 @@
 
 const TAURI = typeof window !== 'undefined' ? window.__TAURI__ : undefined;
 
-// call: 'state' | 'get' (new PFF data) | 'folder' (choose the PFF folder) | 'board' {text} | 'save' {name, base64}. board: My Board as last
+// call: 'state' | 'get' (new PFF data) | 'look' (read the PFF files again) | 'folder' (choose the PFF folder) | 'board' {text} | 'save' {name, base64}. board: My Board as last
 // saved on disk, or ''. folder: the PFF folder.
 const native = typeof window !== 'undefined' && window.__TRACKER__ ? window.webkit.messageHandlers.tracker : null;
 export const tracker = native && { ...window.__TRACKER__, call: (cmd, args) => native.postMessage({ cmd, ...args }) };

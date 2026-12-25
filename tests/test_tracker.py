@@ -186,12 +186,14 @@ export -f saved_check fetch
         run = lambda: subprocess.run(['bash', script], env={**os.environ, 'PFF_ROOT': self.root, 'SEASON': '2031', 'ONLY': 'return', 'PYTHON': sys.executable},
                                      stdin=subprocess.DEVNULL, capture_output=True, text=True).stdout.splitlines()
         run()
+        os.makedirs(self.root + '/home/before-last-update/older')
         lines = run()
         total = int(next(x for x in lines if x.startswith('To fetch: ')).split()[2])
         kinds = [next(k for k in ('updated ', 'failed ', 'no rows yet ') if x.startswith(k)) for x in lines if x.startswith(('updated ', 'failed ', 'no rows yet '))]
         self.assertEqual((total, len(kinds), kinds.count('failed ')), (10, 10, 2))      # 4 lists, and season and week 3 at three levels
         self.assertEqual(set(os.listdir(self.root)) - was, {'home', 'ncaa-fcs'})
         self.assertTrue(os.path.exists(self.root + '/home/before-last-update/weekly/ncaa-fbs/return_summary/2031/week-3.json.gz'))
+        self.assertEqual([x for x in os.listdir(self.root + '/home/before-last-update') if x == 'older'] + [x for x in os.listdir(self.root + '/home') if x.endswith('.new')], [])   # one run's files only
 
     def test_server_stays_inside_its_folders(self):
         self.run_it()

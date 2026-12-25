@@ -23,9 +23,12 @@ test('stats: with PFF files the starters have grades, and a position with stars 
 });
 test("stats: the class made from PFF replaces the built-in one, with its model", () => {
   const D = { prospects: [{ id: 1, seasons: [] }], ai_model: { a: 1 }, model_report: { auc: 0.9 } };
-  const cls = { prospects: [{ id: 2, pff: true, seasons: [season({ rec_td: 20 })] }], model: { built: '2026-12-24', ai: { a: 2 }, report: { auc: 0.97 } } };
+  const cls = { prospects: [{ id: 2, pff: true, seasons: [season({ rec_td: 20 })] }], model: { built: '2026-12-24', ai: { a: 2, weights: { 'qb|r1': 1, 'qb|r2': 1, 'qb|late': 1 } }, report: { auc: 0.97 } } };
   useStats(D, cls);
   assert.deepEqual([D.prospects[0].id, D.prospects[0].seasons[0].rec_td, D.ai_model.a, D.model_report.auc, D.model_report.pff], [2, 20, 2, 0.97, true]);
   useStats(D, { prospects: cls.prospects, model: null });
   assert.equal(D.ai_model.a, 2);
+  const old = { ai_model: { a: 1 } };
+  useStats(old, { ...cls, model: { ...cls.model, ai: { a: 3, weights: { 'talent|0': 1 } } } });
+  assert.equal(old.ai_model.a, 1);      // weights from before the AI knew quarterbacks: the built-in ones stay
 });
