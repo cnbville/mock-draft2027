@@ -785,7 +785,7 @@ function paintCards() {
         <span class="tags">${posPill(p.group)}${needTop.has(p.group) ? pill(`${nick(needTeam)} need`, 'good') : ''}${mr ? h`<span data-tip="my board">${pill(`My Board ${mr}`, 'gold')}</span>` : ''}</span></div>
       <div class="card-body">
         <div><h3 class="wide"><a href="#player/${p.id}">${p.name}</a></h3><p class="sub">${p.school} · ${classShort(p.class_year)} · ${ht(p.height)}, ${wt(p.weight)}</p>
-          <p class="note">${p.consensus_rank ? `Consensus No. ${p.consensus_rank}` : 'Not on the public boards'}${mr ? ` · your No. ${mr}` : ''}</p></div>
+          <p class="note">${p.consensus_rank ? `Consensus No. ${p.consensus_rank}` : 'Not on the public boards'}${p.league ? ` · your call: No. ${p.league}` : ''}${mr ? ` · your No. ${mr}` : ''}</p></div>
         ${kpis(ks.items, { cols: 3 })}<p class="note">${ks.note} ${ks.stats ? p.pff ? src('published', 'PFF') : src('computed', 'cfbfastR play data') : ''}</p>
         <div class="odds"><span>If taken at pick ${pk.overall}</span>${outcomeBar(ratesAt(p.group, pk.overall))}</div>
         ${line}

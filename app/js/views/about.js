@@ -18,6 +18,7 @@ import { TUNING, buildPicks } from '../draft.js';
 const PLAIN = {
   candidates: 'Players each pick looks at',
   perGroup: 'Plus the best at each position',
+  dayReach: 'How far behind the first on a team\'s own list a player can be and still be taken, by round (in units of the noise on the day)',
   'noise.shared': 'Noise: the league\'s view of a player',
   'noise.team': 'Noise: each team\'s own view',
   'noise.tail': 'Noise: tail shape',

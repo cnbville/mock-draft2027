@@ -96,6 +96,25 @@ test('round 1: a team looks elsewhere than where its own first-round picks of th
   assert.ok(need(1) > before[0] + 0.3 && need(2) === before[1]);
 });
 
+test('the very top pulls quarterbacks to the teams that look for one, not to a team with a man of its own', () => {
+  const st = draft({ noise: false }), at = t => topPull(st, t, 3), by = f => Object.keys(st.T).filter(t => f(st.T[t].qb.r1)).map(at), look = by(x => x >= 0), set = by(x => x < -1);
+  assert.ok(look.length > 5 && set.length > 5);
+  assert.deepEqual([Math.min(...look), Math.max(...set) > 0], [Math.max(...look), true]);
+  assert.ok(Math.max(...set) < 0.4 * look[0], `${Math.max(...set)} against ${look[0]}`);
+});
+test('in rounds 1 to 3 nobody goes who is far down the list of the team that takes him', () => {
+  let n = 0;
+  for (let seed = 300; seed < 306; seed++) {
+    const S = draft({ seed, record: true });
+    D.advance(S, { stopAtUser: false, until: 96 });
+    S.record.forEach(({ list }, k) => {
+      const him = list.find(x => x.i === S.picks[k].player), reach = D.TUNING.dayReach[S.picks[k].round - 1];
+      assert.ok(Math.log(list[0].chance / him.chance) <= reach + 1e-9, `seed ${seed}, pick ${k + 1}: place ${him.place}`);
+      if (him.place > 1) n++;
+    });
+  }
+  assert.ok(n > 100, `${n} picks weren't the first on the list`);       // the day still decides
+});
 test('a team that passed on the quarterbacks at the top holds back until the end of round 1', () => {
   const st = draft({ noise: false }), t = st.picks[3].owner, at = (first, overall) => { st.firstPick[t] = first; return topPull(st, t, overall); };
   assert.ok(at(undefined, 1) > at(undefined, 10) && at(undefined, 10) > 0);

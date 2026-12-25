@@ -19,6 +19,10 @@ import { parts } from './ai/why.js';
 export const TUNING = {
   candidates: 150,          // players each pick looks at (the best by board rank, plus the top 4 at each position)
   perGroup: 4,
+  // The day's draw decides between players this close to the first on a team's list, by round, in units of the draw (4: down to one fiftieth of
+  // his odds). Whoever is further behind isn't in the talk: before this limit a team took the 35th on its own list now and then. None on day 3,
+  // where the lists are nearly level (estimated).
+  dayReach: [4, 4, 4],
   // Noise shares (of the logit's day-to-day spread): the league's view of a player, each team's own view, and
   // the day itself. Fitted in the backtest to real drafts' falls and ranges (ai_model.json overrides these).
   // scale: the whole spread against the fitted logit's. Below 1, the AI is surer than a single-pick fit says: the fit's
@@ -305,14 +309,20 @@ export function choices(state, team, n = 10) {
   return scores(state, team).sort((a, b) => b.s - a.s).slice(0, n);
 }
 
+// How far apart the day's draws are at this pick, and the lowest score a player can have and still be taken (dayReach).
+const daySpread = state => Math.max(0.05, state.scE * (state.dayScale?.[state.picks[state.next].round - 1] ?? 1));
+const lowest = (state, list) => Math.max(...list.map(x => x.s ?? x.score)) - (TUNING.dayReach[state.picks[state.next].round - 1] ?? Infinity) * daySpread(state);
+
 function aiChoose(state, team) {
   const pick = state.picks[state.next];
   // A team that just traded up takes the player it moved up for.
   if (pick.target != null && !state.taken.has(pick.target) && state.declared[pick.target]) return pick.target;
   let best = null, bs = -Infinity;
   if (state.record) state.luck = new Map();
-  for (const { i, s } of scores(state, team)) {
-    const luck = state.dayNoise ? state.scE * (state.dayScale?.[pick.round - 1] ?? 1) * state.r.gumbel() : 0;
+  const list = scores(state, team), least = lowest(state, list);
+  for (const { i, s } of list) {
+    const luck = state.dayNoise ? daySpread(state) * state.r.gumbel() : 0;
+    if (s < least) continue;
     state.luck?.set(i, luck);
     if (s + luck > bs) { bs = s + luck; best = i; }
   }
@@ -330,8 +340,7 @@ function weigh(state, i, top = 8) {
     all.push({ i, gr: ahead.length + 1, wait: 0, score: utility(state, team, i, round, ahead.length + 1) });
   }
   all.sort((a, b) => b.score - a.score);
-  const spread = Math.max(0.05, state.scE * (state.dayScale?.[round - 1] ?? 1));
-  const odds = all.map(x => Math.exp((x.score - all[0].score) / spread)), sum = odds.reduce((a, b) => a + b, 0);
+  const least = lowest(state, all), odds = all.map(x => (x.score < least ? 0 : Math.exp((x.score - all[0].score) / daySpread(state)))), sum = odds.reduce((a, b) => a + b, 0);
   const next = state.ordered.find(n => state.declared[n] && !state.taken.has(n));
   const list = all.map((x, n) => ({ ...x, place: n + 1, chance: odds[n] / sum })).filter((x, n) => n < top || x.i === i || x.i === next)
     .map(x => ({ ...x, parts: parts(state, team, x.i, round, x.gr, x.wait, state.luck?.get(x.i) ?? 0) }));
