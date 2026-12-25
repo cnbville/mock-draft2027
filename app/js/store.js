@@ -1,5 +1,5 @@
 // Your board, notes, grades, combine entries, standings edits, saved searches and own calls. Saved in this browser, and exportable to a file. The Player Tracker
-// app also keeps a copy on disk, used when the page's own storage is empty.
+// app also keeps a copy on disk, used when the page's own storage is empty or damaged.
 import { tracker } from './platform.js';
 
 const KEY = 'mockdraft2027.v1';
@@ -59,10 +59,12 @@ function sync() {
 }
 
 function load() {
-  try {
-    const raw = localStorage.getItem(KEY) || tracker?.board;
-    if (raw) return clean(JSON.parse(raw));
-  } catch (e) { /* private window or blocked storage: start empty */ }
+  for (const copy of [() => localStorage.getItem(KEY), () => tracker?.board]) {
+    try {
+      const raw = copy();
+      if (raw) return clean(JSON.parse(raw));
+    } catch (e) { /* private window, blocked storage or a damaged copy: the next one, or start empty */ }
+  }
   return empty();
 }
 
