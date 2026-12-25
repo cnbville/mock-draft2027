@@ -150,7 +150,7 @@ Raichel agreed to this order on 2026-12-24:
 1. Side by side for up to four players. Done.
 2. Fewer quarterbacks in the mock draft. Done: about 14 a draft, was 18 (real since 2015: 11.4, at most 15).
 3. Conference filter and export in the tracker. Done.
-4. Fresh public boards in January, once players have declared. Then also take out who stayed in school. The second half was done early, on 2026-12-24: 82 declared and 139 stay so far, 19 of them ranked on the public boards. The rest is planned for 22 January 2027, with a second look on 31 January for players in the championship game. Steps:
+4. Fresh public boards in January, once players have declared. Then also take out who stayed in school. The second half was done early: by 2026-12-25, 83 declared and 141 stay, 20 of them ranked on the public boards. With the players who accepted an all-star game, 211 are in. The rest is planned for 22 January 2027, with a second look on 31 January for players in the championship game. Steps:
    - Copy each new board to `data/boards/` (one CSV per board and date), list it in `BOARDS` in `pipeline/build_app.py`, then run `fetch.py --fresh` and `run_all.py`. Keep the older files: the app sets each board against its own older list and shows who rose and who fell.
    - Bring `data/decisions-2027.csv` up to date (name, school, in or out, date, source). After the deadline, who is on neither list stays in school unless his seasons are up.
    - Build a new `.dmg` (`docs/player-tracker-app.md`) and give it to Raichel. The app scores the class again by itself the first time it opens.
