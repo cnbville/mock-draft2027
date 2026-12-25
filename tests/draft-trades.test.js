@@ -27,6 +27,20 @@ test('AI trades: the buyer pays about the market price in every round and takes 
   assert.ok(odd <= n / 200, `${odd} of ${n} trades below 0.75`);      // about one in 5,000
   assert.ok(late > 0, 'day-3 trades happen');
 });
+test('a team moves up for the first player on its own list, and he is what "Why" says', () => {
+  let n = 0;
+  for (let seed = 300; seed < 306; seed++) {
+    const S = draft({ seed, record: true });
+    D.advance(S, { stopAtUser: false });
+    S.picks.forEach((p, k) => {
+      if (p.target == null) return;
+      n++;
+      assert.equal(S.record[k].list[0].i, p.player, `seed ${seed}, pick ${p.overall}`);
+      assert.ok(S.record[k].list.every(x => !x.wait));                                // it doesn't wait for its next pick
+    });
+  }
+  assert.ok(n > 100, `${n} moves up`);
+});
 
 test('user trades: a fair offer is accepted, a lowball is refused', () => {
   const st = draft({ seed: 9, userTeams: [teams.order[10]], trades: false });

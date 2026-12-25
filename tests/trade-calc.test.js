@@ -43,6 +43,22 @@ test('ways to make it even bring it into the range of real trades', () => {
   for (const w of ways) { assert.equal(w.side, 'a'); assert.equal(weigh(D, [...give, ...w.add], get).kind, 'fair'); }
   assert.deepEqual(evenUp(D, [pick(20), pick(100)], [pick(21), pick(90)], free).length, weigh(D, [pick(20), pick(100)], [pick(21), pick(90)]).kind === 'fair' ? 0 : 1);
 });
+test('every real swap names each pick once, and the first team moves up', () => {
+  for (const [year, up, down, gives, gets] of trades) {
+    const all = [...gives[0], ...gets[0]], t = `${year} ${up} ${down}`;
+    assert.equal(new Set(all).size, all.length, t);
+    assert.ok(gets[0][0] < gives[0][0] && all.every(no => no >= 1 && no <= 262), t);
+    assert.ok([...gives[1], ...gets[1]].every(([y, r]) => y > year && r >= 1 && r <= 7), t);
+  }
+  const of = (y, t) => trades.find(x => x[0] === y && x[1] === t && x[4][0][0] <= 13);
+  assert.deepEqual(of(2011, 'ATL').slice(3), [[[26, 59, 124], [[2012, 1], [2012, 4]], []], [[6], [], []]]);        // Julio Jones: the second fourth-round pick was one of 2012
+  assert.deepEqual(of(2022, 'PHI').slice(3), [[[15, 124, 162, 166], [], []], [[13], [], []]]);                      // Jordan Davis
+});
+test('a pick keeps its name when the order changes', () => {
+  const T = structuredClone(teams), key = t => assets({ ...D, teams: T }, P, t)[0].key, before = key(teams.order[8]);
+  for (const p of T.picks) p.slot = 33 - p.slot;
+  assert.equal(key(teams.order[8]), before);
+});
 test('the real swaps closest to it', () => {
   const top = alike(D, trades, [pick(9), pick(61), later(16)], [pick(1)]);
   assert.equal(top.length, 5);

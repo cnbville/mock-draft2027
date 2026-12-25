@@ -20,7 +20,7 @@ export function whySheet(D, S, k, onClose) {
   const lead = [
     moved ? 'They traded up for him.' : '',
     him.place === 1 ? `He was first on ${yours ? 'the AI\'s list for you' : 'their list'}.` : `He was No. ${him.place} on ${yours ? 'the AI\'s list for you' : 'their list'}, behind ${P(top).name}.`,
-    `In this spot ${yours ? 'the AI' : 'they'} would take him ${inHundred(him.chance)}.`,
+    moved ? '' : `In this spot ${yours ? 'the AI' : 'they'} would take him ${inHundred(him.chance)}.`,
     !yours && !moved && him.place > 1 && him.chance < top.chance / 4 ? 'So this pick was a surprise.' : ''].filter(Boolean).join(' ');
 
   const row = x => h`<li class="${x === him ? 'him' : ''}"><button type="button" data-vs="${x.i}" ${x === him ? 'disabled' : ''} aria-pressed="${String(x === other)}"><span class="n">${x.place}</span>${face(P(x), 'round')}
@@ -41,7 +41,7 @@ export function whySheet(D, S, k, onClose) {
   const content = () => h`<div class="dr-whysheet"><p class="label">Pick ${pick.overall}, round ${pick.round}</p><h3 class="wide">${title}</h3>
     <p class="muted">${lead}</p><ul class="cands" aria-label="${yours ? 'The AI\'s list for you' : 'Their list'}">${list.map(row)}</ul>
     <div class="versus" aria-live="polite">${versus()}</div>
-    <p class="note">The team looked at ${plural(S.record[k].considered, 'player')}. The percent is how often it would take him if this pick were made again and again. Choose another player to compare.</p></div>`;
+    <p class="note">The team looked at ${plural(S.record[k].considered, 'player')}. The percent is how often it would take him if this pick were made again and again${moved ? ', without the trade' : ''}. Choose another player to compare.</p></div>`;
   const bs = bottomSheet({ content: content(), label: `Why ${P(him).name} at pick ${pick.overall}`, cls: 'dr-sheet dr-why', onClose });
   bs.el.addEventListener('click', e => {
     const b = e.target.closest('[data-vs]');

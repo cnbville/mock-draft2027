@@ -202,7 +202,7 @@ export function makeCalls(state) {
       if (bm && bm.max >= gap * 0.97) cands.push({ b, j, bm, gap });
     }
     cands.sort((x, y) => y.bm.max / y.gap - x.bm.max / x.gap);
-    for (const c of cands.slice(0, 3)) {
+    for (const c of cands.filter(c => state.firstFn(state, c.b) === c.bm.target).slice(0, 3)) {        // as in tryMarket (trades.js)
       if (state.r() >= rate * propensity(state, c.b, 'up') * goodPartners(state, c.b, user, k)) continue;
       // Their opening offer: about the market price, never above their most.
       const need = Math.min(c.bm.max, c.gap * (1 + tr.margin));

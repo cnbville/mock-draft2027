@@ -37,8 +37,8 @@ export const TUNING = {
     window: [40, 40, 32, 32, 32, 32, 32],      // how far behind a buyer can be, by round (slots; estimated)
     // Chance a workable deal gets done when a team calls, by round (most don't: minutes, few calls, cold feet).
     // Tuned with overconfidence so that each round has as many trades as in the drafts of 2016 to 2026: 5.5, 7, 5.6, 5.6, 5, 3 and 0.8,
-    // and two with a veteran.
-    dealRate: [0.1, 0.09, 0.068, 0.09, 0.105, 0.22, 0.8],
+    // and two with a veteran (140 test drafts: 5.5, 7.4, 5.6, 5.6, 4.8, 3.0, 0.8 and 1.9).
+    dealRate: [0.1, 0.09, 0.074, 0.107, 0.185, 0.33, 0.9],
     // Round 1: [pick, times that rate], a straight line in between. A deal is rarest at the top: on the 16 draft days from 2011 to 2026 the
     // first pick never moved, picks 2 to 5 moved 0.4 times a year, 6 to 10 once, 11 to 20 1.1 times and 21 to 32 2.7 times.
     dealTop: [[1, 0.04], [2, 0.28], [5, 0.52], [8, 1.3], [15, 0.5], [22, 1.05], [32, 1.65]],
@@ -218,7 +218,7 @@ export function newDraft({ prospects, teams, chart, model = DEFAULT_MODEL, marke
     r, value, prospects, teams, teamIds, declared, userTeams: new Set(userTeams),
     picks: buildPicks(teams), next: 0, taken: new Map(), C, P, T, shared, own, scE, dayScale: nz.day, dayNoise: on, tuning: tr, charts,
     plan: { ...TUNING.plan, ...(model.plan ?? {}) },
-    utilitiesFn: utilities, baseFn: baseUtility, base: {},
+    utilitiesFn: utilities, firstFn: firstChoice, baseFn: baseUtility, base: {},
     dynW: [0, 1, 2].map(b => ({ run: C.w[C.idx[`run|${b}`]], scarce: C.w[C.idx[`scarce|${b}`]] })),
     took: Object.fromEntries(GROUPS.map(g => [g, [1, 1, 2, 3, 4, 5, 6, 7].map(round => tookTerms(C, g, round))])), qbTop: C.w[C.idx['pos|QB|top']], qbAgain: C.w[C.idx['again|QB']],
     teamTaken: Object.fromEntries(teamIds.map(t => [t, {}])), firstPick: {}, recent: [], tradeLog: [], tradesThisRound: 0, round: 1,
@@ -285,10 +285,16 @@ export function utilities(state, team, list, round, overall = state.picks[state.
 }
 export const utility = (state, team, i, round, gr, overall) => utilities(state, team, [{ i, gr }], round, overall)[0];
 
+// The first player on a team's whole list at this pick, without the day's draw.
+export function firstChoice(state, team) {
+  const list = candidates(state), u = utilities(state, team, list, state.picks[state.next].round);
+  return list[u.indexOf(Math.max(...u))]?.i ?? null;
+}
+
 // How the team on the clock scores the players it looks at, before the day's draw: [{ i, gr, wait, s }]. s = utility plus what it saves by
-// waiting for its next pick, when that is close (wait, 0 or below).
+// waiting for its next pick, when that is close (wait, 0 or below). A team that just traded up doesn't wait.
 function scores(state, team) {
-  const list = candidates(state), wait = waiting(state, team, list), u = utilities(state, team, list, state.picks[state.next].round);
+  const list = candidates(state), wait = state.picks[state.next].target == null ? waiting(state, team, list) : null, u = utilities(state, team, list, state.picks[state.next].round);
   return list.map(({ i, gr }, n) => ({ i, gr, wait: wait?.[i] ?? 0, s: u[n] + (wait?.[i] ?? 0) }));
 }
 

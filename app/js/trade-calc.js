@@ -2,7 +2,7 @@
 // Pure logic (tests/trade-calc.test.js). data/past-trades.json has every real swap since 2011 (pipeline/trade_history.py).
 //
 //   pricer(D)                  -> { now(no), later(slot) }: a pick's value on each chart, and that of one in next year's draft
-//   assets(D, P, team)         -> what the team can give: [{ key, no, slot, round, from, later, comp, v: { market, jimmy, career } }], best first
+//   assets(D, P, team)         -> what the team can give: [{ key (stays the same when the order changes), no, slot, round, from, later, comp, v: { market, jimmy, career } }], best first
 //   partner(D, team)           -> the team in front of it that it could really trade up with (behind it, for the first two teams)
 //   weigh(D, a, b)             -> { up, ratio, kind }: who moves up ('a' or 'b'), how much he pays for each point he gets, and what that means
 //   evenUp(D, a, b, free)      -> up to three ways to make it fair: { side, add: [assets] }. free = what each side still has
@@ -19,7 +19,7 @@ export function pricer(D) {
 }
 
 export function assets(D, P, team) {
-  const now = buildPicks(D.teams).filter(p => p.owner === team).map(p => ({ key: `p${p.overall}`, no: p.overall, slot: p.overall, round: p.round, from: p.original === team ? null : p.original, comp: p.comp, later: false, v: P.now(p.overall) }));
+  const now = buildPicks(D.teams).filter(p => p.owner === team).map(p => ({ key: p.comp ? `c${p.overall}` : `p${p.original}${p.round}`, no: p.overall, slot: p.overall, round: p.round, from: p.original === team ? null : p.original, comp: p.comp, later: false, v: P.now(p.overall) }));
   const next = (D.teams.teams[team].future_picks ?? []).map((f, i) => { const slot = futureSlot({ teams: D.teams }, f); return { key: `f${i}`, no: null, slot, round: f.round, from: f.original === team ? null : f.original, comp: false, later: true, v: P.later(slot) }; });
   return [...now, ...next];
 }

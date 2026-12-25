@@ -1,6 +1,6 @@
 // What went into a team's score for a player, split up so that a person can follow it. Pure logic, used by the export of a mock draft
 // (../draft-export.js) and the sheet behind "Why" (../ui/why-sheet.js). The parts add up to the score the pick was made on.
-import { features, SLOT_ROUND, slotOf } from './model.js';
+import { features, SLOT_ROUND, slotOf, QB_THIRD } from './model.js';
 
 // key, name, what it is. The last three are drawn at random, the others are the same in every draft.
 export const PARTS = [
@@ -34,6 +34,7 @@ export function parts(state, team, i, round, groupRank, wait = 0, luck = 0) {
   const run = Math.min(4, state.recent.filter(g => g === P.group).length);
   const f = features(C, state.T[team], P, { round: SLOT_ROUND[slotOf(round)], overall: state.picks[state.next]?.overall, first: state.firstPick[team], taken: state.teamTaken[team][P.group] ?? 0, run, groupRank }, []);
   for (let n = 0; n < f.length; n += 2) out[KIND[C.names[f[n]].split('|')[0]] ?? 'player'] += C.w[f[n]] * f[n + 1];
+  if (P.group === 'QB') out.now += QB_THIRD * Math.max(0, (state.teamTaken[team].QB ?? 0) - 1);      // a third one, which is no feature of the model
   out.wait = wait;
   out.league = state.shared[i];
   out.scouts = state.own[team][i];

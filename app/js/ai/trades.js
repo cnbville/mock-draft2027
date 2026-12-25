@@ -112,8 +112,11 @@ export function tryMarket(state) {
   const tr = state.tuning, round = pk.round;
   if (state.tradesThisRound >= tr.maxPerRound[round - 1]) return null;
   if (tryVeteran(state)) return state.tradeLog.at(-1);
-  const deals = workableDeals(state, k, s).slice(0, 3);
-  for (const d of deals) {
+  let asked = 0;
+  for (const d of workableDeals(state, k, s)) {
+    // A team moves up for the first player on its whole list. When that is somebody nobody else is after, it stays where it is.
+    if (state.firstFn(state, d.b) !== d.bm.target) continue;
+    if (++asked > 3) break;
     // Any package between the seller's ask and the buyer's most works; they settle near a point in between.
     const target = d.sa.ask + state.r() * tr.split * d.room;
     const pkg = findPackage(state, {

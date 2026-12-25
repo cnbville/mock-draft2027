@@ -22,6 +22,21 @@ FIRST_DAY = {2006: "2006-04-29", 2007: "2007-04-28", 2008: "2008-04-26", 2009: "
 FIT_YEARS = range(2011, 2024)   # the chart is fitted on drafts before the backtest years
 
 
+# Rows in which nflverse names a wrong pick, found by following every pick from hand to hand to the team that used it:
+# (trade, who gave the pick, the number it names): the right season, round and number. When it names one twice, the first of the two is wrong.
+FIXES = {(458, "ATL", 118): (2012, 4, 118), (1470, "BAL", 143): (2020, 4, 134), (1645, "PHI", 19): (2022, 1, 16), (1649, "PHI", 166): (2022, 5, 162),
+         (1656, "GB", 59): (2022, 2, 53), (1660, "HOU", 124): (2022, 4, 108), (1759, "DET", 168): (2023, 5, 139), (1773, "PHI", 248): (2023, 7, 230)}
+
+
+def trade_rows():
+    x = pd.read_csv(RAW / "trades.csv", low_memory=False)
+    for (trade, gave, no), right in FIXES.items():
+        i = x.index[(x.trade_id == trade) & (x.gave == gave) & (x.pick_number == no)]
+        if len(i):
+            x.loc[i[0], ["pick_season", "pick_round", "pick_number"]] = right
+    return x
+
+
 def draft_days(Y):
     d0 = pd.Timestamp(FIRST_DAY[Y])
     return {str((d0 + pd.Timedelta(days=i)).date()) for i in range(3)}
@@ -46,7 +61,7 @@ def researched(Y):
 def raw_trades(Y):
     """Draft-weekend trade rows, repaired the way the backtest repairs them (true pick numbers from the drafted
     player; a single-row pick whose giver used it is reversed)."""
-    tr = pd.read_csv(RAW / "trades.csv", low_memory=False)
+    tr = trade_rows()
     x = tr[tr.trade_date.isin(draft_days(Y))].copy()
     if not len(x):
         x = researched(Y)
@@ -109,7 +124,7 @@ def trades(Y, x=None):
 
 def before_draft(Y):
     """The trades from January to the day before the draft, when the first picks of all change hands."""
-    x = pd.read_csv(RAW / "trades.csv", low_memory=False)
+    x = trade_rows()
     x = x[(x.season == Y) & (x.trade_date >= f"{Y}-01-01") & (x.trade_date < FIRST_DAY[Y])].copy()
     x["gave"], x["received"] = x.gave.map(asof.fix), x.received.map(asof.fix)
     return x
@@ -118,7 +133,7 @@ def before_draft(Y):
 def swaps(T):
     """Every trade of two teams in which both gave a pick of that draft: [year, team moving up, team moving down, what the first
     gives: [its picks, later picks as [season, round], players], what the second gives]."""
-    side = lambda t, k: [t[f"{k}_gives"], [[f["season"], f["round"]] for f in t[f"{k}_future"]], t[f"{k}_players"]]
+    side = lambda t, k: [t[f"{k}_gives"], sorted([f["season"], f["round"]] for f in t[f"{k}_future"]), t[f"{k}_players"]]
     rows = [[t["year"], t["up"], t["down"], side(t, "up"), side(t, "down")] for t in T
             if len(t["teams"]) == 2 and not t["incomplete"] and t.get("up_gives") and t.get("down_gives") and all(f["round"] for f in t["up_future"] + t["down_future"])]
     return sorted(rows, key=lambda r: (-r[0], r[4][0][0]))
