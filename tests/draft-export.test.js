@@ -5,6 +5,7 @@ import fs from 'node:fs';
 import { newDraft, advance, makePick, available, proposeTrade, declineCall } from '../app/js/draft.js';
 import { draftFile } from '../app/js/draft-export.js';
 import { workbook } from '../app/js/xlsx.js';
+import { against, shortList } from '../app/js/ai/why.js';
 
 const j = f => JSON.parse(fs.readFileSync(new URL(`../app/data/${f}.json`, import.meta.url)));
 const D = { prospects: j('prospects'), teams: j('teams'), value_chart: j('value_chart'), ai_model: j('ai_model'), trade_market: j('trade_market'), meta: j('meta') };
@@ -59,4 +60,19 @@ test('the file holds every pick, trade, call and offer, also in the middle of a 
   const plain = ['Pick', 'Round', 'At pick', 'Picks', 'Drafted at', 'Worth, you get'], told = by.About.rows.map(r => r[0]);
   for (const c of sheets.flatMap(s => s.cols)) if (typeof c.type === 'number') assert.ok(plain.includes(c.label) || c.label.startsWith('Need ') || told.includes(c.label), c.label);
   assert.ok((await workbook(sheets)).length > 50000);
+});
+
+test('why him and not another one: the differences add up, and the player taken is on the short list', () => {
+  const S = start({ record: true });
+  advance(S, { stopAtUser: false });
+  for (const [k, p] of S.picks.entries()) {
+    const list = shortList(S.record[k].list, p.player), him = list.find(x => x.i === p.player);
+    assert.ok(him && list.length >= 5 && list.length <= 6, `pick ${k + 1}`);
+    for (const x of list) {
+      const d = against(him.parts, x.parts), left = sum(him.parts) - sum(x.parts) - d.reduce((a, y) => a + y.d, 0);
+      assert.ok(Math.abs(left) < 0.05 * 13 && d.every((y, n) => !n || Math.abs(y.d) <= Math.abs(d[n - 1].d)));
+      if (x !== him && S.record[k].drawn) assert.ok(d.some(y => y.d > 0), 'something spoke for him');
+    }
+  }
+  assert.deepEqual(against(S.record[0].list[0].parts, S.record[0].list[0].parts), []);
 });

@@ -1,5 +1,5 @@
 // What went into a team's score for a player, split up so that a person can follow it. Pure logic, used by the export of a mock draft
-// (../draft-export.js). The parts add up to the score the pick was made on.
+// (../draft-export.js) and the sheet behind "Why" (../ui/why-sheet.js). The parts add up to the score the pick was made on.
 import { features, SLOT_ROUND, slotOf } from './model.js';
 
 // key, name, what it is. The last three are drawn at random, the others are the same in every draft.
@@ -18,6 +18,13 @@ export const PARTS = [
   ['scouts', 'Own scouts', 'Random, drawn once per draft for each player and team: how this team sees him compared with the league.'],
   ['luck', 'The day', 'Random, drawn for every player at every pick: the call in the room.'],
 ];
+export const RANDOM = new Set(['league', 'scouts', 'luck']);
+
+// What spoke for one player next to another, the biggest difference first: [{ key, name, d, random }], d above 0 for the first one
+export const against = (a, b) => PARTS.map(([key, name]) => ({ key, name, d: a[key] - b[key], random: RANDOM.has(key) })).filter(x => Math.abs(x.d) >= 0.05).sort((x, y) => Math.abs(y.d) - Math.abs(x.d));
+// The first five of the team's list, and the player it took when he isn't one of them
+export const shortList = (list, taken) => list.filter((x, n) => n < 5 || x.i === taken);
+
 const KIND = { talent: 'board', new_gm_talent: 'board', model_gap: 'model', offboard: 'offboard', pos: 'position', need: 'need', recent1: 'need', qb: 'need', fit: 'scheme', gm: 'gm',
   taken: 'now', again: 'now', run: 'now', scarce: 'now' };
 

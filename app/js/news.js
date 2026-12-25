@@ -27,6 +27,7 @@ export const NEWS = [{
     ]],
     ['Mock draft', [
       ['Teams that draft like real ones', 'They know who their quarterback is, count a starter who is hurt, think of their next pick, and trade as often as real teams.', '#mock'],
+      ['Why they took him', 'Click "Why" at any pick: the team\'s own list in that spot, and what spoke for him next to anybody else on it.', '#mock'],
       ['Your own calls', 'Say on his page that a player enters the draft or stays, and on a team\'s page how much it needs a position. Every draft follows it.', '#team/{team}'],
       ['Go back to one of your picks', 'Choose somebody else, and the draft goes on from there.', '#mock'],
       ['Your last 25 drafts', 'They stay on this computer. One you closed goes on where you left it.', '#mock'],

@@ -10,6 +10,7 @@
 // tests/glossary.test.js fails when a tracker column has no entry here.
 
 import { fromPff, fromPffModel } from '../stats.js';
+import { PARTS } from '../ai/why.js';
 
 const PFF = 'Published by PFF';
 const COUNT = 'Published by PFF; career rows are added up by this app';
@@ -503,7 +504,7 @@ const SAME = {
   'drafted or not: ranking quality': 'auc', 'rank agreement of predicted and real pick': 'spearman', '26 boards': 'consensus of 26 boards', '170 boards': 'consensus of 170 boards',
   'rank then': 'moved', 'rank now': 'moved', 'consensus of 26 boards (stick to the model)': 'consensus of 26 boards', 'consensus of 170 boards (bigboard.cc)': 'consensus of 170 boards', pfn: 'pro football network',
 };
-export const TERMS = Object.fromEntries([...Object.entries(T), ...Object.entries(SAME).map(([k, v]) => [k, T[v]])]);
+export const TERMS = Object.fromEntries([...Object.entries(T), ...PARTS.map(([k, name, text]) => [`why.${k}`, E(name, text, 'Computed by the draft AI')]), ...Object.entries(SAME).map(([k, v]) => [k, T[v]])]);
 
 // Column headings that say what they are. No box.
 export const EXPECTED = new Set(['', 'season', 'team', 'player', 'date', 'week', 'opponent']);

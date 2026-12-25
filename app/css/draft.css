@@ -14,7 +14,8 @@
 .v-draft .dr-mini:hover{background:var(--fill-1)}
 .v-draft .dr-mini .n{font-stretch:68%;font-weight:800;font-size:18px;color:var(--fg3);min-width:28px;text-align:right;font-variant-numeric:tabular-nums}
 .v-draft .dr-mini .face{width:38px;height:38px}
-.v-draft .dr-mini .who{min-width:0}
+.v-draft .dr-mini .face{grid-column:2}      /* a row without a number keeps its columns */
+.v-draft .dr-mini .who{grid-column:3;min-width:0}
 .v-draft .dr-mini b,.v-draft .dr-mini small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .v-draft .dr-mini small{color:var(--fg2);font-size:12px}
 
@@ -69,7 +70,8 @@
 .v-draft .dr-feed .who a,.v-draft .dr-feed .who b{font-size:14px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .v-draft .dr-feed .who a:hover{text-decoration:underline}
 .v-draft .dr-feed small{color:var(--fg2);font-size:12px;line-height:1.35}
-.v-draft .dr-feed small.why{white-space:normal;color:var(--fg3);font-size:11.5px;line-height:1.35}
+.v-draft .dr-whyb{justify-self:start;padding:1px 0;border:0;background:none;text-align:left;color:var(--fg3);font-size:11.5px;line-height:1.35;text-decoration:underline;text-decoration-color:rgba(255,255,255,.24);text-underline-offset:3px}
+.v-draft .dr-whyb:hover{color:var(--fg)}
 .v-draft .dr-feed li.future{opacity:.72}
 .v-draft .dr-feed li.future.mine{opacity:.85}
 .v-draft .dr-feed li.future.mine small{color:var(--gold)}
@@ -197,6 +199,47 @@
 .dr-sheet .dr-answer.bad{background:color-mix(in oklab, var(--bad) 16%, transparent);color:#ffd0cc}
 .dr-sheet h3{font-size:22px;line-height:1.05}
 
+/* ---------- why a team took him (ui/why-sheet.js) ---------- */
+.bsheet.dr-why{width:min(640px, 100vw)}
+.dr-why .dr-whysheet{display:grid;gap:14px;min-width:0}
+.dr-why .dr-whysheet > .muted{font-size:15px;line-height:1.5}
+.dr-why ul{list-style:none;margin:0;padding:0}
+.dr-why .cands{display:grid;gap:4px}
+.dr-why .cands button{display:grid;grid-template-columns:24px auto minmax(0,1fr) auto 74px;align-items:center;gap:12px;width:100%;padding:8px 12px;border:0;border-radius:14px;text-align:left;background:var(--fill-1);color:var(--fg);transition:background .15s, box-shadow .15s}
+.dr-why .cands button:not(:disabled):hover{background:var(--fill-2)}
+.dr-why .cands button[aria-pressed="true"]{background:rgba(255,255,255,.2);box-shadow:inset 0 0 0 2px #fff}
+.dr-why .cands .him button{background:color-mix(in oklab, var(--good) 14%, transparent);opacity:1}
+.dr-why .cands .n{font-stretch:68%;font-weight:800;font-size:18px;color:var(--fg2);text-align:right}
+.dr-why .cands .face{width:36px;height:36px}
+.dr-why .cands .who{display:grid;min-width:0}
+.dr-why .cands .who b{font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dr-why .cands small{color:var(--fg2);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dr-why .cands .pill{grid-column:4}
+.dr-why .cands .ch{grid-column:5;display:grid;gap:5px;text-align:right}
+.dr-why .cands .ch b{font-size:14px;font-variant-numeric:tabular-nums}
+.dr-why .cands .ch i{display:block;height:4px;border-radius:9px;background:rgba(255,255,255,.12);overflow:hidden}
+.dr-why .cands .ch u{display:block;height:100%;background:#409cff}
+.dr-why .versus{display:grid;gap:8px}
+.dr-why h4{font-size:16px;font-weight:800;margin-top:4px}
+.dr-why .ends{display:grid;grid-template-columns:1fr 1fr;margin:0 52px 0 118px;font-size:12px;color:var(--fg2)}
+.dr-why .ends span:last-child{text-align:right}
+.dr-why .parts{display:grid;gap:2px}
+.dr-why .parts li{display:grid;grid-template-columns:110px minmax(0,1fr) 44px;align-items:center;gap:8px;min-height:26px;font-size:13px}
+.dr-why .parts .nm{color:var(--fg2)}
+.dr-why .parts .bar{position:relative;height:10px;background:linear-gradient(var(--hair2, rgba(255,255,255,.3)) 0 0) 50% 0 / 1px 100% no-repeat}
+.dr-why .parts .bar i{position:absolute;top:0;bottom:0}
+.dr-why .parts .for{left:50%;border-radius:0 4px 4px 0;background:#409cff}
+.dr-why .parts .vs{right:50%;border-radius:4px 0 0 4px;background:rgba(255,255,255,.42)}
+.dr-why .parts .v{text-align:right;font-variant-numeric:tabular-nums}
+.dr-why .sum{font-size:14px}
+@media (max-width:520px){
+  .dr-why .cands button{grid-template-columns:20px auto minmax(0,1fr) 58px;gap:9px;padding:8px 10px}
+  .dr-why .cands .pill{display:none}
+  .dr-why .cands .ch{grid-column:4}
+  .dr-why .ends{margin:0 46px 0 96px}
+  .dr-why .parts li{grid-template-columns:90px minmax(0,1fr) 40px;gap:6px}
+}
+
 /* ---------- the pick is in ---------- */
 .dr-moment .verdict{align-items:flex-start}
 .dr-moment .verdict > div{display:grid;gap:6px}
@@ -267,6 +310,8 @@
 .v-draft .dr-allpicks .who b,.v-draft .dr-allpicks .who small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .v-draft .dr-allpicks .who small{color:var(--fg2);font-size:12px}
 .v-draft .dr-allpicks a.who:hover b{text-decoration:underline}
+.v-draft .dr-allpicks .end{display:grid;justify-items:end;gap:2px}
+.v-draft .dr-allpicks .dr-whyb{justify-self:end}
 .v-draft .dr-allpicks .cr{font-size:12px;color:var(--fg3);font-variant-numeric:tabular-nums}
 .v-draft .dr-trades{max-height:560px;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;padding-right:6px}
 .v-draft .dr-udfa{display:grid;grid-template-columns:repeat(auto-fill, minmax(240px, 1fr));gap:0 16px;max-height:520px;overflow-y:auto;scrollbar-width:thin;padding:0 8px}

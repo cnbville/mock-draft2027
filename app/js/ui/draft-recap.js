@@ -8,11 +8,12 @@ import { pill, src, seg } from './parts.js';
 import { ordinal, date, num } from './fmt.js';
 import { img as platformImg, saveFile, photos } from '../platform.js';
 import { classGrades, classRanks, udfaRush } from '../draft.js';
+import { hasWhy } from './why-sheet.js';
 import { tradeRow, miniRow, nick, EXPORT_TITLE } from './draft-parts.js';
 
 const ROUND_NAMES = ['Round 1', 'Round 2', 'Round 3', 'Round 4', 'Round 5', 'Round 6', 'Round 7'];
 
-export function recapView(el, D, S, { onAgain, onNew, onExport, onBack }) {
+export function recapView(el, D, S, { onAgain, onNew, onExport, onBack, onWhy }) {
   const grades = classGrades(S);
   const udfa = S.udfa ?? (S.udfa = udfaRush(S));
   const rank = classRanks(S);
@@ -59,12 +60,12 @@ export function recapView(el, D, S, { onAgain, onNew, onExport, onBack }) {
     </div>`;
   };
 
-  const roundRows = r => S.picks.filter(p => p.round === r).map(p => {
+  const roundRows = r => S.picks.map((p, k) => [p, k]).filter(([p]) => p.round === r).map(([p, k]) => {
     const pr = p.player != null ? D.prospects[p.player] : null;
     const isMine = mine.includes(p.owner);
     return h`<li class="${isMine ? 'mine' : ''}"><span class="n">${p.overall}</span>${logo(p.owner, 30)}
       ${pr ? h`<a class="who" href="#player/${pr.id}"><b>${pr.name}</b><small>${pr.group} · ${pr.school} · ${nick(p.owner)}${p.owner !== p.original ? ` (from ${p.original})` : ''}</small></a>` : h`<span class="who"><b>${nick(p.owner)}</b><small>No pick</small></span>`}
-      ${pr ? h`<span class="cr" data-tip="class rank">#${rank.get(p.player)}</span>` : ''}</li>`;
+      ${pr ? h`<span class="end"><span class="cr" data-tip="class rank">#${rank.get(p.player)}</span>${hasWhy(S, k) ? h`<button type="button" class="dr-whyb" data-why="${k}" aria-label="Why ${pr.name}">Why</button>` : ''}</span>` : ''}</li>`;
   });
 
   el.innerHTML = String(h`<div class="room" aria-hidden="true"><i></i><i></i><i></i></div>
@@ -115,8 +116,9 @@ export function recapView(el, D, S, { onAgain, onNew, onExport, onBack }) {
   }
 
   el.querySelector('.dr-recap').addEventListener('click', async e => {
-    const b = e.target.closest('[data-act],[data-back]');
+    const b = e.target.closest('[data-act],[data-back],[data-why]');
     if (!b) return;
+    if (b.dataset.why) return onWhy(+b.dataset.why);
     if (b.dataset.back) onBack(+b.dataset.back);
     else if (b.dataset.act === 'again') onAgain();
     else if (b.dataset.act === 'new') onNew();

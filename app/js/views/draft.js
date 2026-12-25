@@ -22,6 +22,7 @@ import { callsLine } from '../ui/calls.js';
 import { matcher } from '../names.js';
 import { openTradeSheet, openCallSheet, answerCall, callText } from '../ui/draft-trade.js';
 import { recapView } from '../ui/draft-recap.js';
+import { whySheet, hasWhy } from '../ui/why-sheet.js';
 
 let S = null;          // the live draft (engine state). S.id and S.D: its place in your drafts, and the class it is shown with
 let loaded = null;     // the data the app has now
@@ -320,6 +321,7 @@ function onClick(e, el, D) {
     return;
   }
   if (b.dataset.callOpen != null) return openCalls(+b.dataset.callOpen);
+  if (b.dataset.why != null) return openWhy(D, +b.dataset.why);
   switch (b.dataset.act) {
     case 'pause': run++; running = null; S.paused = true; paint(); keep(true); break;
     case 'resume': resume(); break;
@@ -347,6 +349,10 @@ function leave(el, teams = null) {
   const D = loaded;
   S = null;
   setup(el, D, teams);
+}
+
+function openWhy(D, k) {
+  const sh = track(whySheet(D, S, k, () => layers.delete(sh)));
 }
 
 function confirm(title, text, yes, onYes) {
@@ -694,7 +700,7 @@ function feedItem(k) {
       : Math.abs(d) >= 10 ? h`<span class="pill ${d > 0 ? 'good' : 'bad'}" data-tip="draft.value" title="Class rank ${cr}">${d > 0 ? '+' : ''}${d}</span>`
         : h`<span class="pill quiet" data-tip="class rank">#${cr}</span>`;
     return [`made${mine ? ' mine' : ''}`, String(h`<span class="n">${pk.overall}</span>${logo(pk.owner, 32)}<span class="who"><a href="#player/${p.id}">${p.name}</a>
-      <small>${p.group} · ${p.school}${from}${pk.comp ? ' · comp.' : ''}</small>${why.length ? h`<small class="why">Why: ${why.join(', ')}</small>` : ''}</span>${tag}`)];
+      <small>${p.group} · ${p.school}${from}${pk.comp ? ' · comp.' : ''}</small>${hasWhy(S, k) ? h`<button type="button" class="dr-whyb" data-why="${k}">${pk.how === 'user' ? 'What the AI thought' : why.length ? `Why: ${why.join(', ')}` : 'Why him?'}</button>` : ''}</span>${tag}`)];
   }
   const t = teamArt(pk.owner);
   if (k === S.next) {
@@ -854,6 +860,7 @@ function recap(el, D) {
     onNew: () => leave(el),
     onExport: () => exportDraft(D, S, opts ?? {}),
     onBack: k => goBack(el, k),
+    onWhy: k => openWhy(D, k),
   });
 }
 
