@@ -2,7 +2,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as D from '../app/js/draft.js';
-import { assetValue, pickOfValue } from '../app/js/ai/market.js';
+import { assetValue, buyerMax, moreFirsts, picksOf, pickOfValue } from '../app/js/ai/market.js';
+import { onTable, sameDeal } from '../app/js/ai/offers.js';
 import { executeTrade, goodPartners } from '../app/js/ai/trades.js';
 import { teams, chart, market, draft } from './draft-data.js';
 
@@ -166,6 +167,27 @@ test('rivals in a division trade less, and a team that moved down hardly buys th
   assert.ok(goodPartners(st, s, o, 11) < goodPartners(st, s, o, 24));
 });
 
+test('a team with three first-round picks hardly buys a fourth', () => {
+  const S = draft({ seed: 3 }), first = S.picks.map((p, k) => k).filter(k => S.picks[k].round === 1), next = S.picks.findIndex(p => p.overall === first.length + 8), team = S.picks[next].owner;
+  const other = S.teamIds.find(t => t !== team), at = first.at(-5), { moreFirsts: by } = S.tuning;
+  const hold = (st, n) => first.slice(0, at).forEach((k, i) => { st.picks[k].owner = i < n ? team : other; });
+  for (const k of first) if (S.picks[k].owner === team) S.picks[k].owner = other;
+  assert.deepEqual([0, 1, 2, 3, 4, 5].map(n => (hold(S, n), moreFirsts(S, team, at, next))), [1, 1, 1, by[1][1], by[2][1], by[2][1]]);
+  assert.equal(moreFirsts(S, team, 2, 4), 1);                                         // moving up within round 1
+  assert.equal(moreFirsts(S, team, next, next + 20), 1);                              // and in round 2
+  // What it would pay for a pick late in round 1, with two and with three already made there
+  let two = 0, three = 0;
+  for (let seed = 1; seed < 13; seed++) {
+    const st = draft({ seed });
+    D.advance(st, { stopAtUser: false, until: at });
+    const j = st.picks.findIndex((p, k) => k > first.at(-1) && p.owner === team);
+    if (j < 0 || j - at > 40) continue;
+    hold(st, 2); two += buyerMax(st, team, at, j)?.max ?? 0;
+    hold(st, 3); three += buyerMax(st, team, at, j)?.max ?? 0;
+  }
+  assert.ok(two > 0 && three <= by[1][1] * two + 1e-6, `${two} with two, ${three} with three`);
+});
+
 test('calls: no team asks far more than the move is worth, and after a no it only calls again with more', () => {
   let sells = 0, buys = 0;
   for (let n = 0; n < 6; n++) {
@@ -189,6 +211,39 @@ test('calls: no team asks far more than the move is worth, and after a no it onl
     }
   }
   assert.ok(sells > 100 && buys > 50, `${sells} ${buys}`);
+});
+
+test('countering a call: the team stands by what it offered, comes closer, and hangs up after three lowballs', () => {
+  const seen = { same: 0, counter: 0, closer: 0, first: 0, over: 0 };
+  for (let n = 0; n < 4; n++) {
+    const st = draft({ seed: 60 + n, userTeams: teams.order.filter((_, i) => i % 4 === n) }), v = l => l.reduce((a, x) => a + assetValue(st, '_market', x), 0), done = [];
+    for (let calls = 0; ;) {
+      const got = D.advance(st);
+      if (got === 'user') { D.makePick(st, D.choices(st, st.picks[st.next].owner, 1)[0].i, 'user'); continue; }
+      if (got !== 'call') break;
+      const c = st.calls[0], round = st.picks[c.at].round, how = calls++ % 4, first = { give: c.userGives, get: c.userGets };
+      assert.ok(!done.includes(`${round} ${c.team}`), 'a team that hung up calls again in the same round');
+      const send = o => D.counterCall(st, c, o.give, o.get), gone = answer => { assert.equal(st.callLog.at(-1).answer, answer); assert.ok(!st.calls.includes(c)); };
+      const deal = o => { assert.ok(o.get.every(x => typeof x !== 'number' || st.picks[x].owner === c.user)); assert.equal(st.picks[c.at].target ?? null, c.kind === 'buy' && o.give.includes(c.at) ? c.target : null); };
+      if (how === 0) {                                          // its own offer, sent back in another order
+        assert.equal(send({ give: [...first.give].reverse(), get: [...first.get].reverse() }).ok, true); gone('countered'); deal(first); seen.same++; continue;
+      }
+      if (how === 1) {                                          // three times next to nothing for it
+        const last = picksOf(st, c.user).at(-1), res = [1, 2, 3].map(() => send({ give: [last], get: first.get })).at(-1);
+        if (res.over) { gone('over'); done.push(`${round} ${c.team}`); seen.over++; } else if (st.calls.includes(c)) D.declineCall(st, c);
+        continue;
+      }
+      // One more pick of theirs, worth about a tenth of the pick on the clock
+      const more = picksOf(st, c.team).filter(k => !first.get.includes(k) && v([k]) < 0.15 * v([c.at]))[0], res = more == null ? null : send({ give: first.give, get: [...first.get, more] });
+      if (res?.counter) {
+        seen.counter++;
+        assert.ok(sameDeal(onTable(c), res.counter));
+        if (v(res.counter.get) - v(res.counter.give) > v(first.get) - v(first.give)) seen.closer++;
+        if (how === 2) { assert.equal(D.acceptCall(st, c), true); gone('accepted'); deal(res.counter); } else { assert.equal(send(first).ok, true); deal(first); seen.first++; }       // back to its first offer
+      } else if (st.calls.includes(c)) { assert.match(res?.reason ?? 'Our offer stands.', /Our offer stands\.$|time is up/); D.declineCall(st, c); }
+    }
+  }
+  assert.ok(seen.same > 20 && seen.over > 10 && seen.counter > 20 && seen.first > 5 && seen.closer > 0.6 * seen.counter, JSON.stringify(seen));
 });
 
 test('a counteroffer asks for little more than what your offer is short', () => {

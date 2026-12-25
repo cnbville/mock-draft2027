@@ -12,7 +12,7 @@
 import { GROUPS, compile, features, playerFacts, teamFacts, dot, bucketOf, slotOf, SLOT_ROUND, needOf, teamNeeds, tookTerms, topPull } from './ai/model.js';
 import { makeCharts, futureValue, assetValue, isCurrent, label, waiting } from './ai/market.js';
 import { tryMarket } from './ai/trades.js';
-import { evaluateOffer as evalOffer, executeTrade, makeCalls, callStillGood, CLOCK } from './ai/offers.js';
+import { evaluateOffer as evalOffer, executeTrade, makeCalls, callStillGood, offersOf, onTable, CLOCK } from './ai/offers.js';
 import { parts } from './ai/why.js';
 
 // Numbers that are not fitted to data are here, labelled estimated. Fitted ones come from ai_model.json.
@@ -54,6 +54,10 @@ export const TUNING = {
     crowd: 0.2,
     // Rivals in a division trade half as often as other pairs: 5% of the 359 real trades of 2016 to 2026, where 10% would be chance (3 of 31).
     division: 0.5,
+    // One more pick in round 1 for a team that picks next in round 2 or later: [from this many picks there on, how eager it still is]. On the draft
+    // days of 2002 to 2026, 28 of 651 teams with one pick in round 1 bought another and 5 of 70 with two, and test drafts have as many without
+    // this. But none of the 14 teams with three or more since 1980 did. Tuned so that the 2027 Jets do in about one draft of 45.
+    moreFirsts: [[0, 1], [3, 0.7], [4, 0.5]],
     // A team that moved down hardly pays to come right back up: [picks behind the one it sold, times the chance], a straight line in between.
     // In a real draft 0.7 teams do so within ten picks and 1.6 within the next ten (the same trades).
     buyBack: [[1, 0.2], [10, 0.25], [15, 0.7], [25, 1]],
@@ -73,6 +77,7 @@ export const TUNING = {
     // 2026: the team moving down ends with one more pick in 56% of them, with two or more in 10%.
     assetFuss: 0.4,
     counterFuss: 0.15,      // the same in a counteroffer to you, as a share of what your offer is short (estimated)
+    giveIn: 0.5,            // a team that called opens below its limit; each counter of its own gives up this share of the room left (estimated)
     futureShare: 0.35,      // how often the buyer puts next year's picks on the table from the start (24% of the real ones have one; tuned)
     slack: 0.3,             // either side gives a little to get a deal done in minutes (share of the price; tuned)
     // Round 1: [pick, times that], a straight line in between. A team with one of the first picks has several callers and gives less away: the
@@ -407,36 +412,53 @@ export function advance(state, { stopAtUser = true, until = Infinity } = {}) {
 }
 
 // Your offer: give and get are lists of assets, each a current pick index (number) or a future pick
-// { season, round, original, owner }. Returns { ok, decision, reason, counter } and makes the trade if accepted.
-export function proposeTrade(state, user, give, get) {
+// { season, round, original, owner }. theirs: what the team has offered in these talks (offers.js). Returns { ok, decision, reason, counter } and
+// makes the trade if accepted.
+export function proposeTrade(state, user, give, get, theirs = [], note = 'your trade') {
   const said = { at: state.next, user, gives: give.map(x => label(state, x)), gets: get.map(x => label(state, x)),
-    points: [give, get].map(list => list.reduce((s, x) => s + assetValue(state, '_market', x), 0)) };
-  const res = evalOffer(state, user, give, get);
+    points: [give, get].map(list => list.reduce((s, x) => s + assetValue(state, '_market', x), 0)), counter: theirs.length > 0 };
+  const res = evalOffer(state, user, give, get, theirs), ok = res.decision === 'accept';
   state.offerLog.push({ ...said, team: res.partner, answer: res.decision, reason: res.reason });
-  if (res.decision === 'accept') {
-    executeTrade(state, user, res.partner, give, get, 'your trade', { user: true });
-    return { ...res, ok: true };
-  }
-  return { ...res, ok: false };
+  if (ok) executeTrade(state, user, res.partner, give, get, note, { user: true });
+  for (const c of state.calls) if (res.over && c.team === res.partner) answered(state, c, 'over');
+  state.calls = state.calls.filter(c => callStillGood(state, c));
+  return { ...res, ok };
 }
 
-export function evaluateOffer(state, user, give, get) {
-  return evalOffer(state, user, give, get);
+export function evaluateOffer(state, user, give, get, theirs) {
+  return evalOffer(state, user, give, get, theirs);
 }
 
-// Accept an incoming call: the AI's offer as it stands.
+// Accept an incoming call: what the team has on the table, as it stands.
 export function acceptCall(state, call) {
-  state.calls = state.calls.filter(c => c !== call);
-  if (!callStillGood(state, call)) { state.callLog.push({ ...call, answer: 'expired' }); return false; }
-  executeTrade(state, call.user, call.team, call.userGives, call.userGets, call.note, { user: true });
-  if (call.kind === 'buy' && call.target != null) state.picks[call.at].target = call.target;
-  state.callLog.push({ ...call, answer: 'accepted' });
+  if (!callStillGood(state, call)) { answered(state, call, 'expired'); return false; }
+  const { give, get } = onTable(call);
+  executeTrade(state, call.user, call.team, give, get, call.note, { user: true });
+  dealDone(state, call, give, 'accepted');
   return true;
 }
 
-export function declineCall(state, call) {
-  state.callLog.push({ ...call, answer: 'declined' });
+export function declineCall(state, call) { answered(state, call, 'declined'); }
+
+// Your counter to a team that called you. Its answer is as to any offer of yours, but it stands by what it has offered, and a counter of its
+// own is what lies on the table from then on. A deal ends the talks, and so does a team that has had enough.
+export function counterCall(state, call, give, get) {
+  const res = proposeTrade(state, call.user, give, get, offersOf(call), call.note);
+  if (res.counter) call.counters = [...(call.counters ?? []), { ...res.counter, reason: res.reason }];
+  if (res.ok) dealDone(state, call, give, 'countered');
+  return res;
+}
+
+function answered(state, call, answer) {
+  state.callLog.push({ ...call, answer });
   state.calls = state.calls.filter(c => c !== call);
+}
+
+// A team that moved up takes the player it called for. A deal also ends the other calls that need a pick in it.
+function dealDone(state, call, give, answer) {
+  if (call.target != null && give.includes(call.at)) state.picks[call.at].target = call.target;
+  answered(state, call, answer);
+  state.calls = state.calls.filter(c => callStillGood(state, c));
 }
 
 // Undrafted free agents: each team signs a few of the best left, by its own board and need.

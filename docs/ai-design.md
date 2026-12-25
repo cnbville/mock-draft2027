@@ -73,6 +73,16 @@ Reading whole test drafts showed more that was off, all fixed the same day:
 - **The same position in round 1 again.** Tennessee took an edge rusher in round 1 in 55% of the 2027 drafts and the Chargers in 50%, although both took one there in 2026. In the drafts of 2017 to 2026 a team spent 5.6% of its round 1 picks where its own round 1 pick of the year before went and 4.9% where the one of two years before went (11.8% and 10.8% by chance, without quarterbacks). From three years on it makes no difference. The needs study now knows it (`recent1`): test drafts went from 16% to 10% and from 9% to 4%. Tennessee is at 38% and the Chargers at 29% now, because both starters of both teams are out of contract and two of the best four prospects are edge rushers.
 - **Down and right back up**: a team sold pick 52 and bought pick 53. Within ten picks that happened 3.2 times a draft, now 0.7, as in the 359 real trades of 2016 to 2026 (`TUNING.trades.buyBack`).
 - **Rivals trading with each other**: 9% of the trades were inside a division, 5% of the real ones are. Now 5% (`TUNING.trades.division`).
+- **A fourth first-round pick** (Raichel's example of 2026-12-25: the Jets, with 4, 10 and 11, called Detroit and offered 42 and 74 for 28). The AI weighed the player and the price, never how many picks a team already had in round 1. On the draft days of 2002 to 2026, 34 teams that picked next in round 2 or later bought a pick in round 1 (computed):
+
+  | Picks in round 1 that morning | Teams | Came back into round 1 | Test drafts of 2020 to 2026 (200 each) |
+  |---|---|---|---|
+  | none | 77 | 1.3% | 3.9% |
+  | one | 651 | 4.3% | 4.9% |
+  | two | 70 | 7.1% | 8.8% |
+  | three | 2 | none | 15.5% before, 6.5% now (one team, the 2020 Dolphins) |
+
+  Since 1980, 14 teams had three or more, and none bought another on draft day (the 2000 Jets had their four the day before, [ESPN](https://africa.espn.com/nfl/story/_/id/29020239/how-jets-made-nfl-draft-history-2000-trades-chicken-wings)). So from three on a team is less eager (`TUNING.trades.moreFirsts`). In 800 test drafts of 2027 the Jets buy a fourth in 2% (before 10%) and call Detroit at 28 in 1% (before 4%). Being bad doesn't make a team shy: 24 of the 34 had won 37.5% of their games or less the year before. So the record counts for nothing here.
 - **A quarterback at 2 or 3 for a team that has one**: Tennessee took one over Cam Ward in 11% of 296 test drafts, the Chargers one over Justin Herbert in 7%, because the pull of the very top was the same for everybody. Of the 56 teams since 2006 whose first pick was one of the first ten and whose quarterback cut the odds to about a third or less, none took another in round 1 (computed). Now the pull is as strong as the team's need, in full from an average team on (`looking` in `app/js/ai/model.js`): 0.7% and none, with as many quarterbacks in round 1 as before (4.2).
 - **Picks from far down the team's own list**: the noise on the day alone lifted somebody whose odds were under a fiftieth of the first choice's, 1.3 times a draft in round 1. Minnesota took Gunner Stockton (No. 155 of the class) at 26 with Trinidad Chambliss still there, the 35th on its own list. Now such a player isn't in the talk in rounds 1 to 3 (`TUNING.dayReach`, estimated). Players from behind No. 64 still go in round 1, 0.5 a draft, but because the league or the team sees more in them.
 - **Moving up for the second choice**: in 14% of the moves up (278 of 1,936 in 60 test drafts, 37% in round 5) the team took somebody who was not first on its own list, because the trade only looked at the players the whole league likes. Now a team moves up only for the first player on its whole list. The rates were set again: 296 test drafts had 34.3 trades each, real 34.0, and round by round 5.5, 7.4, 5.6, 5.6, 4.8, 3.0 and 0.8.
@@ -146,6 +156,11 @@ Picked by Claude, confirm later: the thirteen parts; the top eight players per p
   - a memory of lowballs: three in a round and that team stops taking calls;
   - the clock: about a minute per offer, and buyers offer less as your time runs out;
   - incoming calls from teams that want your pick or want to move back to it.
+- You can counter a call, and the counter to your counter, as often as you like (`counterCall` in `app/js/draft.js`, Raichel's wish of 2026-12-25). Their picks are filled in for you to change. The rules:
+  - A team stands by everything it has offered in these talks, so nothing it likes as much is refused. Its last offer stays on the table until you take it, turn it down, or the team hangs up.
+  - Prices are those of your own offers. A team that calls opens below its limit: in the middle there is room for 4 to 9% of the pick's value in rounds 1 to 3 (computed, 24 test drafts). It takes what is within its limit, and else each counter of its own gives up half of the room that is left (`giveIn`, estimated).
+  - It counters with the smallest change that works: a pick more from you, a better one, one of its own less, or a smaller one of its own in the place of the one you asked for (new, also for your own offers: 30 of 383 test answers changed, each worth about the same or a little more to you).
+  - Three lowballs end the talks, and that team doesn't call you again in that round.
 
 ## Backtest, 2024-2026 drafts (computed, 200 sims each; `node tools/backtest.mjs`)
 

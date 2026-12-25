@@ -8,7 +8,7 @@ const D = { prospects: JSON.parse(read('app/data/prospects.json')), teams: JSON.
 const routes = new Set([...read('app/js/main.js').split('const ROUTES = {')[1].split('\n};')[0].matchAll(/^ {2}(\w+): \{ mod/gm)].map(m => m[1]).concat('player'));
 const best = [...D.prospects].sort((a, b) => a.board_rank - b.board_rank)[1];       // the best one is not in the tracker here
 const T = { links: { [best.id]: 77 }, index: [], meta: { teams: { ncaa: { 5: { name: best.school } }, nfl: {} }, seasons: [] } };
-const all = (...a) => news(D, ...a).flatMap(g => g.lines);
+const all = T => NEWS.flatMap(v => news(D, T, v)).flatMap(g => g.lines);
 
 test('what is new: every line leads to a screen that exists, with a good example where it needs one', () => {
   assert.ok(routes.size > 15);
@@ -23,7 +23,9 @@ test('what is new: every line leads to a screen that exists, with a good example
   assert.ok(D.prospects.find(p => p.id === +all(null).find(l => /missed games/.test(l.name)).href.split('/')[1]).news);
 });
 test('what is new: what needs PFF files is left out without them', () => {
-  assert.deepEqual(news(D, null).map(g => g.title), ['2027 class', 'Mock draft', 'Simulations and teams']);
+  const v = NEWS.find(v => v.groups.some(g => g[1].some(l => l[3] === 'pff')));
+  assert.ok(news(D, T, v).length > news(D, null, v).length);
+  assert.ok(news(D, null, v).every(g => g.lines.length && g.title !== 'Players'));
   assert.ok(all(T).length > all(null).length + 5);
 });
 test('what is new: newest version first, short names, whole sentences', () => {

@@ -2,7 +2,7 @@
 // clock, and the calls AI teams make to you. Pure logic. It uses the same values as the AI-to-AI market
 // (market.js), so the AI never judges your offer by a different rule than its own trades.
 
-import { snapshot, assetValue, sellerAsk, buyerMax, nextPick, picksOf, spareAssets, giveBacks, findPackage, pickOfValue, label,
+import { snapshot, assetValue, sellerAsk, buyerMax, moreFirsts, nextPick, picksOf, spareAssets, giveBacks, findPackage, pickOfValue, label,
   isCurrent, isFuture } from './market.js';
 import { executeTrade, goodPartners, propensity, onLine } from './trades.js';
 
@@ -15,15 +15,23 @@ const MINUTES_PER_CALL = 1;   // estimated: one offer and answer takes about a m
 // "The Panthers"
 const club = (state, t) => `The ${(state.teams.teams[t]?.name ?? t).split(' ').at(-1)}`;
 const ownerOf = (state, x) => (isCurrent(x) ? state.picks[x].owner : x.owner);
-const same = (a, b) => (isCurrent(a) || isCurrent(b) ? a === b
+export const same = (a, b) => (isCurrent(a) || isCurrent(b) ? a === b
   : a.round === b.round && a.original === b.original && (a.season ?? 0) === (b.season ?? 0));
 const has = (list, x) => list.some(y => same(x, y));
+const moreIn = (a, b) => a.filter(x => !has(b, x)).length;
+export const sameDeal = (a, b) => !(moreIn(a.give, b.give) + moreIn(b.give, a.give) + moreIn(a.get, b.get) + moreIn(b.get, a.get));
+
+// What a team that called you has offered: its call, then every counter of its own. The last one is on the table.
+export const offersOf = call => [{ give: call.userGives, get: call.userGets, reason: call.note }, ...(call.counters ?? [])];
+export const onTable = call => offersOf(call).at(-1);
 
 function firmness(state, team, round) {
   const f = (state.firm[team] ??= { round, lowballs: 0 });
   if (f.round !== round) { f.round = round; f.lowballs = 0; }
   return f;
 }
+// After three lowballs a team doesn't talk to you for the rest of the round, so it doesn't call you either.
+const hungUp = (state, team, round) => state.firm[team]?.round === round && state.firm[team].lowballs >= 3;
 
 // A team's judgement of a deal: it receives `receive` and gives `give`. Returns { net, kind, ... }, net in its
 // own chart units (>= 0 means yes). `pressure` (0-1) is how far your clock has run when the team is buying your
@@ -60,7 +68,7 @@ export function judge(state, A, receive, give, { pressure = 0, discount = 0 } = 
     if (own != null && own > r0 && has(give, own)) {
       const bm = buyerMax(state, A, r0, own);
       // A fair price for the right to pick first: a team with a player it likes at risk pays about its chart gap.
-      const fair = bm ? (bm.gap + (tr.fairBuy?.[round - 1] ?? 0) * v(r0)) * Math.min(1, (bm.risk ?? 0) / (tr.fairRisk ?? 1)) : 0;
+      const fair = bm ? (bm.gap + (tr.fairBuy?.[round - 1] ?? 0) * v(r0)) * Math.min(1, (bm.risk ?? 0) / (tr.fairRisk ?? 1)) * moreFirsts(state, A, r0, own) : 0;
       const max = Math.max(bm?.max ?? 0, fair) * (1 - 0.25 * pressure);
       const paid = vout - v(own), back = vin - v(r0);
       return { net: max - paid + back, kind: 'up', gain: bm?.gain ?? 0, max, at: r0, j: own, isQB: bm?.isQB };
@@ -88,8 +96,10 @@ function check(state, user, give, get) {
 const marketValue = (state, list) => list.reduce((s, x) => s + assetValue(state, '_market', x), 0);
 
 // Your offer: you give `give` and get `get` (current pick indices or 2028 picks { round, original, owner }).
-// Returns { decision: accept | counter | reject, reason, counter?, partner }. Nothing changes hands here.
-export function evaluateOffer(state, user, give, get) {
+// theirs: what the team itself has offered in these talks ([{ give, get }], the last one is on the table). It stands by that, so it takes
+// anything it likes as much. A team that called has some room left between its offer and its limit; each counter of its own gives up a part.
+// Returns { decision: accept | counter | reject, reason, counter?, partner, over? }. over: it hangs up. Nothing changes hands here.
+export function evaluateOffer(state, user, give, get, theirs = []) {
   const bad = check(state, user, give, get);
   if (bad) return { decision: 'reject', reason: bad, partner: null };
   const partner = ownerOf(state, get[0]);
@@ -104,18 +114,23 @@ export function evaluateOffer(state, user, give, get) {
     pressure = Math.min(1, state.clock.used / limit);
   }
   const f = firmness(state, partner, round);
-  if (f.lowballs >= 3) return { decision: 'reject', reason: `${club(state, partner)} have stopped taking your calls this round.`, partner };
-  const j = judge(state, partner, give, get, { pressure });
+  if (f.lowballs >= 3) return { decision: 'reject', reason: `${club(state, partner)} have stopped taking your calls this round.`, partner, over: true };
+  const stands = theirs.filter(o => !check(state, user, o.give, o.get));
+  const terms = pressure => {
+    const nets = stands.map(o => judge(state, partner, o.give, o.get, { pressure }).net), least = Math.min(0, ...nets), room = nets.at(-1) ?? 0;
+    return { least, goal: room > 0 ? room * (1 - state.tuning.giveIn) : least };
+  };
+  const j = judge(state, partner, give, get, { pressure }), short = terms(pressure).least - j.net;      // how far off you are, on its chart
   const size = Math.max(marketValue(state, give), marketValue(state, get), 1);
-  if (j.net >= 0) return { decision: 'accept', reason: acceptReason(state, j, size), partner, judge: j };
-  if (j.net < -0.15 * size) {
+  if (short < 1e-6) return { decision: 'accept', reason: acceptReason(state, j, size), partner, judge: j };
+  if (short > 0.15 * size) {
     f.lowballs++;
-    if (f.lowballs >= 3) return { decision: 'reject', reason: `That's three lowballs. ${club(state, partner)} are done talking this round.`, partner, judge: j };
+    if (f.lowballs >= 3) return { decision: 'reject', reason: `That's three lowballs. ${club(state, partner)} are done talking this round.`, partner, judge: j, over: true };
   }
   const nextPressure = onClock ? Math.min(1, (state.clock.used + MINUTES_PER_CALL) / CLOCK[round - 1]) : 0;
-  const c = findCounter(state, user, partner, give, get, nextPressure, j);
-  if (c) return { decision: 'counter', reason: c.reason, counter: { give: c.give, get: c.get }, partner, judge: j };
-  return { decision: 'reject', reason: rejectReason(state, partner, j, give), partner, judge: j };
+  const c = findCounter(state, user, partner, { give, get, short, kind: j.kind, at: j.at }, stands, terms(nextPressure).goal, nextPressure);
+  if (c?.reason) return { decision: 'counter', reason: c.reason, counter: { give: c.give, get: c.get }, partner, judge: j };
+  return { decision: 'reject', reason: rejectReason(state, j, give, short, !stands.length) + (stands.length ? ' Our offer stands.' : ''), partner, judge: j };
 }
 
 function acceptReason(state, j, size) {
@@ -126,53 +141,63 @@ function acceptReason(state, j, size) {
   return 'Done.';
 }
 
-function rejectReason(state, partner, j, give) {
-  if (j.kind === 'down' && j.extra > 0.25 * j.gap) return `We like the player we'd take at ${state.picks[j.at].overall} too much to move back that far.`;
-  if (j.kind === 'up' && j.max <= 0) return `We don't need to move up. We expect our player to be there at ${state.picks[j.j].overall}.`;
-  const short = pickOfValue(state, -j.net);
-  if (give.some(isFuture)) return `Not enough. We value 2028 picks lower than that. Short by about pick ${short}'s value.`;
-  return `Not enough. Short by about pick ${short}'s value on our chart.`;
+// yourIdea: the team has made no offer in these talks.
+function rejectReason(state, j, give, short, yourIdea) {
+  if (yourIdea && j.kind === 'down' && j.extra > 0.25 * j.gap) return `We like the player we'd take at ${state.picks[j.at].overall} too much to move back that far.`;
+  if (yourIdea && j.kind === 'up' && j.max <= 0) return `We don't need to move up. We expect our player to be there at ${state.picks[j.j].overall}.`;
+  const by = pickOfValue(state, short);
+  if (j.kind === 'up') return `That's more than we'd pay, by about pick ${by}'s value on our chart.`;
+  if (yourIdea && give.some(isFuture)) return `Not enough. We value 2028 picks lower than that. Short by about pick ${by}'s value.`;
+  return `Not enough. Short by about pick ${by}'s value on our chart.`;
 }
 
 // The smallest change that would make it work: add one or two of your picks, with one of theirs back when that comes closer, let them keep
-// one of theirs, or (when they move back) a nearer pick of yours. Every pick that moves counts a little against it, so simple deals win.
-function findCounter(state, user, partner, give, get, pressure, j0) {
+// one of theirs or send a smaller one, or (when they move back) a nearer pick of yours. Every pick that moves counts a little against it, so
+// simple deals win. `goal`: how much the deal has to be worth to them. Without a reason: what they have on the table comes closer than that.
+function findCounter(state, user, partner, { give, get, short, kind, at }, stands, goal, pressure) {
   const net = (g, t) => judge(state, partner, g, t, { pressure }).net;
-  const mv = x => assetValue(state, '_market', x), fuss = state.tuning.counterFuss * -j0.net;
+  const mv = x => assetValue(state, '_market', x), fuss = state.tuning.counterFuss * short;
   const options = [];
   // `more` counts the picks that change hands on top of your offer
   const offer = (cost, more, g, t, reason) => options.push({ score: cost + fuss * more, give: g, get: t, reason });
   const extras = spareAssets(state, user, state.next - 1, { current: 10, future: 7 }).filter(x => !has(give, x));
-  const names = list => list.map(x => label(state, x)).join(' and ');
+  const names = list => list.map(x => label(state, x)).join(' and '), ours = x => `${isFuture(x) ? 'our ' : ''}${label(state, x)}`;
   const adds = [...extras.map(x => [x]), ...extras.flatMap((x, n) => extras.slice(n + 1).map(y => [x, y]))].map(list => ({ list, cost: list.reduce((n, x) => n + mv(x), 0) })).sort((a, b) => a.cost - b.cost);
   // The team hands back a later pick of its own when yours is worth too much.
   const last = Math.max(...[...give, ...get].filter(isCurrent), state.next), backs = giveBacks(state, partner, last).filter(x => !has(get, x));
-  const works = adds.filter(a => net([...give, ...a.list], get) >= 0);
+  const works = adds.filter(a => net([...give, ...a.list], get) >= goal);
   for (const one of [1, 2]) {
     const a = works.find(x => x.list.length === one);
     if (a) offer(a.cost, one, [...give, ...a.list], get, `Add your ${names(a.list)} and it's done.`);
   }
   for (const a of works.filter(x => x.list.length === 1).slice(0, 4)) for (const y of backs) {
-    if (net([...give, ...a.list], [...get, y]) >= 0) offer(a.cost - mv(y), 2, [...give, ...a.list], [...get, y], `Add your ${names(a.list)} and we send ${label(state, y)} back.`);
+    if (net([...give, ...a.list], [...get, y]) >= goal) offer(a.cost - mv(y), 2, [...give, ...a.list], [...get, y], `Add your ${names(a.list)} and we send ${ours(y)} back.`);
   }
   // A better pick in the place of one you offered
   const swaps = give.filter(x => !isCurrent(x) || x !== Math.min(...give.filter(isCurrent))).flatMap(x => extras.filter(y => mv(y) > mv(x)).map(y => ({ x, y, cost: mv(y) - mv(x) }))).sort((m, n) => m.cost - n.cost);
   for (const { x, y, cost } of swaps) {
     const g2 = give.map(z => (same(z, x) ? y : z));
-    if (net(g2, get) >= 0) { offer(cost, 1, g2, get, `Make it your ${label(state, y)} instead of your ${label(state, x)}.`); break; }
+    if (net(g2, get) >= goal) { offer(cost, 1, g2, get, `Make it your ${label(state, y)} instead of your ${label(state, x)}.`); break; }
   }
-  if (get.length > 1) for (const y of get) {
-    const g2 = get.filter(z => !same(z, y));
-    if (net(give, g2) >= 0) offer(mv(y), 1, give, g2, `We'd keep ${label(state, y)}. Then it's done.`);
-  }
-  if (j0.kind === 'down') {
-    const r0 = give.filter(isCurrent).sort((a, b) => a - b)[0];
-    const nearer = picksOf(state, user).filter(x => x > j0.at && x < r0 && !has(give, x)).sort((a, b) => b - a);
-    for (const x of nearer) {
-      const g2 = give.map(z => (z === r0 ? x : z));
-      if (net(g2, get) >= 0) { offer(mv(x) - mv(r0), 1, g2, get, `We'd move back, but not past ${state.picks[x].overall}.`); break; }
+  if (get.length > 1) {
+    const first = Math.min(...get.filter(isCurrent)), spare = spareAssets(state, partner, Math.max(first, state.next)).filter(x => !has(get, x)).sort((a, b) => mv(b) - mv(a));
+    for (const y of get) {
+      const less = get.filter(z => !same(z, y));
+      if (net(give, less) >= goal) offer(mv(y), 1, give, less, `We'd keep ${ours(y)}. Then it's done.`);
+      const z = y === first ? null : spare.find(z => mv(z) < mv(y) && net(give, [...less, z]) >= goal);
+      if (z != null) offer(mv(y) - mv(z), 1, give, [...less, z], `Not ${ours(y)}. Take ${ours(z)} instead.`);
     }
   }
+  if (kind === 'down') {
+    const r0 = give.filter(isCurrent).sort((a, b) => a - b)[0];
+    const nearer = picksOf(state, user).filter(x => x > at && x < r0 && !has(give, x)).sort((a, b) => b - a);
+    for (const x of nearer) {
+      const g2 = give.map(z => (z === r0 ? x : z));
+      if (net(g2, get) >= goal) { offer(mv(x) - mv(r0), 1, g2, get, `We'd move back, but not past ${state.picks[x].overall}.`); break; }
+    }
+  }
+  const gain = o => marketValue(state, o.get) - marketValue(state, o.give), yours = { give, get };
+  for (const o of stands) offer(gain(yours) - gain(o), moreIn(o.give, give) + moreIn(o.get, get), o.give, o.get, null);
   return options.sort((a, b) => a.score - b.score)[0] ?? null;
 }
 
@@ -203,7 +228,7 @@ export function makeCalls(state) {
     }
     cands.sort((x, y) => y.bm.max / y.gap - x.bm.max / x.gap);
     for (const c of cands.filter(c => state.firstFn(state, c.b) === c.bm.target).slice(0, 3)) {        // as in tryMarket (trades.js)
-      if (state.r() >= rate * propensity(state, c.b, 'up') * goodPartners(state, c.b, user, k)) continue;
+      if (hungUp(state, c.b, round) || state.r() >= rate * propensity(state, c.b, 'up') * goodPartners(state, c.b, user, k)) continue;
       // Their opening offer: about the market price, never above their most.
       const need = Math.min(c.bm.max, c.gap * (1 + tr.margin));
       const pkg = findPackage(state, { payer: c.b, payee: '_market', need: need * 0.98, cap: c.bm.max,
@@ -211,12 +236,12 @@ export function makeCalls(state) {
       if (!pkg) continue;
       // You turned the same team down for the same player: it only calls again with more.
       const price = (get, give) => marketValue(state, get) / marketValue(state, give), now = price([c.j, ...pkg.extras], [k, ...pkg.back]);
-      if (state.callLog.some(x => x.answer === 'declined' && x.team === c.b && x.user === user && x.target === c.bm.target && now < price(x.userGets, x.userGives) + 0.02)) continue;
+      if (state.callLog.some(x => x.answer === 'declined' && x.team === c.b && x.user === user && x.target === c.bm.target && now < price(onTable(x).get, onTable(x).give) + 0.02)) continue;
       calls.push({ id: `${k}-${c.b}`, kind: 'buy', team: c.b, user, at: k, target: c.bm.target,
         userGives: [k, ...pkg.back], userGets: [c.j, ...pkg.extras],
         note: `${club(state, c.b)} want to move up to ${pk.overall}.` });
     }
-  } else if (pk.target == null) {
+  } else if (pk.target == null && !hungUp(state, pk.owner, round)) {
     const s = pk.owner;
     for (const user of state.userTeams) {
       const j = nextPick(state, user, k);
@@ -239,5 +264,5 @@ export function makeCalls(state) {
 
 // A call is still good if every pick in it is where it was.
 export function callStillGood(state, call) {
-  return !check(state, call.user, call.userGives, call.userGets);
+  return !check(state, call.user, onTable(call).give, onTable(call).get);
 }

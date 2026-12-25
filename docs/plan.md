@@ -175,6 +175,11 @@ The night of 2026-12-25 (Raichel asked for constant improvements and new feature
 - **What's new**: a card on the first screen and a list with a link to each new thing (`#news`, `app/js/news.js`).
 - Not done, a question for Raichel: PFF tables that are not read yet (play action, screens, slot, run direction, who covered whom).
 
+Raichel tried the app on 2026-12-25 and is "pretty happy with the trading aspect". Two things came out of it, both done the same day: a team with three first-round picks hardly buys or asks for a fourth, and every offer can be countered, back and forth. How both work and the numbers: `docs/ai-design.md`. Picked by Claude there, confirm later:
+- The screen for a counter is the trade builder with their offer filled in. Their picks stand first in the lists, and what they have on the table stays in view with Accept and No thanks.
+- If you close it without an answer while that team is on the clock, it waits another 5 seconds (2.5 on Fast), then picks.
+- A team that called gives up half of the room to its limit each time it counters. After three lowballs it hangs up for the round.
+
 ## Build status (2026-10-15)
 
 Built tonight and merged to `main`:

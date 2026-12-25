@@ -61,8 +61,8 @@ export function draftFile(D, S, opts = {}) {
   rows: S.tradeLog.map(t => [S.picks[t.at]?.overall, team(t.buyer), t.got.join(', '), team(t.seller), t.gave.join(', '), t.target != null ? P(t.target).name : null, t.slotsMoved, t.price, t.most, t.least, pc(t.risk), t.note === 'your trade' ? null : t.note, t.user ? 'Yes' : null]) };
 
   const worth = list => list.reduce((a, x) => a + assetValue(S, '_market', x), 0), words = list => list.map(x => label(S, x)).join(', ');
-  const talks = [...S.callLog.map(c => [c.at, team(c.team), 'They called', words(c.userGives), words(c.userGets), worth(c.userGives), worth(c.userGets), { accepted: 'You took it', declined: 'Turned down', expired: 'No longer possible' }[c.answer], c.note]),
-    ...S.offerLog.map(o => [o.at, o.team ? team(o.team) : null, 'You called', o.gives.join(', '), o.gets.join(', '), ...o.points, { accept: 'They took it', counter: 'They asked for more', reject: 'They said no' }[o.answer], o.reason])]
+  const talks = [...S.callLog.map(c => [c.at, team(c.team), 'They called', words(c.userGives), words(c.userGets), worth(c.userGives), worth(c.userGets), { accepted: c.counters ? 'You took their counter' : 'You took it', countered: 'They took your counter', declined: 'Turned down', expired: 'No longer possible', over: 'They hung up' }[c.answer], c.note]),
+    ...S.offerLog.map(o => [o.at, o.team ? team(o.team) : null, o.counter ? 'You countered' : 'You called', o.gives.join(', '), o.gets.join(', '), ...o.points, { accept: 'They took it', counter: 'They countered', reject: 'They said no' }[o.answer], o.reason])]
     .sort((a, b) => a[0] - b[0]).map(([k, ...rest]) => [S.picks[k]?.overall, ...rest]);
   const calls = { name: 'Your calls and offers', cols: [{ label: 'At pick', width: 8, type: 0 }, { label: 'Team', width: 24 }, { label: 'Who called', width: 13 }, { label: 'You give', width: 32 }, { label: 'You get', width: 32 },
     { label: 'Worth, you give', width: 10, type: 0, means: `Points on the chart of real draft-day trades (${points}).` }, { label: 'Worth, you get', width: 10, type: 0 }, { label: 'Answer', width: 20 }, { label: 'What they said', width: 60 }], rows: talks };

@@ -151,6 +151,7 @@
 .v-draft .dr-needm small{color:var(--fg2);text-align:right}
 .v-draft .dr-offer{display:grid;gap:10px;padding:14px;border-radius:20px;background:rgba(0,0,0,.3);box-shadow:inset 0 0 0 1px var(--hair)}
 .v-draft .dr-offer .logo{padding:4px}
+.v-draft .dr-four{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .v-draft .dr-poll{display:grid;gap:10px}
 .v-draft .dr-poll > div{display:grid;gap:4px;font-size:13px}
 .v-draft .dr-poll .row{display:flex;justify-content:space-between;gap:8px;min-width:0}
@@ -198,6 +199,10 @@
 .dr-sheet .dr-answer{padding:12px 14px;border-radius:14px;background:var(--fill-1);font-size:14px;line-height:1.45}
 .dr-sheet .dr-answer.bad{background:color-mix(in oklab, var(--bad) 16%, transparent);color:#ffd0cc}
 .dr-sheet h3{font-size:22px;line-height:1.05}
+/* The builder is taller than most screens: its send button stays in view. (A column, because nothing sticks in a grid.) */
+.dr-sheet .dr-build{display:flex;flex-direction:column}
+.dr-sheet .dr-send{--below:env(safe-area-inset-bottom, 0px);position:sticky;bottom:calc(-24px - var(--below));z-index:1;margin:-8px -22px;padding:14px 22px calc(14px + var(--below));background:linear-gradient(transparent, #17171b 14px)}
+.dr-sheet .dr-build :is(.dr-counter, .dr-answer){scroll-margin-bottom:84px}
 
 /* ---------- why a team took him (ui/why-sheet.js) ---------- */
 .bsheet.dr-why{width:min(640px, 100vw)}
@@ -260,7 +265,8 @@
 .v-draft .dr-rhead{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-end;gap:14px;padding-top:12px}
 .v-draft .dr-rhead .screen-title{font-size:clamp(38px, 5.5vw, 70px);line-height:.92;letter-spacing:-.03em;margin-top:8px}
 .v-draft .dr-hero{display:grid;grid-template-columns:minmax(0,360px) minmax(0,1fr);gap:36px;align-items:center}
-.v-draft .dr-storywrap{display:grid;gap:12px;justify-items:center}
+.v-draft .dr-storywrap{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;justify-items:center}
+.v-draft .dr-storywrap > *{max-width:100%}
 .v-draft .dr-storywrap [data-story]{width:min(340px, 100%)}
 .v-draft .dr-story{width:100%;min-height:604px;border-radius:34px;overflow:hidden;position:relative;isolation:isolate;color:#fff;background:linear-gradient(170deg, var(--sc1), color-mix(in oklab, var(--sc1) 40%, #000) 55%, #000);box-shadow:0 40px 90px rgba(0,0,0,.6), inset 0 1px 0 rgba(255,255,255,.3);display:flex;flex-direction:column;padding:22px;gap:10px}
 .v-draft .dr-story .wm{position:absolute;right:-12px;top:30%;z-index:-1;font-stretch:125%;font-weight:900;font-size:140px;line-height:1;color:rgba(255,255,255,.08);transform:rotate(-90deg);transform-origin:right top}

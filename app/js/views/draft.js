@@ -200,6 +200,7 @@ function shortRow(s) {
 
 const when = ms => new Date(ms).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
 async function savedDrafts(root, el, D) {
+  await saving;      // else a draft that just ended still stands there as stopped
   const rows = await drafts.list(), box = root.querySelector('[data-saved]'), goon = root.querySelector('[data-goon]');
   if (!root.isConnected || !rows.length) { box.hidden = true; goon.innerHTML = ''; return; }
   const open = rows.find(r => r.next < r.of), logos = r => r.teams.slice(0, 3).map(t => logo(t, 30));
@@ -318,9 +319,10 @@ function onClick(e, el, D) {
   if (b.dataset.scroll) { M.cards.scrollBy({ left: +b.dataset.scroll * 316, behavior: reduceMotion ? 'auto' : 'smooth' }); return; }
   if (b.dataset.callYes != null || b.dataset.callNo != null) {
     const call = S.calls[+(b.dataset.callYes ?? b.dataset.callNo)];
-    if (call) afterCall(answerCall(S, call, b.dataset.callYes != null));
+    if (call) { toast(answerCall(S, call, b.dataset.callYes != null).msg); carryOn(); }
     return;
   }
+  if (b.dataset.callCounter != null) return openTrade(S.calls[+b.dataset.callCounter]);
   if (b.dataset.callOpen != null) return openCalls(+b.dataset.callOpen);
   if (b.dataset.why != null) return openWhy(D, +b.dataset.why);
   switch (b.dataset.act) {
@@ -454,6 +456,7 @@ function finish() {
 
 function onUserClock() {
   if (!M) return;
+  M.turn = S.next;
   startClock();
   M.cards.scrollLeft = 0;
   if (ui.side) { ui.side = ''; M.root.dataset.side = ''; M.root.querySelector('[data-switch] .seg')?.set(''); }
@@ -533,44 +536,35 @@ function showBanner() {
   if (!c) { M.banner.innerHTML = ''; return; }
   const t = teamArt(c.team);
   M.banner.innerHTML = String(h`<button type="button" class="dr-banner" aria-label="Trade call from the ${t.name}. Open the offer.">${logo(c.team, 40)}
-    <span><b>${t.name} · Trade call</b><small>${c.note} Tap to see the offer.</small></span><span class="when">${S.calls.length > 1 ? `${S.calls.length} calls` : 'now'}</span></button>`);
+    <span><b>${t.name} · Trade call</b><small>${callText(S, c).says} Tap to see the offer.</small></span><span class="when">${S.calls.length > 1 ? `${S.calls.length} calls` : 'now'}</span></button>`);
 }
 
 function openCalls(n) {
   const call = S?.calls[n];
   if (!call) return;
-  const sh = track(openCallSheet(S, M.D, call, {
-    onAnswer: (accepted, msg) => afterCall({ accepted, msg }),
-    onClose: () => layers.delete(sh),
+  const sh = track(openCallSheet(S, call, {
+    onCounter: () => openTrade(call),
+    onClose: reason => { layers.delete(sh); if (reason !== 'counter' && reason !== 'timeout') carryOn(); },
   }));
 }
 
-function afterCall(res) {
-  toast(res.msg);
+function openTrade(call = null) {
+  const sh = track(openTradeSheet(S, {
+    call, clock: () => (uc?.pick === S.next ? clockText(uc.left) : null), offerTime: Math.round(PICK_MS / 1000 / CLOCK[S.picks[S.next].round - 1]),
+    onClose: reason => { layers.delete(sh); if (reason !== 'timeout') carryOn(); },
+  }));
+}
+
+// You answered a call, or closed the sheet with it or with a trade: the next call, your pick, or on with the draft. A team that is still
+// waiting for your answer waits a little longer.
+function carryOn() {
   keep();
   if (!M) return;
-  if (S.calls.length) { paint(); showBanner(); return; }
-  M.banner.innerHTML = '';
-  M.rank = classRanks(S);
-  if (userTurn()) {
-    // The market at your pick has already run; this only checks for nothing new and stops.
-    paint(); onUserClock();
-  } else if (S.paused) paint();
-  else go(M.resumeMode ?? 'auto');
-}
-
-function openTrade(partner) {
-  const wasRunning = running;
-  const sh = track(openTradeSheet(S, M.D, {
-    partner, clock: () => (uc?.pick === S.next ? clockText(uc.left) : null), offerTime: Math.round(PICK_MS / 1000 / CLOCK[S.picks[S.next].round - 1]),
-    onDone: () => {
-      keep();
-      if (!M) return;
-      paint();
-      if (!wasRunning && !userTurn() && !S.paused) go('auto');
-    },
-    onClose: () => { layers.delete(sh); if (M) paint(); },
-  }));
+  paint(); showBanner();
+  if (S.paused || running) return;
+  if (!S.calls.length && !userTurn()) go(M.resumeMode ?? 'auto');
+  else if (!S.calls.length && M.turn !== S.next) onUserClock();
+  else if (S.calls.length && !userTurn()) expireCalls(++run);
 }
 
 // ---------------------------------------------------------------- pause and your clock
@@ -836,8 +830,9 @@ function paintWar() {
       <div class="dr-needm">${needs.map(n => h`<div><b>${n.g}</b><span class="t"><i style="width:${needBar(n.x).toFixed(0)}%"></i></span><small>${needWord(n.x)}</small></div>`)}</div>
       <p class="note">${src('computed', 'From contracts, snaps, age and depth')}</p></section>
     <section><p class="label">Trade calls</p>
-      ${S.calls.length ? S.calls.map((c, n) => { const ct = callText(S, c); return h`<div class="dr-offer"><div class="dr-sheethead">${logo(c.team, 36)}<span><b>${c.note}</b><small>You give ${ct.give}. You get ${ct.get}.</small></span></div>
-        <div class="dr-row"><button type="button" class="btn small primary" data-call-yes="${n}">Accept</button><button type="button" class="btn small glass" data-call-no="${n}">No thanks</button><button type="button" class="btn small ghost" data-call-open="${n}">Details</button></div></div>`; })
+      ${S.calls.length ? S.calls.map((c, n) => { const ct = callText(S, c); return h`<div class="dr-offer"><div class="dr-sheethead">${logo(c.team, 36)}<span><b>${ct.says}</b><small>You give ${ct.give}. You get ${ct.get}.</small></span></div>
+        <div class="dr-four"><button type="button" class="btn small primary" data-call-yes="${n}">Accept</button><button type="button" class="btn small glass" data-call-counter="${n}">Counter</button>
+          <button type="button" class="btn small glass" data-call-no="${n}">No thanks</button><button type="button" class="btn small ghost" data-call-open="${n}">Details</button></div></div>`; })
         : h`<p class="note">${S.callLog?.length ? `No calls right now. ${S.callLog.length} so far.` : 'No calls yet.'}</p>`}</section>
     <section><p class="label">${userTurn() ? 'The AI would take' : 'Who goes here'}</p>
       <div class="dr-poll">${who.map(w => { const p = D.prospects[w.i]; return h`<div><span class="row"><a href="#player/${p.id}">${p.name} <span class="muted">${p.group}</span></a><b class="tnum">${w.p < 0.01 ? '<1%' : pct(w.p)}</b></span><span class="b"><i style="width:${(w.p * 100).toFixed(1)}%"></i></span></div>`; })}</div>

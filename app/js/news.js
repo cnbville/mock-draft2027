@@ -5,6 +5,15 @@ import { tracker } from './platform.js';
 import { address, newestOf } from './team-season.js';
 
 export const NEWS = [{
+  id: '2026-12-25b',      // the second one of that day
+  groups: [
+    ['Mock draft', [
+      ['Counter any offer', 'A Counter button on every call: their picks are filled in, you change them and send it back. When they counter, you can counter that too, back and forth.', '#mock'],
+      ['A fourth first-round pick is rare now', 'A team with three picks in round 1 hardly trades up for another one, and hardly calls you for yours. No real team has done it since 1980.', '#mock'],
+      ['Your drafts say what is finished', 'A draft you had just ended could still stand there as stopped at some pick.', '#mock'],
+    ]],
+  ],
+}, {
   id: '2026-12-25',
   groups: [
     ['Players', [

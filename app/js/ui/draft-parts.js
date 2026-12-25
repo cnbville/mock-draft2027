@@ -96,15 +96,17 @@ export function ledger(S, give, get, { giveTitle = 'You give', getTitle = 'You g
 }
 
 export function scale(S, give, get) {
-  const a = points(S, give), b = points(S, get);
-  const d = b - a, big = Math.max(a, b, 1);
-  const pos = Math.max(4, Math.min(96, 50 + (d / big) * 60));
-  const text = !a && !b ? 'Choose picks on both sides.'
-    : Math.abs(d) < big * 0.03 ? 'About even on the market chart.'
-      : d > 0 ? `You come out ${num(d)} points ahead on the market chart.` : `You give ${num(-d)} points more than you get on the market chart.`;
+  const a = points(S, give), b = points(S, get), pos = Math.max(4, Math.min(96, 50 + ((b - a) / Math.max(a, b, 1)) * 60));
   return h`<div class="dr-scale"><span class="track"><span class="knob" style="left:${pos.toFixed(1)}%"></span></span>
     <span class="ends"><span>Bad for you</span><span>Even</span><span>Good for you</span></span>
-    <p>${text} ${src('computed', 'Market chart from real draft-day trades 2011-2025')}</p></div>`;
+    <p>${balance(S, give, get)} ${src('computed', 'Market chart from real draft-day trades 2011-2025')}</p></div>`;
+}
+
+export function balance(S, give, get) {
+  const a = points(S, give), b = points(S, get), d = b - a;
+  return !a && !b ? 'Choose picks on both sides.'
+    : Math.abs(d) < Math.max(a, b, 1) * 0.03 ? 'About even on the market chart.'
+      : d > 0 ? `You come out ${num(d)} points ahead on the market chart.` : `You give ${num(-d)} points more than you get on the market chart.`;
 }
 
 // The quick read on a pick: class rank against the pick, the team's need, and what became of players taken there.

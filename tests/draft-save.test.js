@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import * as E from '../app/js/draft.js';
 import { pack, unpack, packReason, classStamp, backTo } from '../app/js/draft-save.js';
+import { onTable } from '../app/js/ai/offers.js';
 import { draftFile } from '../app/js/draft-export.js';
 
 const j = f => JSON.parse(fs.readFileSync(new URL(`../app/data/${f}.json`, import.meta.url)));
@@ -12,12 +13,16 @@ const start = (seed, teams = []) => {
   const S = E.newDraft({ prospects: D.prospects, teams: D.teams, chart: D.value_chart, model: D.ai_model, market: D.trade_market, userTeams: teams, seed, record: true });
   return Object.assign(S, { seed, userTeamsAtStart: teams });
 };
-// You take the AI's choice, accept every other call and offer a trade now and then, up to pick `until`.
+// You take the AI's choice, turn down, accept or counter calls in turn and offer a trade now and then, up to pick `until`.
+const ask = (S, c) => { const t = onTable(c), k = S.picks.findIndex((p, n) => p.owner === c.team && p.player == null && !t.get.includes(n)); return E.counterCall(S, c, t.give, k < 0 ? t.get : [...t.get, k]); };
 function play(S, until) {
-  let calls = S.callLog.length;
   while (S.next < until) {
     const st = E.advance(S, { until });
-    if (st === 'call') { const c = S.calls[0]; if (calls++ % 2) E.acceptCall(S, c); else E.declineCall(S, c); } else if (st === 'user') {
+    if (st === 'call') {
+      const c = S.calls[0], how = S.callLog.length % 3;
+      if (how === 2) ask(S, c);
+      if (S.calls.includes(c)) (how ? E.acceptCall : E.declineCall)(S, c);
+    } else if (st === 'user') {
       const team = S.picks[S.next].owner, to = S.picks.findIndex((p, k) => k > S.next + 5 && !S.userTeams.has(p.owner) && p.player == null);
       if (S.next % 3 === 0 && to > 0) { E.proposeTrade(S, team, [S.next], [to]); if (S.picks[S.next].owner !== team) continue; }
       E.makePick(S, E.choices(S, team, 1)[0].i, 'user');
@@ -47,6 +52,22 @@ test('a draft saved in the middle goes on exactly as it would have', () => {
     assert.deepEqual(rows(back.S)[0].map(r => r.slice(0, 12)), rows(S)[0].map(r => r.slice(0, 12)));
     assert.equal(rows(back.S)[1].length, rows(S)[1].length);
   }
+});
+
+test('a draft saved in the middle of talks: their counter is still on the table', () => {
+  let n = 0;
+  for (let seed = 1; seed < 12 && n < 3; seed++) {
+    const S = start(seed, ['DET', 'LV', 'KC']); let got;
+    while ((got = E.advance(S)) !== 'done') {
+      if (got === 'user') { E.makePick(S, E.choices(S, S.picks[S.next].owner, 1)[0].i, 'user'); continue; }
+      const c = S.calls[0], res = ask(S, c);
+      if (!res.counter) { while (S.calls.length) E.declineCall(S, S.calls[0]); continue; }
+      const { S: back } = unpack(D, save(S).draft), [a, b] = [S, back].map(s => [onTable(s.calls[0]), ask(s, s.calls[0]).reason, s.offerLog.at(-1), s.calls.length]);
+      assert.deepEqual(a, b); n++;
+      break;
+    }
+  }
+  assert.equal(n, 3);
 });
 
 test('needs that a veteran trade changed are kept', () => {

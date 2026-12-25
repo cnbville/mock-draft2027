@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { newDraft, advance, makePick, available, proposeTrade, declineCall } from '../app/js/draft.js';
+import { newDraft, advance, makePick, available, proposeTrade, counterCall, declineCall } from '../app/js/draft.js';
 import { draftFile } from '../app/js/draft-export.js';
 import { workbook } from '../app/js/xlsx.js';
 import { against, shortList } from '../app/js/ai/why.js';
@@ -39,7 +39,7 @@ test('the file holds every pick, trade, call and offer, also in the middle of a 
   let mine = 0;
   while (S.next < 120) {
     const st = advance(S, { until: 120 });
-    if (st === 'call') for (const c of [...S.calls]) declineCall(S, c);
+    if (st === 'call') for (let c; (c = S.calls[0]);) { counterCall(S, c, c.userGives.slice(0, 1), c.userGets); if (S.calls.includes(c)) declineCall(S, c); }
     if (st !== 'user') continue;
     if (!mine) assert.equal(proposeTrade(S, ME, [S.picks.findLastIndex(p => p.owner === ME)], [S.picks.findIndex((p, k) => k > S.next && p.owner !== ME)]).ok, false);
     makePick(S, available(S)[mine++ ? 0 : 400], 'user');               // first someone no team would look at
@@ -53,7 +53,8 @@ test('the file holds every pick, trade, call and offer, also in the middle of a 
   assert.ok(col(by.Picks, 'Score').every(Number.isFinite) && col(by.Picks, 'Place on the team\'s list').every(x => x > 0));
   assert.equal(col(by['What they weighed'], 'Taken').filter(Boolean).length, 120);
   assert.equal(by.Trades.rows.length, S.tradeLog.length);
-  assert.equal(by['Your calls and offers'].rows.length, S.callLog.length + 1);
+  assert.equal(by['Your calls and offers'].rows.length, 2 * S.callLog.length + 1);        // every call was countered once
+  assert.ok(S.callLog.length > 1 && col(by['Your calls and offers'], 'Answer').every(Boolean));
   assert.equal(col(by.Class, 'Drafted at').filter(Boolean).length, 120);
   assert.deepEqual([col(by.Class, 'Expected pick'), col(by.Class, 'Chance to be drafted, %')], [S.ordered.map(i => D.prospects[i].mid_pick), S.ordered.map(i => 100 * D.prospects[i].p_taken)]);   // as on the pages
   // Every number that isn't plain from its heading is explained on the last sheet

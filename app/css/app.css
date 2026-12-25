@@ -187,6 +187,8 @@ body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset
 .nw-group{margin-top:34px;display:grid;gap:14px}
 .nw-group:first-of-type{margin-top:8px}
 .nw-group h2{font-size:20px;font-weight:800}
+.nw-older{margin-top:52px;padding-top:26px;border-top:1px solid var(--hair)}
+.nw-older + .nw-group{margin-top:18px}
 .nw-group ul{list-style:none;display:grid;grid-template-columns:repeat(2, minmax(0,1fr));gap:12px}
 .nw-group a{display:flex;align-items:center;gap:14px;height:100%;padding:16px 18px;color:var(--fg2);font-size:14px;line-height:1.45;transition:background .18s}
 .nw-group a:hover{background:color-mix(in oklab, var(--raised) 88%, #fff)}

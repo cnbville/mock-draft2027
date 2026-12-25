@@ -295,6 +295,14 @@ export function qbWant(state, team) {
   return Math.max(0, Math.min(1, needOf(state.C, state.T[team], 'QB', 1)));
 }
 
+// How eager a team still is for one more pick in round 1 when its next one comes later (TUNING.trades.moreFirsts): by how many it has there in
+// this draft, used or not. A move within round 1 doesn't count.
+export function moreFirsts(state, team, k, j) {
+  if (state.picks[k].round !== 1 || state.picks[j].round === 1) return 1;
+  const has = state.picks.reduce((n, p) => n + (p.round === 1 && p.owner === team), 0);
+  return state.tuning.moreFirsts.findLast(([n]) => has >= n)[1];
+}
+
 // The team moving up from j to k: the most it would pay in extras (its own chart units), and its target.
 export function buyerMax(state, b, k, j) {
   const c = chartOf(state, b);
@@ -306,7 +314,7 @@ export function buyerMax(state, b, k, j) {
   const s1 = survival(state, t.i, k, j);
   const gap = c.chart(state.picks[k].overall) - c.chart(state.picks[j].overall);
   const isQB = state.P[t.i].group === 'QB';
-  const lam = (isQB ? 1 + (tr.qbUrgency - 1) * qbWant(state, b) : 1) * (tr.overconfidence?.[state.picks[k].round - 1] ?? 1);
+  const lam = (isQB ? 1 + (tr.qbUrgency - 1) * qbWant(state, b) : 1) * (tr.overconfidence?.[state.picks[k].round - 1] ?? 1) * moreFirsts(state, b, k, j);
   if (lam * (1 - s1) * t.pv < gap * 0.9) return { max: 0, target: t.i, gain: 0, gap, risk: 1 - s1, isQB };
   const later = expectAt(state, b, j);
   const gain = Math.max(0, now.ev - later.ev);

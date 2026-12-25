@@ -33,7 +33,7 @@ export function whySheet(D, S, k, onClose) {
   function versus() {
     if (!other) return '';
     const all = against(him.parts, other.parts), big = Math.max(...all.map(x => Math.abs(x.d)), 0.5), total = all.reduce((a, x) => a + x.d, 0);
-    const line = x => h`<li><span class="nm" data-tip="why.${x.key}">${x.name}</span><span class="bar" aria-hidden="true"><i class="${x.d > 0 ? 'for' : 'vs'}" style="width:${(50 * Math.abs(x.d) / big).toFixed(1)}%"></i></span><span class="v">${x.d > 0 ? '+' : '–'}${num(Math.abs(x.d), 1)}</span></li>`;
+    const line = x => h`<li><span class="nm" data-tip="why.${x.key}">${x.name}</span><span class="bar" aria-hidden="true"><i class="${x.d > 0 ? 'for' : 'vs'}" style="width:${(50 * Math.abs(x.d) / big).toFixed(1)}%"></i></span><span class="v">${x.d > 0 ? '+' : '−'}${num(Math.abs(x.d), 1)}</span></li>`;
     const fixed = all.filter(x => !x.random), drawn = all.filter(x => x.random);
     return h`<h4>${P(him).name} next to ${P(other).name}</h4>
       <p class="ends" aria-hidden="true"><span>for ${last(other)}</span><span>for ${last(him)}</span></p>
