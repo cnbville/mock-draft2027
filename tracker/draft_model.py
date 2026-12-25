@@ -155,6 +155,11 @@ def forecast(rows, shares, boards):
         q['mid_pick'] = round(max(1, min(262, math.exp(q['mid_pick']))), 1)
 
 
+def worth(place, chart):
+    """What a place on a board is worth on the pick value chart, which ends with the last pick: behind it less with every place."""
+    return chart(place) if place <= 262 else chart(262) * 262 / place
+
+
 def rank_worth(value, chart):
     """The board rank whose chart value equals this value."""
     return next((float(k) for k in range(1, 400) if chart(k) <= value), 400.0)
@@ -208,7 +213,7 @@ def build(root, out, app_data, links):
         q['model_rank'] = k + 1
         rank = q.get('consensus_rank')
         q['stock'] = None
-        q['board_value'] = round(0.8 * chart(rank) + 0.2 * q['value'], 1) if rank else 0
+        q['board_value'] = round(0.8 * worth(rank, chart) + 0.2 * q['value'], 3) if rank else 0
         if rank and not q.get('decision') and years_in(q) <= 4:     # 80% his place on the boards, 20% the model's, as in the board value
             q['p_declare'] = round(declares(math.exp(0.8 * math.log(rank) + 0.2 * math.log(k + 1)), years_in(q), q['group']), 2)
     forecast(rows, M['shares'], F.load(app_data + '/meta.json')['boards'])
@@ -264,11 +269,11 @@ def off_board(rows, chart):
         order.append((usual * math.log(deep_place(g, ahead[g] + half)) + (1 - usual) * math.log(place + half), q))
         ahead[g] += q['p_declare']
         place += q['p_declare']
-    place = listed
-    for _, q in sorted(order, key=lambda x: x[0]):
+    place, names = listed, sum(bool(q.get('consensus_rank')) for q in rows)
+    for k, (_, q) in enumerate(sorted(order, key=lambda x: x[0])):
         place += q['p_declare']
         q['stock'] = place
-        q['board_value'] = round(chart(place) if place <= 262 else 262 / place, 3)
+        q['board_value'] = round(0.8 * worth(names + k + 1, chart), 3)      # behind every player on the boards
 
 
 def may_stay(q):
@@ -327,12 +332,12 @@ def choose(rows, shares):
 
 def place(rows, shares, chart):
     """The players of the app in the order of the draft AI's board. guess: his place is this app's own, because the public boards are too
-    short to reach him (app/js/ai/model.js)."""
+    short to reach him, or leave his position out (app/js/ai/model.js)."""
     pool = choose(rows, shares)
     off_board(pool, chart)
     short = sum(bool(q.get('consensus_rank')) for q in pool) < 250
     for q in pool:
-        q['guess'] = short and not q.get('consensus_rank')
+        q['guess'] = (short or q['group'] in SPECIAL) and not q.get('consensus_rank')
     return sorted(pool, key=lambda q: -q['board_value'])
 
 

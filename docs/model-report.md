@@ -1,12 +1,12 @@
 # Draft position model: report
 
-Built by `pipeline/model.py`. Trained on the 2017-2023 drafts (26122 players who left college), tested on the 2024-2026 drafts it never saw (15503 players).
+Built by `pipeline/model.py`. Trained on the 2017-2023 drafts (26122 players who left college), tested on the 2024-2026 drafts it never saw (15496 players).
 
 What it predicts: the chance a player is drafted, and if drafted, how early. It uses only what the free data has: position, size, play-level stats (no tackles, pressures or snaps), shares of team output, opponent strength, level, team strength and how many seasons he was on a roster.
 
 ## Results on the held-out drafts (computed)
 
-- Drafted or not, ranking quality (AUC, 0.5 = coin flip, 1 = perfect): **0.947**.
+- Drafted or not, ranking quality (AUC, 0.5 = coin flip, 1 = perfect): **0.948**.
 - Among drafted players, rank agreement between predicted and real pick (Spearman): **0.360**.
 - The model's top 100 each year, and how many went in the top 100 / were drafted at all:
 

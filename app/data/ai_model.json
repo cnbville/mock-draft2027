@@ -189,8 +189,8 @@
   "pos|LB|0": -0.26996,
   "pos|CB|0": -0.26307,
   "pos|S|0": -0.04545,
-  "pos|K|0": -0.17239,
-  "pos|P|0": -0.1665,
+  "pos|K|0": -2,
+  "pos|P|0": -4,
   "pos|LS|0": -8,
   "need|pay|0": 0.03881,
   "need|ped|0": -0.13267,
@@ -219,7 +219,7 @@
   "pos|CB|1": -0.07352,
   "pos|S|1": 0.1295,
   "pos|K|1": -0.37239,
-  "pos|P|1": -0.32348,
+  "pos|P|1": -1.2,
   "pos|LS|1": -4,
   "need|pay|1": -0.06919,
   "need|ped|1": -0.11999,
@@ -370,6 +370,6 @@
   ]
  },
  "notes": [
-  "Not fitted but set (estimated, reasons in tools/fit_pick_model.mjs): flag_med 0, flag_char 0, pos|LS|0 -8, pos|LS|1 -4."
+  "Not fitted but set (estimated, reasons in tools/fit_pick_model.mjs): flag_med 0, flag_char 0, pos|K|0 -2, pos|P|0 -4, pos|P|1 -1.2, pos|LS|0 -8, pos|LS|1 -4."
  ]
 }

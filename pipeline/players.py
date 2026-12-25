@@ -76,15 +76,25 @@ def load_rosters():
 
 
 def off_roster(r):
-    """Players who enter the draft but are on no 2026 roster (he sat out, or the list misses him): his 2025 row, at his 2026 school."""
+    """Players who enter the draft or stand on a public board, but are on no 2026 roster (he sat out, or the list misses him): his 2025
+    row, at his 2026 school."""
+    import build_app            # it imports this module, so not at the top
     now, last = r[r.season == CURRENT_SEASON], r[r.season == CURRENT_SEASON - 1]
     last = last[~last.athlete_id.isin(now.athlete_id)]
-    have, key, out = set(zip(now.name.map(norm_name), now.team.map(norm_college))), last.name.map(norm_name), []
-    for d in decisions.load():
-        c = last[key == norm_name(d["name"])]
-        if d["status"] == "in" and (norm_name(d["name"]), norm_college(d["school"])) not in have and len(c) == 1:
-            out.append(c.assign(season=CURRENT_SEASON, team=d["school"], year=(c.year + 1).clip(upper=4)))
-    print("2027 entrants on no 2026 roster:", [x.name.iloc[0] for x in out], file=sys.stderr)
+    names, key, out = now.name.map(norm_name), last.name.map(norm_name), []
+    have = set(zip(names, now.team.map(norm_college)))
+    want = [(norm_name(d["name"]), d["school"], d["status"] == "in") for d in decisions.load() if d["status"] == "in"]
+    want += [(b.k, b.school, False) for b in build_app.load_boards().itertuples()]
+    for k, school, sure in dict.fromkeys(want):
+        c = last[key == k]
+        if (k, norm_college(school)) in have or len(c) != 1:
+            continue
+        # Somebody else with a board player's name is on a 2026 roster: only the one who was at that school a year ago can be meant.
+        if not sure and k in set(names) and norm_college(c.team.iloc[0]) != norm_college(school):
+            continue
+        have.add((k, norm_college(school)))
+        out.append(c.assign(season=CURRENT_SEASON, team=school, year=(c.year + 1).clip(upper=4)))
+    print("2027 entrants and board players on no 2026 roster:", [x.name.iloc[0] for x in out], file=sys.stderr)
     return pd.concat([r] + out)
 
 

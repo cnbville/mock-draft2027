@@ -163,12 +163,13 @@ export function view(el, D) {
       <h2>How the AI drafts and trades</h2>
       <div class="grid2">
         <div class="surface panel ab-prose"><h3>Picking</h3><ul>
-          <li>The team on the clock scores every player. The score mixes talent (the public boards), position, the team's needs (pay, snaps, age, expiring deals, depth, recent picks), scheme fit and the general manager's own draft history.</li>
+          <li>The team on the clock scores every player. The score mixes talent (his place on the public boards), position, the team's needs (pay, snaps, age, expiring deals, depth, recent picks), scheme fit and the general manager's own draft history.</li>
           <li>Starters count when they are hurt. A star on injured reserve still fills his spot.${ai?.weights?.['need|level|0'] ? ' How good they are counts too, by the PFF grades in your files.' : ''}</li>
           <li>Quarterback needs come from every draft since 2006: how well the starter plays, his age, his contract, and how lately the team drafted one. A team with a good or newly drafted quarterback almost never takes another in round 1. ${src('computed')}</li>
           <li>A team with two early picks close together first takes the player who won't last until the second. ${src('estimated')}</li>
           <li>${finalYears ? `The weights come from real drafts (${finalYears}). They were tested first: weights from ${trainYears} alone were scored on drafts they never saw (${testYears}).`
             : `The weights come from real drafts${trainYears ? ` (${trainYears})` : ''} and were tested on drafts the model never saw${testYears ? ` (${testYears})` : ''}.`} ${src('computed')}</li>
+          <li>Players behind the boards' first 300 go about as often as in real drafts: 28 of 257 picks, nearly all of them in rounds 5 to 7. ${src('computed')}</li>
           <li>Every simulated draft adds noise: the league's view of a player, each team's own view, and the call on the day. So no two drafts are the same.</li>
           <li>Public medical and character flags carry no weight. There are too few flagged players a year to fit, and the boards already price most of them in. ${src('estimated')}</li>
         </ul></div>
@@ -182,8 +183,8 @@ export function view(el, D) {
       </div>
       <div class="surface panel ab-prose ab-short"><h3>Where it falls short</h3><ul>
         <li>It rarely puts the exact player with the exact team. Real teams act on visits and medicals the AI can't see.</li>
-        ${m.pff ? h`<li>It takes many quarterbacks from this class: about 14 in our test drafts, where real drafts took 7 to 15 a year since 2015, 11 on average. The public boards put six in the top 40 who have not said they stay in school. ${src('computed', 'From 40 test drafts')}</li>`
-          : h`<li>Big reaches and falls still happen a bit more often than in real drafts.</li>`}
+        ${m.pff ? '' : h`<li>Big reaches and falls still happen a bit more often than in real drafts.</li>`}
+        <li>It drafts from today's boards. The combine, the all-star games and team visits will move many players before April.</li>
         <li>The 2022 draft has no usable public board, and 2021's covers only the top 130.</li>
       </ul></div>
     </section>
@@ -205,7 +206,7 @@ export function view(el, D) {
           <div class="ab-top">${(m.top100 ?? []).map(t => h`<div><span class="label">${t.year}</span>
             <p><b>${t.drafted}</b> of 100 were drafted</p><span class="t"><i style="width:${t.drafted}%"></i></span>
             <p><b>${t.top100}</b> went in the first 100 picks</p><span class="t"><i class="b" style="width:${t.top100}%"></i></span></div>`)}</div>
-          <p class="note">The model is a second opinion. It is most useful below the public boards' top 150, where it fills out a 257-pick draft.</p>
+          <p class="note">The model is a second opinion: a fifth of a player's place on the draft AI's board. The boards know more, most of all near the top.</p>
         </div>
       </div>
     </section>

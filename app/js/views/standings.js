@@ -88,6 +88,8 @@ export function view(el, D) {
     el.querySelectorAll('input[data-k]').forEach(inp => inp.addEventListener('focus', () => {
       const row = [...el.querySelectorAll(`input[data-t="${inp.dataset.t}"]`)];
       if (row.every(x => x.value === '')) row.forEach(x => { x.value = x.placeholder || '0'; });
+      inp.select();                                                       // so that typing replaces the number that was just filled in
+      inp.addEventListener('mouseup', e => e.preventDefault(), { once: true });      // the click that got here would put the cursor next to it
     }));
     el.querySelectorAll('[data-clear]').forEach(b => b.addEventListener('click', async () => { store.setStanding(b.dataset.clear, null); await redo(); }));
     el.querySelector('[data-clear-all]').addEventListener('click', async () => {

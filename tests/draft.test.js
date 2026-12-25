@@ -99,9 +99,25 @@ test('simulations: about 257 players drafted per run, sensible first-round shape
   const all = {}, real = { QB: [7, 15], RB: [13, 30], WR: [28, 36], TE: [11, 22], CB: [26, 50], S: [8, 24], LB: [13, 33], K: [0, 3], P: [0, 4], LS: [0, 2] };
   for (const x of s.summary) all[prospects[x.i].group] = (all[prospects[x.i].group] ?? 0) + x.drafted;
   for (const [g, [least, most]] of Object.entries(real)) assert.ok(all[g] > 0.8 * least && all[g] < 1.3 * most, `${g} ${all[g]}`);
-  // In the drafts of 2020 and 2023 to 2026, 53 picks a year came from beyond the first 300 names of a list like this one.
-  const deep = s.summary.reduce((a, x) => a + (prospects[x.i].ai.guess && prospects[x.i].ai.model_rank > 300 ? x.drafted : 0), 0);
-  assert.ok(deep > 35 && deep < 75, `${deep} picks from beyond 300`);
+});
+
+test('players behind the first 300 of the class go about as often as in real drafts, nearly all of them late', () => {
+  // The drafts of 2020 and 2023 to 2026: 28 picks a year from behind the first 300 names of the last boards, 1.2 of them in the first 150
+  // picks (computed). Kickers, punters and long snappers: 4.3 a year since 2010, one kicker in rounds 1 and 2 (computed).
+  let deep = 0, early = 0, special = 0;
+  const N = 12;
+  for (let s = 0; s < N; s++) {
+    const st = draft({ seed: 50 + s * 13 });
+    D.advance(st, { stopAtUser: false });
+    const rank = D.classRanks(st);
+    for (const p of st.picks) {
+      if (rank.get(p.player) > 300) { deep++; if (p.overall <= 150) early++; }
+      if (['K', 'P', 'LS'].includes(prospects[p.player].group)) { special++; assert.ok(p.overall > 40, `a specialist at No. ${p.overall}`); }
+    }
+  }
+  assert.ok(deep / N > 18 && deep / N < 42, `${deep / N} picks from behind the first 300`);
+  assert.ok(early / N < 4, `${early / N} of them in the first 150 picks`);
+  assert.ok(special / N > 2 && special / N < 7, `${special / N} specialists`);
 });
 
 test('a run in parts counts the same as one run', () => {
@@ -111,18 +127,30 @@ test('a run in parts counts the same as one run', () => {
   assert.deepEqual(D.summary(tally), D.simulate({ ...args, n: 3, seed: 7 }));
 });
 
-test('a player the short public boards do not reach is not held against as if a long one had passed him over', () => {
+test('what it costs a player to be on no public board, or far down a long one', () => {
   const p = { group: 'WR', consensus_rank: null, model_rank: 40, ai: { model_rank: 210, guess: true } };
-  const off = q => playerFacts({ ...p, ...q }).offboard;
+  const off = (q, opts) => playerFacts({ ...p, ...q }, opts).offboard, late = (q, opts) => off(q, opts)[4];
   assert.equal(playerFacts(p).rank, 210);
-  assert.equal(off({}), 0.5);
-  assert.equal(off({ group: 'K' }), 0.75);
-  assert.equal(off({ ai: { model_rank: 210, guess: false } }), 1);
-  assert.equal(off({ consensus_rank: 210 }), 0);
+  assert.equal(late({}), 0.5);                                                    // short boards didn't reach him
+  assert.equal(late({ ai: { model_rank: 210 } }), 1);                             // a past draft: on no board of 300 names
+  assert.equal(off({ consensus_rank: 210 }), null);
+  const long = { consensus_rank: 480, ai: { guess: false } }, at = place => off(long, { place });
+  assert.equal(at(300), null);                                                    // the players ahead of him who stay in college don't count
+  assert.ok(at(301)[4] > 0 && at(301)[4] < 0.5 && at(500)[4] > at(301)[4] && at(301)[0] > 1);
+  assert.ok(late({ ...long, group: 'K' }, { place: 480 }) < late(long, { place: 700 }));   // boards leave kickers out
+  assert.equal(playerFacts({ ...p, ...long }, { place: 350 }).rank, 350);
+  // Late quarterbacks: boards list more of them than teams want.
+  assert.ok(late({ ...long, group: 'QB' }, { place: 280 }) > 0.4 && at(280) === null);
   // Teams look at him where the league sees him that day, so a late name can be among the first ones.
-  const st = draft({ seed: 1 }), at = i => st.look.indexOf(i), by = st.ordered.filter(i => st.P[i].guess);
-  assert.ok(by.some(i => at(i) < st.ordered.indexOf(i) - 50) && by.some(i => at(i) > st.ordered.indexOf(i) + 50));
+  const st = draft({ seed: 1 }), spot = i => st.look.indexOf(i), by = st.ordered.filter(i => st.P[i].offboard);
+  assert.ok(by.some(i => spot(i) < st.ordered.indexOf(i) - 50) && by.some(i => spot(i) > st.ordered.indexOf(i) + 50));
   assert.deepEqual(draft({ noise: false }).look, st.ordered);
+});
+
+test('a player\'s place counts among the ones who are in this draft', () => {
+  const st = draft({ seed: 4 }), rank = D.classRanks(st), listed = st.ordered.filter(i => st.declared[i] && prospects[i].consensus_rank);
+  assert.ok(listed.length > 300);
+  for (const i of listed) assert.equal(st.P[i].rank, rank.get(i));
 });
 
 test('the most likely draft takes no kicker, punter or long snapper in round 1', () => {

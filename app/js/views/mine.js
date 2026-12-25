@@ -109,7 +109,7 @@ export function view(el, D) {
       draw();
       toast(`Imported ${plural(store.get().board.length, 'player')}.`, { action: { label: 'Undo', run: () => restore(before, 'Your earlier board is back.') } });
     } catch (e) {
-      toast(`Import failed: ${e instanceof SyntaxError ? 'that file is not readable JSON.' : e.message}`);
+      toast(`Import failed: ${e instanceof SyntaxError ? 'that file can\'t be read. Your board is as it was.' : e.message}`);
     }
   };
 
@@ -152,8 +152,7 @@ export function view(el, D) {
   };
 
   const startTier = id => {
-    const n = Object.keys(store.get().tiers).length + 1;
-    store.setTier(id, `Tier ${n}`);
+    store.setTier(id, 'Tier 1');          // the store numbers it by its place on the board
     pendingFocus = [id, '.mine-tier input'];
     draw();
     const inp = el.querySelector(`.mine-item[data-id="${id}"] .mine-tier input`);

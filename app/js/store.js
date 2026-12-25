@@ -6,6 +6,23 @@ const KEY = 'mockdraft2027.v1';
 
 const empty = () => ({ board: [], tiers: {}, notes: {}, grades: {}, combine: {}, reports: {}, flags: {}, standings: {}, settings: {}, follow: [], away: [], names: {} });
 
+// Saved data in the shape the pages count on. A part that isn't what it should be starts empty; damaged() names those parts.
+const isMap = x => x != null && typeof x === 'object' && !Array.isArray(x);
+const damaged = d => Object.entries(empty()).filter(([k, v]) => d[k] != null && (Array.isArray(v) ? !Array.isArray(d[k]) : !isMap(d[k]))).map(([k]) => k);
+function clean(d) {
+  const out = empty(), bad = new Set(damaged(d)), ids = a => [...new Set(a.map(Number).filter(Number.isInteger))];
+  for (const k of Object.keys(out)) if (d[k] != null && !bad.has(k)) out[k] = d[k];
+  out.board = ids(out.board);
+  out.follow = ids(out.follow);
+  out.away = out.away.filter(x => isMap(x) && Number.isInteger(x.id));
+  return out;
+}
+// Tiers without a name of their own count up from the top of the board, also when a new one starts between two others.
+function numberTiers() {
+  let n = 0;
+  for (const id of data.board) if (data.tiers[id]) { n++; if (/^Tier \d+$/.test(data.tiers[id])) data.tiers[id] = `Tier ${n}`; }
+}
+
 let data = load();
 let players = null;   // the class on screen: Map of id -> prospect
 
@@ -19,13 +36,14 @@ function sync() {
   data.away = [...data.away.filter(x => !players.has(x.id)), ...gone];
   for (const x of back) data.board.splice(Math.min(x.at, data.board.length), 0, x.id);
   for (const id of data.board) data.names[id] = players.get(id).name;
+  numberTiers();
   if (gone.length || back.length) save();
 }
 
 function load() {
   try {
     const raw = localStorage.getItem(KEY) || tracker?.board;
-    if (raw) return { ...empty(), ...JSON.parse(raw) };
+    if (raw) return clean(JSON.parse(raw));
   } catch (e) { /* private window or blocked storage: start empty */ }
   return empty();
 }
@@ -43,13 +61,13 @@ export const store = {
   setClass(byId) { players = byId; sync(); },
   onBoard: id => data.board.includes(id),
   add(id) { if (!data.board.includes(id)) data.board.push(id); if (players?.has(id)) data.names[id] = players.get(id).name; save(); },
-  remove(id) { data.board = data.board.filter(x => x !== id); delete data.tiers[id]; save(); },
+  remove(id) { data.board = data.board.filter(x => x !== id); delete data.tiers[id]; numberTiers(); save(); },
   move(id, to) {
     const b = data.board.filter(x => x !== id);
     b.splice(Math.max(0, Math.min(b.length, to)), 0, id);
-    data.board = b; save();
+    data.board = b; numberTiers(); save();
   },
-  setTier(id, tier) { if (tier) data.tiers[id] = tier; else delete data.tiers[id]; save(); },
+  setTier(id, tier) { if (tier) data.tiers[id] = tier; else delete data.tiers[id]; numberTiers(); save(); },
   setNote(id, text) { data.notes[id] = text; save(); },
   setGrade(id, trait, v) { (data.grades[id] ??= {})[trait] = v; if (v === '' || v == null) delete data.grades[id][trait]; save(); },
   setCombine(id, test, v) { (data.combine[id] ??= {})[test] = v; if (v === '' || v == null) delete data.combine[id][test]; save(); },
@@ -66,9 +84,10 @@ export const store = {
   exportJSON: () => JSON.stringify({ app: 'mock-draft2027', saved: new Date().toISOString(), ...data }, null, 1),
   importJSON(text) {
     const d = JSON.parse(text);
-    if (d.app !== 'mock-draft2027') throw new Error('This file is not a Mock Draft 2027 board.');
-    data = { ...empty(), ...d };
-    delete data.app; delete data.saved;
+    if (d?.app !== 'mock-draft2027') throw new Error('this file is not a board from this app.');
+    const bad = damaged(d);                 // nothing on your board changes before the whole file has been looked at
+    if (bad.length) throw new Error(`the file is damaged (${bad.join(', ')}). Your board is as it was.`);
+    data = clean(d);
     sync();
     save();
   },

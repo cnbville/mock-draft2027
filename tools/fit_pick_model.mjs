@@ -25,9 +25,10 @@ const FINAL = process.argv.includes('--final');
 // weights start from 1, not 0. The need facts start from the weights of pipeline/needs_model.py: for the test, from the drafts before it.
 const NEEDS = JSON.parse(fs.readFileSync(arg('--start', 'data/need-weights.json'), 'utf8'));
 const start = weights => ({ ...Object.fromEntries(QB_ROUNDS.map(r => [`qb|${r}`, 1])), 'again|QB': 1, ...weights });
-// Not fitted, estimated. Public medical and character flags: too few flagged players a year, and the boards mostly price them in. Long
-// snappers in rounds 1 to 4: none since 2010 (the first of nine went at the end of round 5), which a fit on six drafts can't know.
-const HELD = { flag_med: 0, flag_char: 0, 'pos|LS|0': -8, 'pos|LS|1': -4 };
+// Not fitted, estimated. Public medical and character flags: too few flagged players a year, and the boards mostly price them in. Specialists
+// early: in the 17 drafts since 2010 one kicker and no punter went in rounds 1 and 2, 4 kickers and 5 punters in rounds 3 and 4, and the
+// first of nine long snappers at the end of round 5 (computed), which a fit on six drafts can't know.
+const HELD = { flag_med: 0, flag_char: 0, 'pos|K|0': -2, 'pos|P|0': -4, 'pos|P|1': -1.2, 'pos|LS|0': -8, 'pos|LS|1': -4 };
 const MAX_PICK = Object.fromEntries((arg('--max-pick', '') || '').split(',').filter(Boolean).map(x => x.split(':').map(Number)));
 const load = Y => JSON.parse(fs.readFileSync(`${DIR}/draft_${Y}.json`, 'utf8'));
 

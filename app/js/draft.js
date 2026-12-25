@@ -156,7 +156,12 @@ export function newDraft({ prospects, teams, chart, model = DEFAULT_MODEL, marke
   const teamIds = Object.keys(teams.teams);
   const declared = prospects.map(p => allDeclare || r() < p.p_declare);
   const C = compile(model);
-  const P = prospects.map(p => playerFacts(p, { combineDone }));
+  // Everybody's place on the public boards among the players who are in this draft: the AI learned from boards made after the deadline.
+  // The ones on no board come behind them, further back when more of the listed players entered than expected.
+  const place = new Map(prospects.map((_, i) => i).filter(i => declared[i] && prospects[i].consensus_rank != null)
+    .sort((a, b) => prospects[a].consensus_rank - prospects[b].consensus_rank).map((i, k) => [i, k + 1]));
+  const more = place.size - prospects.reduce((n, p) => n + (p.consensus_rank != null ? p.p_declare : 0), 0);
+  const P = prospects.map((p, i) => playerFacts(p, { combineDone, place: place.get(i), more }));
   const T = Object.fromEntries(teamIds.map(t => [t, teamFacts(teams.teams[t], model)]));
   const nz = { ...TUNING.noise, ...(model.noise ?? {}) };
   const tr = { ...TUNING.trades, ...(model.trades ?? {}) };
@@ -188,9 +193,9 @@ export function newDraft({ prospects, teams, chart, model = DEFAULT_MODEL, marke
     record: record ? [] : null, luck: null,
     ordered: prospects.map((_, i) => i).sort((a, b) => P[b].talent - P[a].talent || prospects[b].board_value - prospects[a].board_value),
   };
-  // Who a pick looks at first. A player whose place is only this app's guess (model.js) stands where the league sees him in this draft,
-  // so one from far down the list can go: about 50 picks of a real draft come from beyond the first 300 names of such a list.
-  const seen = i => P[i].talent + (P[i].guess ? shared[i] : 0);
+  // Who a pick looks at first. A player behind the boards' first 300 names stands where the league sees him in this draft, so that one from
+  // far down the list can go.
+  const seen = i => P[i].talent + (P[i].offboard ? shared[i] : 0);
   state.look = state.ordered.slice().sort((a, b) => seen(b) - seen(a));
   state.avgTradeRate = teamIds.reduce((a, t) => a + (teams.teams[t].habits?.draft_trades_per_year ?? 1), 0) / teamIds.length || 1;
   return state;
@@ -215,17 +220,17 @@ export function candidates(state) {
   return out;
 }
 
-const fbuf = [];
+const fbuf = [], SLOTS = SLOT_ROUND.length;
 // A team's utility for player i at the current pick, without the day's noise. The part that doesn't change during
 // the draft (everything but runs, scarcity, what the team already took and how early the pick is) is cached per team, player and round
 // slot (model.js slotOf), so a whole draft stays fast.
-const baseOf = (state, team) => state.base[team] ??= new Float64Array(state.P.length * 4).fill(NaN);
+const baseOf = (state, team) => state.base[team] ??= new Float64Array(state.P.length * SLOTS).fill(NaN);
 export function baseUtility(state, team, i, s) {
   const base = baseOf(state, team);
-  let u = base[i * 4 + s];
+  let u = base[i * SLOTS + s];
   if (Number.isNaN(u)) {
     const f = features(state.C, state.T[team], state.P[i], { round: SLOT_ROUND[s], taken: 0, run: 0, groupRank: 1 }, fbuf);
-    u = base[i * 4 + s] = dot(state.C.w, f) + state.shared[i] + state.own[team][i];
+    u = base[i * SLOTS + s] = dot(state.C.w, f) + state.shared[i] + state.own[team][i];
   }
   return u;
 }
@@ -240,7 +245,7 @@ export function utilities(state, team, list, round, overall = state.picks[state.
     return { top: round === 1 && g === 'QB' ? state.qbTop * topOf(overall) : 0, took: tk ? each * tk + once : 0, run: W.run * Math.min(4, state.recent.filter(x => x === g).length) };
   });
   return list.map(({ i, gr }) => {
-    const x = now[P[i].gi], u = base[i * 4 + slot];
+    const x = now[P[i].gi], u = base[i * SLOTS + slot];
     return (Number.isNaN(u) ? baseUtility(state, team, i, slot) : u) + x.top + x.took + x.run + W.scarce * Math.log(gr);
   });
 }

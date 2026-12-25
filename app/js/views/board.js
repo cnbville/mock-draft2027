@@ -94,7 +94,7 @@ export function view(el, D) {
     <header class="screen-head">
       <p class="label">Big Board</p>
       <h1 class="screen-title">The 2027 class</h1>
-      <p class="lede">The ${P.length} players most likely to be drafted in April 2027. The Board rank is what the AI teams start from: three public boards, with the draft model filling in below them. The star adds a player to My Board.</p>
+      <p class="lede">The ${P.length} players most likely to be drafted in April 2027. The Board rank is what the AI teams start from: four fifths the public boards, one fifth the draft model. The star adds a player to My Board.</p>
       <p class="bd-legend">
         ${src('published', `Consensus and ${boards.map(b => b.short).join(', ')}: public boards (${boardDates})`)}
         ${src('computed', `Model rank: the draft model, ${fromPffModel() ? 'made from your PFF files' : 'made from free college stats'}. Board, expected pick and chance drafted: the public boards and the model`)}
@@ -170,6 +170,8 @@ export function view(el, D) {
     rowsEl.insertAdjacentHTML('beforeend', next.map(p => String(rowHtml(p, phoneKey))).join(''));
     shown += next.length;
     more.hidden = shown >= list.length;
+    // The observer reports only when the end of the list comes into view. After a new sort it may still be there, so ask again.
+    if (io && !more.hidden) { io.unobserve(more); io.observe(more); }
   }
 
   function draw() {
@@ -206,6 +208,9 @@ export function view(el, D) {
     saveState(S);
     syncDir();
     draw();
+    // Scrolled down in the old list: start at the top of the new one, right under the filter bar.
+    const bar = el.querySelector('.bd-bar'), from = el.querySelector('.bd-meta'), gap = from.getBoundingClientRect().top - bar.getBoundingClientRect().bottom;
+    if (gap < 0) scrollBy({ top: gap - 12, behavior: 'instant' });
   }
 
   // ---------- inputs ----------

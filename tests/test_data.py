@@ -39,8 +39,8 @@ class AppData(unittest.TestCase):
         cls.H = load("hit_rates")
 
     def test_pool(self):
-        self.assertTrue(650 < len(self.P) < 800, len(self.P))
-        self.assertTrue(500 < sum(p["p_declare"] for p in self.P) < 580)       # enough for 257 picks and the UDFA rush
+        self.assertTrue(650 < len(self.P) < 950, len(self.P))
+        self.assertTrue(500 < sum(p["p_declare"] for p in self.P) < 680)       # enough for 257 picks and the UDFA rush
         ids = [p["id"] for p in self.P]
         self.assertEqual(len(set(ids)), len(ids))
         self.assertEqual([p["board_rank"] for p in self.P], list(range(1, len(self.P) + 1)))

@@ -22,9 +22,9 @@ const QB_THIRD = -4;        // and a third: no team has taken three since 2010, 
 export const BUCKETS = [[1, 2], [3, 4], [5, 7]];
 export const bucketOf = round => (round <= 2 ? 0 : round <= 4 ? 1 : 2);
 // Round 1 also gets its own talent and position terms on top of rounds 1-2 (the first round is where teams pay
-// for premium positions and quarterbacks). Utility caches keep one slot per round 1, round 2, rounds 3-4, 5-7.
-export const slotOf = round => (round === 1 ? 0 : round === 2 ? 1 : round <= 4 ? 2 : 3);
-export const SLOT_ROUND = [1, 2, 3, 5];
+// for premium positions and quarterbacks). Utility caches keep one slot per round 1, round 2, rounds 3-4, 5, 6-7.
+export const slotOf = round => (round <= 2 ? round - 1 : round <= 4 ? 2 : round === 5 ? 3 : 4);
+export const SLOT_ROUND = [1, 2, 3, 5, 6];
 
 // Quarterbacks go at the very top far more often than late in round 1: in the six drafts the weights come from, 13 of the 30 picks from 1 to 5
 // were quarterbacks and 2 of the 102 from 16 on. 1 at the first pick, 0 at the 32nd and after.
@@ -68,28 +68,40 @@ export function probit(p) {
   return (((((a[0] * s + a[1]) * s + a[2]) * s + a[3]) * s + a[4]) * s + a[5]) * r / (((((b[0] * s + b[1]) * s + b[2]) * s + b[3]) * s + b[4]) * s + 1);
 }
 
-// The weights come from public boards of 300 names. In fall and winter they list 150, so a player they don't reach (guess) was passed
-// over by a list half as long: half of the term for that. With the boards of 2020 and 2023 to 2026 cut to 150 names, test drafts then
-// take players from each part of the list about as often as teams did (docs/ai-design.md). Long boards leave out most kickers, punters
-// and long snappers too, so for those it is three quarters: four or five go in a test draft, as in real ones.
-const SHORT_BOARD = 0.5, SPECIALISTS = { K: 0.75, P: 0.75, LS: 0.75 };
+// The weights come from public boards of 300 names, all of them players who had entered. A longer list says more, so behind its first 300 (of
+// the players in this draft) a player loses a little at once and more with every place, in the early rounds far more than in the last ones:
+// `offboard`, by slot (above), 1 = on no board at all. Set so that as many picks come from there as in the drafts of 2020 and 2023 to 2026:
+// 28 a draft, 20 of them after pick 200, 7 from 151 to 200, 1 before that (computed; the shape is estimated).
+// Boards list more late quarterbacks than teams want: of the 11 from 251 to 300 one was drafted, against 36% of the others (computed). So for
+// them it starts at 250, with a bigger step.
+export const BOARD = 300, DEEP = { step: 0.3, places: 273, round: [6, 6, 4, 4, 0.55], QB: { from: 250, step: 0.9 } };
+const lastOf = g => DEEP[g]?.from ?? BOARD;
+const deep = (g, place) => DEEP.round.map(x => x * ((DEEP[g]?.step ?? DEEP.step) + (place - lastOf(g)) / DEEP.places));
+// When all public boards are short (150 names in the fall), a player they don't reach (guess) was passed over by a list half as long: half of
+// the term for that. With the boards of 2020 and 2023 to 2026 cut to 150 names, test drafts then take players from each part of the list
+// about as often as teams did (docs/ai-design.md). Long boards leave out most kickers, punters and long snappers too, so those have their own
+// numbers: four or five go in a test draft, one in two drafts before round 5, as in real ones. A past draft has no guess at all, only on the
+// board or not.
+const SHORT_BOARD = 0.5, SPECIALIST = [0.8, 0.8, 0.8, 0.6, 0.6], SPECIALISTS = new Set(['K', 'P', 'LS']), flat = x => SLOT_ROUND.map(() => x);
+const offboard = (p, listed, rank) => !listed && p.guess == null ? flat(1) : SPECIALISTS.has(p.group) ? SPECIALIST : p.guess ? flat(SHORT_BOARD) : deep(p.group, rank);
 
-// Per-player facts that don't depend on the team. `rank` is the public board rank, or for a player off the
-// board the board rank his model value is worth.
+// Per-player facts that don't depend on the team. `rank` is his place on the public boards, or for a player off the board the place his
+// model value is worth. place: the same among the players who are in this draft (draft.js), without the ones who stay in college. more: how
+// many more of the listed ones are in it than expected.
 // The live app keeps these facts in an "ai" block (its own fields are for the page); past drafts have them flat.
 export function playerFacts(q, opts = {}) {
   const p = q.ai ? { ...q, ...q.ai } : q;
-  const onBoard = p.consensus_rank != null;
-  const rank = onBoard ? p.consensus_rank : Math.max(1, p.model_rank ?? 400);
+  const listed = p.consensus_rank != null, place = opts.place ?? p.consensus_rank, onBoard = listed && place <= (p.guess == null ? BOARD : lastOf(p.group));
+  const rank = listed ? place : Math.max(1, (p.model_rank ?? 400) + (opts.more ?? 0));
   const t = p.tests ?? {};
   const speed = t.forty != null ? probit(t.forty) : 0;
   const athletic = p.athletic != null ? probit(p.athletic) : 0;
   const hz = p.height_z ?? 0, wz = p.weight_z ?? 0;
   const sev = type => (p.flags ?? []).filter(f => f.type === type).reduce((m, f) => Math.max(m, f.severity), 0);
-  const modelGap = onBoard && p.model_rank != null ? clip(Math.log(p.consensus_rank / p.model_rank), -2.5, 2.5) : 0;
+  const modelGap = onBoard && p.model_rank != null ? clip(Math.log(place / p.model_rank), -2.5, 2.5) : 0;
   return {
     group: p.group, gi: GROUPS.indexOf(p.group), rank, talent: -Math.log(rank),
-    offboard: onBoard ? 0 : p.guess ? SPECIALISTS[p.group] ?? SHORT_BOARD : 1, guess: !onBoard && p.guess ? 1 : 0,
+    offboard: onBoard ? null : offboard(p, listed, rank), guess: !onBoard && p.guess ? 1 : 0,
     speed, athletic, hz, wz, size: (hz + wz) / 2,
     nocombine: opts.combineDone && p.combine_invite === false ? 1 : 0,
     senior: p.senior ? 1 : 0, p4: p.p4 ? 1 : 0, fcs: p.fcs ? 1 : 0,
@@ -153,7 +165,7 @@ export function features(C, T, P, dyn, out = []) {
   const put = (at, v) => { if (v) out.push(at, v); };
   const push = (name, v) => { if (v) out.push(I[name], v); };
   put(A.talent[b], P.talent);
-  put(A.offboard[b], P.offboard);
+  if (P.offboard) put(A.offboard[b], P.offboard[slotOf(dyn.round)]);
   if (g !== 'QB') put(A.taken[b], dyn.taken);
   if (dyn.taken) put(A.again[n], g === 'QB' ? QB_AGAIN[qbRound(dyn.round)] : 1);
   put(A.run[b], dyn.run);

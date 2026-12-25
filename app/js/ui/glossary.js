@@ -216,19 +216,20 @@ const board = (title, who) => E(title, `His rank on ${who}. 1 is the best prospe
 
 const T = {
   // ---- ranks and the draft model ----
-  consensus: E('Consensus rank', 'The weighted average of the public big boards. The newest board counts most. 1 is the best prospect.', 'Computed from the public boards'),
+  consensus: E('Consensus rank', 'The weighted average of the public big boards. The one that is itself the average of 170 boards counts as much as the others together. Players who said that they play on in college are left out. 1 is the best prospect.', 'Computed from the public boards'),
   cbs: board('CBS Sports rank', 'Mike Renner\'s big board at CBS Sports'),
+  'consensus of 170 boards': E('Consensus of 170 boards', 'His place in the average of 170 public big boards, collected by BigBoard.cc. It ranks 767 players, about three times as many as get drafted. 1 is the best prospect.', 'Published by BigBoard.cc'),
   'consensus of 26 boards': E('Consensus of 26 boards', 'His average rank on 26 public big boards, collected by Stick to the Model. 1 is the best prospect.', 'Published by Stick to the Model'),
   'pro football network': board('Pro Football Network rank', 'Pro Football Network\'s big board'),
   buzz: board('NFL Draft Buzz rank', 'NFL Draft Buzz\'s big board'),
-  pff: board('PFF rank', 'PFF\'s big board. It is older than the other two'),
+  pff: board('PFF rank', 'PFF\'s big board. It is older than the others'),
   'my board': E('My board', 'Where you ranked him on your own board.', 'Yours'),
   'model rank': E('Model rank', 'His rank by this app\'s draft model alone. It uses stats, size and level, never film and never the public boards. The boards are more reliable near the top.', 'Computed'),
   'expected pick': E('Expected pick', 'About where he goes if he is drafted, from his place on the public boards and the draft model. It is a rough middle, so read it as a range.', 'Computed'),
   'drafted if he declares': E('Drafted if he declares', 'The chance that a team drafts him once he enters the draft. It comes from his place on the public boards and the draft model, checked against who really was drafted in past years. A draft takes 257 players, so the chances of the whole class add up to that.', 'Computed'),
   'declares for 2027': E('Declares for 2027', 'The chance that he enters the 2027 draft and does not play another college season. Yes means it was reported: he declared, or his college seasons are up. A player has five seasons in five years, so one in his fifth year can\'t come back. For the others it goes by his place on the boards and his year in college, from who came back in past years.', 'Estimated'),
   'drafted in 2027': E('Drafted in 2027', 'The chance that he declares and is then drafted: the two chances multiplied.', 'Computed'),
-  'draft ai\'s board': E('Draft AI\'s board', 'Where the mock draft\'s computer teams start him: 80% consensus and 20% model. A player on no public board starts behind them, as if they went on to 300 names: in the order of the model, with about as many players at each position as such long boards have. Each team then adds its own view.', 'Estimated'),
+  'draft ai\'s board': E('Draft AI\'s board', 'Where the mock draft\'s computer teams start him: 80% consensus and 20% model. A player on no public board starts behind everybody who is on one, in the order of the model and with about as many players at each position as the boards usually have. Each team then adds its own view.', 'Estimated'),
   'mock range': E('Mock range', 'Where he went in 8 of 10 simulated drafts. The lowest and highest tenth are left out.', 'Computed from your last simulations'),
   'round 1': E('Round 1', 'The share of simulated drafts where he was taken in round 1.', 'Computed from your last simulations'),
   'sim.drafted': E('Drafted', 'The share of simulated drafts where any team took him. It includes the chance that he stays in school.', 'Computed from your last simulations'),
@@ -237,7 +238,7 @@ const T = {
   'sim.avg': E('Average pick', 'His average pick over the simulated drafts where he was taken.', 'Computed from your last simulations'),
   flags: E('Flags', 'Things to know from the data, such as few games played or one-year production. A flag is a question to check, not a verdict.', 'Computed'),
   'board.num': E('Rank', 'His rank in the order you chose for this list.', ''),
-  'board rank': E('Board rank', 'His place on the draft AI\'s board: 80% consensus and 20% model. A player on no public board starts behind them, as if they went on to 300 names: in the order of the model, with about as many players at each position as such long boards have.', 'Estimated'),
+  'board rank': E('Board rank', 'His place on the draft AI\'s board: 80% consensus and 20% model. A player on no public board starts behind everybody who is on one, in the order of the model and with about as many players at each position as the boards usually have.', 'Estimated'),
   'board.gap': E('Gap between rankings', 'How many spots lie between the rankings shown on this card. A big gap means the sources disagree about him.', 'Computed'),
   diff: E('Difference', 'His consensus rank minus your rank. Plus means you like him more than the boards do; minus means less.', 'Computed from your board'),
   grade: E('Your grade', 'The average of the trait grades you gave him, 1 to 10.', 'Yours'),
@@ -456,8 +457,8 @@ const SAME = {
   declares: 'declares for 2027', 'middle 80% of his picks': 'mock range', player: 'players', 'tier break': 'tier breaks', pounds: 'weight',
   'proj. wins': 'projected wins', 'slot range': 'likely range', range: 'likely range', 'top needs': 'needs', 'cap space': '2027 cap space',
   'draft trades a year': 'draft-day trades a year', 'epa per play against average': 'epa', 'picks in rounds 1-3, last five drafts': 'picks in rounds 1-3',
-  'drafted or not: ranking quality': 'auc', 'rank agreement of predicted and real pick': 'spearman', '26 boards': 'consensus of 26 boards',
-  'consensus of 26 boards (stick to the model)': 'consensus of 26 boards', pfn: 'pro football network',
+  'drafted or not: ranking quality': 'auc', 'rank agreement of predicted and real pick': 'spearman', '26 boards': 'consensus of 26 boards', '170 boards': 'consensus of 170 boards',
+  'consensus of 26 boards (stick to the model)': 'consensus of 26 boards', 'consensus of 170 boards (bigboard.cc)': 'consensus of 170 boards', pfn: 'pro football network',
 };
 export const TERMS = Object.fromEntries([...Object.entries(T), ...Object.entries(SAME).map(([k, v]) => [k, T[v]])]);
 

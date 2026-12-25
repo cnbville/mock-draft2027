@@ -268,7 +268,7 @@ function ranks(p, D) {
       { value: pct(p.p_taken), label: 'Drafted if he declares', note: 'By the boards and the model', src: 'computed' },
       { value: p.decision ? 'Yes' : pct(p.p_declare), label: 'Declares for 2027', note: p.decision ? reported(p.decision) : canStay(p) ? 'From who came back in past years' : 'No college season left', src: p.decision ? 'published' : 'estimated' },
       { value: pct(declared), label: 'Drafted in 2027', note: 'Declares, then drafted', src: 'computed' },
-      { value: p.board_rank, label: "Draft AI's board", note: `Where the mock draft AI starts him: ${p.consensus_rank ? '80% consensus, 20% model' : 'behind the public boards, as if they went on to 300 names'}`, src: 'estimated' },
+      { value: p.board_rank, label: "Draft AI's board", note: `Where the mock draft AI starts him: ${p.consensus_rank ? '80% consensus, 20% model' : 'behind everybody on the public boards, in the order of the model'}`, src: 'estimated' },
     ])}`;
 }
 

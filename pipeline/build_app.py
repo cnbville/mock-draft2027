@@ -16,15 +16,17 @@ from players import GROUPS
 sys.path.append(str(ROOT / "tracker"))
 import draft_model  # noqa: E402  chance to declare, pool and places behind the public boards: the same as for the PFF class
 
-# Board files: weight in the consensus (picked by Claude: the board that is itself the average of 26 counts three times).
+# Board files: weight in the consensus (picked by Claude: the board that is itself the average of 26 counts three times, and the one of 170
+# as much as the other three together). The longest one ranks 767 players, so hardly anybody who gets drafted is on no board.
 BOARDS = [
+    {"file": "bigboardcc_2026-12-23.csv", "label": "Consensus of 170 boards (BigBoard.cc)", "short": "170 boards", "date": "2026-12-23", "weight": 5.0},
     {"file": "consensus26_2026-12-22.csv", "label": "Consensus of 26 boards (Stick to the Model)", "short": "26 boards", "date": "2026-12-22", "weight": 3.0},
     {"file": "cbs-renner_2026-12-09.csv", "label": "CBS Sports (Mike Renner)", "short": "CBS", "date": "2026-12-09", "weight": 1.0},
     {"file": "pfn_2026-12-14.csv", "label": "Pro Football Network", "short": "PFN", "date": "2026-12-14", "weight": 1.0},
 ]
 BOARD_POS = {"ED": "EDGE", "EDGE": "EDGE", "DE": "EDGE", "T": "OT", "OT": "OT", "G": "IOL", "OG": "IOL", "C": "IOL",
              "IOL": "IOL", "DI": "DT", "DT": "DT", "DL": "DT", "HB": "RB", "RB": "RB", "LB": "LB", "CB": "CB",
-             "S": "S", "QB": "QB", "WR": "WR", "TE": "TE"}
+             "S": "S", "QB": "QB", "WR": "WR", "TE": "TE", "K": "K", "P": "P", "LS": "LS"}
 
 # Trait list per group. "stat" names the stat behind a stat estimate; None = film only.
 TRAITS = {
@@ -61,7 +63,7 @@ TRAITS = {
 }
 
 # Board names that differ from the roster name (nicknames). Checked by hand.
-NAME_ALIASES = {"tae johnson": "brauntae johnson", "dom nichols": "dominic nichols"}
+NAME_ALIASES = {"tae johnson": "brauntae johnson", "dom nichols": "dominic nichols", "thomas castellanos": "tommy castellanos"}
 
 COMP_FEATS = ["height", "weight", "f_sh_dominator", "f_sh_rush_yds", "f_sacks_pg", "cov_pg", "f_rec_yds_pg",
               "f_rush_yds_pg", "f_pass_yds_pg", "f_comp_pct", "p4", "f_team_elo"]
@@ -99,19 +101,26 @@ def load_boards():
 
 
 def consensus(boards):
+    """One order out of all boards: the weighted average of a player's ranks. A board he is missing from counts as 30 places behind its last
+    one, or as his place on the longest board if that is further back (estimated). The longest one ranks far more players than get drafted,
+    so who is missing there but stands on others was most likely left out for another reason than his play: it doesn't count for him."""
     out = {}
     labels = [b["label"] for b in BOARDS]
+    size = boards.groupby("board").n.max().to_dict()
+    longest = max(labels, key=size.get)
     for k, part in boards.groupby("k"):
         ranks = {r.board: int(r.rank) for r in part.itertuples()}
         tot, wsum = 0.0, 0.0
         for b in BOARDS:
             r = ranks.get(b["label"])
+            if r is None and b["label"] == longest and size[longest] >= 400:
+                continue
             if r is None:
-                r = boards[boards.board == b["label"]].n.max() + 30  # not on that board (estimated penalty)
+                r = max(size[b["label"]] + 30, ranks.get(longest, 0))
             tot += b["weight"] * r
             wsum += b["weight"]
         group = part.bgroup.mode().iloc[0]
-        for lab in ("CBS Sports (Mike Renner)", BOARDS[0]["label"]):
+        for lab in ("CBS Sports (Mike Renner)", "Consensus of 26 boards (Stick to the Model)"):      # one that tells tackles from guards first
             g = part[part.board == lab].bgroup
             if len(g):
                 group = g.iloc[0]
@@ -212,11 +221,14 @@ def main():
     P["consensus_rank"] = P.consensus_rank.rank()
     P.loc[P.cons_key.notna(), "group"] = P.cons_key.dropna().map(lambda k: cons[k]["group"])
     P = P[P.group != "UNK"].copy()          # no position on any roster, so nothing to rate him by
+    # Rosters say "DL" for ends and tackles, and the draft model tells them apart by their sacks. By weight it is right more often: of the 27
+    # players of 280 pounds or more it calls ends, 26 are tackles on the public boards. So for the ones on no board the weight decides.
+    P.loc[P.cons_key.isna() & (P.group == "EDGE") & (P.weight >= 280), "group"] = "DT"
     P["model_value"] = P.p_drafted * P.exp_pick.map(vpick)
     P["model_rank"] = P.model_value.rank(ascending=False, method="first").astype(int)
     P["p_declare"] = [p_declare(r) for r in P.itertuples()]
     # Blended board value for the AI (picked by Claude, estimated weights). A player on no public board gets a place behind them.
-    P["cons_value"] = P.consensus_rank.map(lambda r: vpick(r) if pd.notna(r) else np.nan)
+    P["cons_value"] = P.consensus_rank.map(lambda r: draft_model.worth(r, vpick) if pd.notna(r) else np.nan)
     P["board_value"] = 0.8 * P.cons_value.fillna(0) + 0.2 * P.model_value
     rows = [{"id": i, "group": r.group, "consensus_rank": None if pd.isna(r.consensus_rank) else r.consensus_rank, "board_value": r.board_value,
              "p_declare": r.p_declare, "p_drafted": r.p_drafted, "exp_pick": r.exp_pick, "value": r.model_value} for i, r in zip(P.index, P.itertuples())]
