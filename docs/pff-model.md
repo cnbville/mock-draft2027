@@ -70,7 +70,7 @@ Backtest with the test version, 200 simulations each (computed; real number in b
 - Every one of the 100 testable real trades is still accepted or countered when you offer it.
 - Calls to you: about 8 before pick 64 for one test team. It was about 30, because every team shopping its pick called.
 - **2027 by position** (150 test drafts on 2026-12-25; real yearly average since 2015 in brackets): QB 13.6 (11.4), RB 16.3 (21.4), WR 29.0 (32.8), TE 14.5 (15.2), CB 28.6 (35.8), LB 25.9 (22.1), K 2.1 (1.8), P 2.2 (2.0), LS 0.8 (0.8). The offensive line gets 47 (44).
-- **Quarterbacks**: 5.0 of the 14.0 go in round 1, against 3.3 in real drafts. That comes from the class: the October boards put eight in the top 40. On the 2020 and 2023-2026 drafts the AI takes 13.2 where teams took 12.4. The boards of January and April decide it.
+- **Quarterbacks**: 4.5 of the 13.6 go in round 1, against 3.3 in real drafts since 2015. That comes from the class: the boards of December have six in the top 40, three of them not yet declared. In the drafts of 2020 and 2023 to 2026 the AI takes 12.4, and teams took 12.6 (computed with the free weights, each year with weights that never saw it).
 
 ## Once a year, after the draft
 Needs `raw/` (`python3 pipeline/fetch.py`), Node, and numpy, scipy, pandas and scikit-learn. `PFF` is the PFF folder, `DATA` the app's data folder (above). Move `SEASON` and the years on first.
