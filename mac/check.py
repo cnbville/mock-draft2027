@@ -17,6 +17,9 @@ def result(file):
     a = json.loads(file.read_text())
     r = a.get('result') or {}
     bad = [f'the test stopped: {a["failed"]}'] if 'failed' in a else []
+    print('window:', a.get('window'))
+    if str(a.get('window')).endswith('alpha 0.0'):
+        bad.append('macOS put the test window back on the screen. Nobody saw it, but the pictures of the window are empty')
     screens = r.get('screens', {})
     # Photos and logos come from the web. When some of them don't, that is the network. When a quarter doesn't, something is wrong here
     late = [p for s in screens.values() for p in s['broken'] if '/img/https' in p]

@@ -14,6 +14,10 @@ import AppKit
 import CryptoKit
 import WebKit
 
+#if !SELFTEST
+typealias Window = NSWindow                       // the test build has one that macOS can't pull into sight (mac/selftest.swift)
+#endif
+
 // MARK: - Where things are
 
 enum Place {
@@ -216,7 +220,7 @@ final class Tracker: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuIt
         web.pageZoom = max(0.5, min(2, UserDefaults.standard.object(forKey: "zoom") as? Double ?? 1))
 
         let room = NSScreen.main?.visibleFrame.size ?? NSSize(width: 1440, height: 928)
-        window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: min(1440, room.width), height: min(900, room.height - 28)), styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView], backing: .buffered, defer: false)
+        window = Window(contentRect: NSRect(x: 0, y: 0, width: min(1440, room.width), height: min(900, room.height - 28)), styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView], backing: .buffered, defer: false)
         window.title = "Player Tracker"
         window.titleVisibility = .hidden
         window.titlebarAppearsTransparent = true                  // the page's own top bar is the title bar
@@ -234,16 +238,7 @@ final class Tracker: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuIt
         window.setFrameAutosaveName("main")
         window.makeFirstResponder(web)
         #if SELFTEST
-        // Someone may be at work on this Mac. So the window lies off the left edge of the screen but for a thin line, clicks go through that, and
-        // the app takes neither the keyboard nor a place in the Dock (LSUIElement, mac/build.sh). A page out of sight would draw no fades: hence
-        // the line, over everything, and no looking whether something covers it
-        web.setValue(false, forKey: "windowOcclusionDetectionEnabled")
-        let screen = NSScreen.screens.min { $0.frame.minX < $1.frame.minX }?.frame ?? .zero
-        window.setFrameOrigin(NSPoint(x: screen.minX + 2 - window.frame.width, y: screen.midY - window.frame.height / 2))
-        window.ignoresMouseEvents = true
-        window.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
-        window.level = .floating
-        window.orderFrontRegardless()
+        SelfTest.show(self)
         #else
         window.makeKeyAndOrderFront(nil)
         NSApp.activate(ignoringOtherApps: true)
