@@ -17,7 +17,7 @@ import { parts } from './ai/why.js';
 
 // Numbers that are not fitted to data are here, labelled estimated. Fitted ones come from ai_model.json.
 export const TUNING = {
-  candidates: 150,          // players each pick looks at (the best by board rank, plus the top 4 at each position)
+  candidates: 150,          // players each pick looks at (the best on the shared board, plus the top 4 at each position)
   perGroup: 4,
   // The day's draw decides between players this close to the first on a team's list, by round, in units of the draw (4: down to one fiftieth of
   // his odds). Whoever is further behind isn't in the talk: before this limit a team took the 35th on its own list now and then. None on day 3,
@@ -509,7 +509,7 @@ export function explainPick(state, k) {
   const out = [];
   const had = state.picks.slice(0, k).some(p => p.owner === team && p.player != null && state.P[p.player].group === P.group);
   if (!had && needOf(state.C, T, P.group, pick.round) > 0.4) out.push(`need at ${P.group}`);
-  if (state.shared[i] + state.own[team][i] > 0.8) out.push('graded him above the public board');
+  if (state.shared[i] + state.own[team][i] > 0.8) out.push(P.said ? 'graded him above the place you gave him' : 'graded him above the public board');
   if (P.athletic > 1) out.push('elite testing');
   if (P.sb) out.push('Senior Bowl');
   if ((T.gmPos[P.group] ?? 0) > 0.1) out.push(`this GM drafts ${P.group}s early`);

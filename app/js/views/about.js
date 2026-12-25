@@ -224,7 +224,7 @@ export function view(el, D) {
           <div class="ab-top">${(m.top100 ?? []).map(t => h`<div><span class="label">${t.year}</span>
             <p><b>${t.drafted}</b> of 100 were drafted</p><span class="t"><i style="width:${t.drafted}%"></i></span>
             <p><b>${t.top100}</b> went in the first 100 picks</p><span class="t"><i class="b" style="width:${t.top100}%"></i></span></div>`)}</div>
-          <p class="note">The model is a second opinion: a fifth of a player's place on the draft AI's board. The boards know more, most of all near the top.</p>
+          <p class="note">The model is a second opinion: a fifth of a player's Board rank. The boards know more, most of all near the top, so the AI teams start from them.</p>
         </div>
       </div>
     </section>

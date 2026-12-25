@@ -28,6 +28,13 @@ test('a career of one season is that season, and a missing number stays missing'
   assert.equal(two.v.deep_att, null);
 });
 
+test('a punt returner without a kick return and a long snapper have a career grade too', () => {
+  const ret = [['grade', 'Ret', 'Return grade', 1], ['kr', 'KR', 'Kick returns', 0], ['pr', 'PR', 'Punt returns', 0]], st = [['grade', 'ST', 'Grade', 1], ['kc', 'KC', 'Kick coverage', 0], ['pc', 'PC', 'Punt coverage', 0], ['kr', 'KR', 'Kick return', 0], ['pr', 'PR', 'Punt return', 0]];
+  const two = (g, cols, a, b) => together([{ id: 1, season: 2025, lg: 'fbs', team: 1, pos: 'WR', g: 9, v: a }, { id: 1, season: 2026, lg: 'fbs', team: 1, pos: 'WR', g: 9, v: b }], g, cols)[0].v.grade;
+  assert.equal(two('ret', ret, { grade: 60, kr: 0, pr: 10 }, { grade: 80, kr: null, pr: 30 }), 75);
+  assert.equal(two('st', st, { grade: 70, kc: 0, pc: 50, kr: 0, pr: 0 }, { grade: 90, kc: 0, pc: 50, kr: 0, pr: 0 }), 80);
+});
+
 test('which numbers are an average', () => {
   assert.deepEqual(cols.filter(c => isAverage('pass', c, cols)).map(c => c[0]), ['grade', 'adot', 'deep_grade']);
 });

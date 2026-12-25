@@ -114,7 +114,7 @@ export function playerFacts(q, opts = {}) {
   const modelGap = onBoard && !said && p.model_rank != null ? clip(Math.log(place / p.model_rank), -2.5, 2.5) : 0;
   return {
     group: p.group, gi: GROUPS.indexOf(p.group), rank, talent: -Math.log(rank),
-    offboard: onBoard ? null : offboard(p, listed, rank), guess: !onBoard && p.guess ? 1 : 0,
+    offboard: onBoard ? null : offboard(p, listed, rank), guess: !onBoard && p.guess ? 1 : 0, said: said ? 1 : 0,
     speed, athletic, hz, wz, size: (hz + wz) / 2,
     nocombine: opts.combineDone && p.combine_invite === false ? 1 : 0,
     senior: p.senior ? 1 : 0, p4: p.p4 ? 1 : 0, fcs: p.fcs ? 1 : 0,

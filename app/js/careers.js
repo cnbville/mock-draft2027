@@ -15,12 +15,13 @@ export const CAREER_START = {
   ret: { min: ['kr', 20], sort: 'kr_yds' }, st: { min: ['kc', 150], sort: 'grade' },
 };
 
-// The plays a rate or grade is about, by stat group. '': all the others of the group
+// The plays a rate or grade is about, by stat group. '': all the others of the group. Several are added up: a punt returner may have no kick
+// return at all, and a long snapper is never on the kickoff team
 const PLAYS = {
-  off: { '': 'snaps' }, pass: { '': 'db', adot: 'att', acc_pct: 'att', deep_grade: 'deep_att' }, rush: { '': 'att' },
+  off: { '': 'snaps' }, pass: { '': 'db', adot: 'att', acc_pct: 'att', btt_pct: 'att', deep_grade: 'deep_att' }, rush: { '': 'att' },
   rec: { '': 'routes', yac_rec: 'rec', adot: 'tgt', ct_pct: 'ct_tgt', rtg: 'tgt' }, block: { '': 'pb_snaps', rb_grade: 'rb_snaps', zone_grade: 'rb_snaps', gap_grade: 'rb_snaps' },
   def: { '': 'snaps', pr_grade: 'pr_snaps', win_pct: 'pr_snaps', prp: 'pr_snaps', tps_grade: 'pr_snaps', cov_grade: 'cov_snaps', ycs: 'cov_snaps', finc_pct: 'cov_snaps', man_grade: 'cov_snaps', zone_grade: 'cov_snaps' },
-  kick: { '': 'fga', ko_grade: 'ko' }, punt: { '': 'att' }, ret: { '': 'kr' }, st: { '': 'kc' },
+  kick: { '': ['fga', 'xpa'], ko_grade: 'ko' }, punt: { '': 'att' }, ret: { '': ['kr', 'pr'] }, st: { '': ['kc', 'pc', 'kr', 'pr'] },
 };
 const averages = new Map();
 export function isAverage(group, col, cols) {
@@ -29,7 +30,7 @@ export function isAverage(group, col, cols) {
 }
 
 export function together(rows, group, cols) {
-  const his = new Map(), keys = cols.map(c => c[0]), mean = cols.map(c => (isAverage(group, c, cols) ? PLAYS[group]?.[c[0]] ?? PLAYS[group]?.[''] : null));
+  const his = new Map(), keys = cols.map(c => c[0]), mean = cols.map(c => (isAverage(group, c, cols) ? [PLAYS[group]?.[c[0]] ?? PLAYS[group]?.['']].flat() : null));
   for (const r of rows) { const l = his.get(r.id); if (l) l.push(r); else his.set(r.id, [r]); }
   return [...his.values()].map(list => {
     const seasons = list.length < 2 ? list : list.sort((a, b) => b.season - a.season), last = seasons[0], one = { id: last.id, pos: last.pos, team: last.team, lg: last.lg, season: last.season, first: seasons.at(-1).season, seasons };
@@ -38,7 +39,7 @@ export function together(rows, group, cols) {
     keys.forEach((k, i) => {
       if (!mean[i]) { v[k] = sum[i]; return; }
       let total = 0, plays = 0;
-      for (const r of seasons) { const n = r.v[mean[i]]; if (r.v[k] != null && n > 0) { total += r.v[k] * n; plays += n; } }
+      for (const r of seasons) { const n = mean[i].reduce((a, m) => a + (r.v[m] ?? 0), 0); if (r.v[k] != null && n > 0) { total += r.v[k] * n; plays += n; } }
       v[k] = plays ? total / plays : null;
     });
     return { ...one, g: seasons.reduce((a, r) => a + (r.g ?? 0), 0), v };

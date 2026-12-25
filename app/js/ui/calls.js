@@ -43,7 +43,7 @@ export function enterChoice(box, p) {
 export function placeChoice(box, p) {
   const boards = p.consensus_rank ? `The public boards say No. ${p.consensus_rank}.` : 'He is on no public board.';
   box.innerHTML = String(h`<p><b>${p.league ? `Your call: the league has him around No. ${p.league}` : 'Does the league see him differently?'}</b><span>${p.league ? `${date(p.leagueOn)}. ${boards} ${FOLLOWS}` : `${boards} Write down another place, and your mock drafts and simulations start him there.`}</span></p>
-    <span class="cl-place"><label for="clPlace">No.</label><input class="input" id="clPlace" type="number" min="1" max="${LAST_PLACE}" step="1" inputmode="numeric" value="${p.league ?? ''}" placeholder="${p.consensus_rank ?? p.board_rank}" aria-label="His place in the eyes of the league">${p.league ? h`<button type="button" class="btn small ghost" data-noplace>As the boards say</button>` : ''}</span>`);
+    <span class="cl-place"><label for="clPlace">No.</label><input class="input" id="clPlace" type="number" min="1" max="${LAST_PLACE}" step="1" inputmode="numeric" value="${p.league ?? ''}" placeholder="${p.consensus_rank ?? p.board_rank}" aria-label="His place in the eyes of the league">${p.league ? h`<button type="button" class="btn small ghost" data-noplace>${p.consensus_rank ? 'As the boards say' : 'Take it back'}</button>` : ''}</span>`);
   box.querySelector('input').onchange = e => { const no = +e.target.value; if (no !== (p.league ?? 0)) sayPlace(p.id, no > 0 ? no : 0); };
   const back = box.querySelector('[data-noplace]');
   if (back) back.onclick = () => sayPlace(p.id, 0);

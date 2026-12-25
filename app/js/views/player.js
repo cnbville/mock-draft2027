@@ -298,7 +298,7 @@ function ranks(p, D) {
       { value: pct(p.p_taken), label: 'Drafted if he declares', note: 'By the boards and the model', src: 'computed' },
       { value: entersText(p), label: 'Declares for 2027', note: p.decision ? reported(p.decision) : canStay(p) ? 'From who came back in past years' : 'No college season left', src: !p.decision ? 'estimated' : p.decision.yours ? '' : 'published' },
       { value: pct(declared), label: 'Drafted in 2027', note: 'Declares, then drafted', src: 'computed' },
-      { value: p.league ?? p.board_rank, label: "Draft AI's board", note: p.league ? `Your call. Without it he starts at No. ${p.board_rank}` : `Where the mock draft AI starts him: ${p.consensus_rank ? '80% consensus, 20% model' : 'behind everybody on the public boards, in the order of the model'}`, src: p.league ? '' : 'estimated' },
+      { value: p.board_rank, label: 'Board rank', note: p.consensus_rank ? '80% consensus, 20% model' : 'Behind everybody on the public boards, in the order of the model', src: 'estimated' },
     ])}
     ${p.decision || canStay(p) ? h`<div class="cl-row" id="plCall"></div>` : ''}
     <div class="cl-row" id="plPlace"></div>`;
@@ -310,7 +310,7 @@ function projection(p, D) {
   const sim = sims?.summary?.[D.index.get(p.id)];
   const proj = Math.max(1, Math.round(sim?.p50 ?? p.consensus_rank ?? p.board_rank));
   const used = sim?.p50 != null ? `the middle of his range in ${num(sims.n)} simulated drafts`
-    : p.consensus_rank ? 'his consensus rank' : "his place on the draft AI's board";
+    : p.consensus_rank ? 'his consensus rank' : 'his Board rank';
   const rows = D.hit_rates.by_group?.[p.group] ?? D.hit_rates.bands;
   const band = rows.find(b => proj >= b.lo && proj <= b.hi) ?? rows[rows.length - 1];
   return h`

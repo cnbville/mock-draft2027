@@ -4,7 +4,7 @@ import { features, SLOT_ROUND, slotOf, QB_THIRD } from './model.js';
 
 // key, name, what it is. The last three are drawn at random, the others are the same in every draft.
 export const PARTS = [
-  ['board', 'Boards', 'His place on the public boards. The biggest part. The first player on the boards has 0, everyone else is below that.'],
+  ['board', 'Boards', 'His place on the public boards, or the one you gave him on his page. The biggest part. The first player on the boards has 0, everyone else is below that.'],
   ['model', 'Draft model', 'What his rank in the draft model changes, next to the boards. The sign was fitted on real drafts, so it can be a plus for a player the model likes less.'],
   ['offboard', 'Not on a board', 'What it costs him that no public board lists him, or only after the first 300 players of this draft.'],
   ['position', 'Position', 'How early teams take his position in this round, from real drafts.'],

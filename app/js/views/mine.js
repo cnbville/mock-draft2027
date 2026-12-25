@@ -380,7 +380,7 @@ function item(p, i, me) {
   const avg = gradeAvg(p.id);
   const note = String(me.notes[p.id] ?? '').trim();
   const dTxt = d > 0 ? `+${d}` : d < 0 ? `−${-d}` : '0';
-  const dHelp = d > 0 ? `You rank him ${d} higher than the ${p.consensus_rank ? 'consensus' : "draft AI's board"}` : d < 0 ? `You rank him ${-d} lower than the ${p.consensus_rank ? 'consensus' : "draft AI's board"}` : 'Same as the consensus';
+  const than = p.consensus_rank ? 'the consensus' : 'his Board rank', dHelp = d ? `You rank him ${Math.abs(d)} ${d > 0 ? 'higher' : 'lower'} than ${than}` : `Same as ${than}`;
   return h`<li class="mine-item" data-id="${p.id}">
     ${tier ? h`<div class="mine-tier"><span class="mine-tier-line" aria-hidden="true"></span><input class="mine-tier-in" value="${tier}" aria-label="Name of the tier that starts with ${p.name}" maxlength="40"><button class="icon-btn clear mine-tier-x" type="button" aria-label="Remove the tier break above ${p.name}">${icon('close')}</button></div>` : ''}
     <div class="mine-row" style="${playerStyle(p)}">

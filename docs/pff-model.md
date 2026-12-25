@@ -92,7 +92,7 @@ python3 tracker/train_model.py $PFF --out /tmp/x.json --october <folder>   # onl
 The `--ai` command also prints `DECLARE` and `DEEP`. Copy all four into `tracker/draft_model.py`. `DEEP` comes from `build/drafts`, so run `draft_inputs.py` before it. Start a new `data/decisions-<year>.csv`.
 
 ## Known gaps
-- A star who was hurt all season ranks low in the model: it sees few snaps. The public boards carry 80% of the draft AI's board for that reason.
+- A star who was hurt all season ranks low in the model: it sees few snaps. For that reason the public boards make up 80% of the Board rank, and the AI teams start from them alone.
 - No birth dates, injuries, medicals or interviews.
 - The public boards are from December. Places behind the last name on them are this app's own.
 - The first tests of the chance to declare on the new rule come in January, when the real list is out.

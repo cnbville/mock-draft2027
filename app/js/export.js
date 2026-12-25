@@ -24,7 +24,7 @@ const COL = {
   id: { label: 'PFF player id', width: 11, type: 0, means: 'PFF\'s number for this player. It is the same in college and the NFL, so it can match this list with another one.' },
 };
 const PFR = 'Published by Pro Football Reference';
-const BOARD = { label: '2027 board', width: 8, type: 0, means: 'His place on the board that the mock draft\'s computer teams start from: 80% public boards and 20% draft model. Empty when he is not in the 2027 class.', src: 'Estimated' };
+const BOARD = { label: '2027 board', width: 8, type: 0, means: 'His Board rank in this app: 80% public boards and 20% draft model. Empty when he is not in the 2027 class.', src: 'Estimated' };
 const DRAFT = { year: { label: 'Draft', width: 8, type: 0 }, round: { label: 'Round', width: 8, type: 0 }, no: { label: 'Pick', width: 8, type: 0, means: 'The overall number of the pick. Empty for a pick in the supplemental draft.', src: PFR },
   team: { label: 'Drafted by', width: 23 } };
 const statCol = (group, c) => ({ label: c[2], width: 12.5, type: c[3], key: `${group}.${c[0]}` });
