@@ -1,14 +1,14 @@
 // Players (#players): search every player in the user's PFF files, search by stats, and follow players week to week.
-// Tabs: #players (names), #players/stats, #players/drafts, #players/following. #compare (views/compare.js) shares the row of tabs.
+// Tabs: #players (names), #players/stats, #players/latest, #players/drafts, #players/following. #compare (views/compare.js) shares the row of tabs.
 import { h, on, icon } from '../ui/dom.js';
 import { seg, empty, src } from '../ui/parts.js';
 import { int, dateLong, date, plural, dash } from '../ui/fmt.js';
 import { loadTracker, search, near, leaders, applyFilters, sortRows, history, seasonsOf, mainGroup, posLabel, weekLabel, result,
-  whereTest, conferences, confOf, confLabel, statOf, LEVELS, LGS, POS_LIST, START, lowGood } from '../tracker.js';
+  singleGames, latest, whereTest, conferences, confOf, confLabel, statOf, LEVELS, LGS, POS_LIST, START, GAME_START, lowGood } from '../tracker.js';
 import { isCount } from '../compare.js';
-import { mark, homeOf, head, span, levelText, cell, teamOf } from '../ui/tracker-parts.js';
+import { mark, homeOf, head, span, levelText, cell, teamOf, didLine } from '../ui/tracker-parts.js';
 import { cmpBtn, initCompareBar } from '../ui/compare-bar.js';
-import { playersFile, statsFile, draftsFile, fileName } from '../export.js';
+import { playersFile, statsFile, gamesFile, latestFile, draftsFile, fileName } from '../export.js';
 import { loadDrafts, collegeGrades, fits, pickText, DRAFTED } from '../past-drafts.js';
 import { logo, teamArt } from '../ui/art.js';
 import { exportBtn, save } from '../ui/export.js';
@@ -18,12 +18,13 @@ import { tracker } from '../platform.js';
 
 const PAGE = 60;
 const state = { q: '', list: '', pos: '', level: 'college', season: '', school: '', conf: '', drafted: '', order: 'board',
-  group: 'rec', slist: '', lgs: 'fbs', years: '', spos: '', sschool: '', sconf: '', sdrafted: '', conds: null, sort: null, dir: -1, per: false,
+  group: 'rec', slist: '', lgs: 'fbs', years: '', spos: '', sschool: '', sconf: '', sdrafted: '', week: '', conds: null, sort: null, dir: -1, unit: 'all', other: null,
+  llist: 'class', llgs: 'college', lweek: '', lpos: '', lsort: 'grade',
   dyear: '', dround: '', dpos: '', dteam: '', dcollege: '', dsort: 'no', ddir: 1 };
 // The filters live as long as the tab, so a reload keeps them
 try { Object.assign(state, JSON.parse(sessionStorage.getItem('md27.players') ?? '{}')); } catch (e) { /* private window */ }
 const keep = () => { try { sessionStorage.setItem('md27.players', JSON.stringify(state)); } catch (e) { /* private window */ } };
-const TABS = [['names', 'Find a player'], ['stats', 'Search by stats'], ['drafts', 'Past drafts'], ['compare', 'Side by side'], ['following', 'Following']];
+const TABS = [['names', 'Find a player'], ['stats', 'Search by stats'], ['latest', 'Latest games'], ['drafts', 'Past drafts'], ['compare', 'Side by side'], ['following', 'Following']];
 const HREF = { names: '#players', compare: '#compare' };
 export const tabs = active => seg(TABS.map(([value, label]) => ({ value, label: value === 'following' ? `${label} (${store.get().follow.length})` : label })), active,
   v => { location.hash = HREF[v] ?? `#players/${v}`; }, 'Ways to look');
@@ -55,6 +56,7 @@ function boardOf(T, D) {
   return { at, on };
 }
 const facts = list => list.filter(([, v]) => v);
+const days = (a, b) => (a === b ? date(a) : a.slice(0, 7) === b.slice(0, 7) ? `${date(a)}-${+b.slice(8, 10)}` : `${date(a)} to ${date(b)}`);
 const drafted = past => past && (p => { const k = past.of(p); return k === 'none' ? [null, null, 'Undrafted'] : k ? [k.round, k.no || null, teamArt(k.team).name] : [null, null, null]; });
 // The next visit to Find a player looks for this name among everybody
 export const openNames = q => { Object.assign(state, { q, list: '', pos: '', level: '', season: '', school: '', conf: '', drafted: '' }); keep(); };
@@ -86,7 +88,7 @@ export function view(el, D, arg) {
   Promise.all([loadTracker(), loadDrafts()]).then(([T, past]) => {
     if (!live) return;
     if (!T) { el.innerHTML = String(noData()); return; }
-    const tab = ['stats', 'drafts', 'following'].includes(arg) ? arg : 'names';
+    const tab = ['stats', 'latest', 'drafts', 'following'].includes(arg) ? arg : 'names';
     const newest = T.meta.seasons.reduce((a, s) => (s.through > a ? s.through : a), '');
     const college = T.index.filter(p => p.fbs.length || p.fcs.length).length;
     const ys = lg => T.meta.seasons.filter(s => lg.includes(s.lg)).map(s => s.season);
@@ -98,7 +100,7 @@ export function view(el, D, arg) {
     el.querySelector('.tk-tabs').append(tabs(tab));
     initCompareBar(T);
     const body = el.querySelector('.tk-body');
-    off.push(({ names, stats, drafts, following })[tab](body, T, () => live, past, boardOf(T, D)) ?? (() => {}));
+    off.push(({ names, stats, latest: games, drafts, following })[tab](body, T, () => live, past, boardOf(T, D)) ?? (() => {}));
   });
   return () => { live = false; off.forEach(f => f()); };
 }
@@ -161,25 +163,46 @@ function names(el, T, alive, past, board) {
 // ---------- stats ----------
 function stats(el, T, alive, past, board) {
   const yearsFor = () => [...new Set(T.meta.seasons.filter(s => LGS[state.lgs].includes(s.lg)).map(s => s.season))].sort((a, b) => b - a);
-  const reset = () => { const s = START[state.group]; state.conds = [{ key: s.min[0], op: 'min', value: s.min[1] }]; state.sort = s.sort; state.dir = lowGood(state.group, s.sort) ? 1 : -1; };
+  const single = () => state.unit === 'game';
+  const reset = () => { const s = (single() ? GAME_START : START)[state.group]; state.conds = [{ key: s.min[0], op: 'min', value: s.min[1] }]; state.sort = s.sort; state.dir = lowGood(state.group, s.sort) ? 1 : -1; };
   if (!state.conds) reset();
   if (state.years === '') state.years = String(yearsFor()[0]);
   el.innerHTML = String(h`<div class="surface tk-filters"></div><div class="surface tk-conds"></div>${bar(h`<div data-per></div>`)}<div class="tbl tk-table"></div>`);
   const [filters, conds, top, table] = el.children, count = top.firstElementChild, out = top.lastElementChild;
-  top.querySelector('[data-per]').append(seg([{ value: 'all', label: 'Totals' }, { value: 'per', label: 'Per game' }], state.per ? 'per' : 'all', v => { state.per = v === 'per'; draw(); }, 'Totals or per game'));
+  // Single games have their own stat filters and order: a season's 300 snaps say nothing about one game
+  top.querySelector('[data-per]').append(seg([{ value: 'all', label: 'Totals' }, { value: 'per', label: 'Per game' }, { value: 'game', label: 'Single games' }], state.unit, v => {
+    const was = single(), now = { conds: state.conds, sort: state.sort, dir: state.dir };
+    state.unit = v;
+    if (was === single()) { draw(); return; }
+    if (single() && !GAME_START[state.group]) { state.group = 'def'; state.other = null; }
+    Object.assign(state, state.other ?? { conds: null }, { other: now });
+    if (!state.conds) reset();
+    drawFilters(); drawConds(); load();
+  }, 'Season totals, per game or single games'));
   const offs = [];
   let rows = [], hits = [], shown = PAGE, run = 0, timer = null;
-  const cols = () => T.meta.groups[state.group].cols, counts = k => isCount(cols().find(c => c[0] === k)), per = k => state.per && counts(k);
+  const cols = () => { const { cols: all, game } = T.meta.groups[state.group]; return single() ? game.map(k => all.find(c => c[0] === k)) : all; };
+  const counts = k => !single() && isCount(cols().find(c => c[0] === k)), per = k => state.unit === 'per' && counts(k);
   const season = () => (state.years === 'all' ? '' : state.years);
+  const picked = () => T.meta.seasons.filter(s => LGS[state.lgs].includes(s.lg) && (state.years === 'all' || s.season === +state.years));
+  // The weeks of the seasons chosen, the newest first, with their days once the games are there
+  const weekOptions = () => {
+    const weeks = [...new Set(picked().flatMap(s => s.weeks))].sort((a, b) => b - a), on = new Map();
+    if (state.years !== 'all') for (const r of rows) if (r.day) { const d = on.get(r.w) ?? [r.day, r.day]; on.set(r.w, [r.day < d[0] ? r.day : d[0], r.day > d[1] ? r.day : d[1]]); }
+    if (!weeks.includes(+state.week)) state.week = '';
+    const said = w => { const d = on.get(w); return !d ? '' : `, ${days(...d)}`; };
+    return h`${option('', 'Every week', state.week)}${weeks.map(w => option(w, `${weekLabel(state.lgs, w)}${said(w)}`, state.week))}`;
+  };
   const yearOptions = () => {
     const ys = yearsFor();
     if (state.years !== 'all' && !ys.includes(+state.years)) state.years = String(ys[0]);
     return h`${ys.map(y => option(y, y, state.years))}${option('all', `Every season (${ys.at(-1)}-${ys[0]})`, state.years)}`;
   };
   const drawFilters = () => {
-    filters.innerHTML = String(h`${listField('slist')}<label><span class="label">Stats</span><select class="select" data-k="group">${Object.entries(T.meta.groups).map(([k, g]) => option(k, g.label, state.group))}</select></label>
+    filters.innerHTML = String(h`${listField('slist')}<label><span class="label">Stats</span><select class="select" data-k="group">${Object.entries(T.meta.groups).filter(([, g]) => !single() || g.game.length).map(([k, g]) => option(k, g.label, state.group))}</select></label>
       <label><span class="label">Level</span><select class="select" data-k="lgs">${[['fbs', 'FBS'], ['fcs', 'FCS'], ['college', 'All college'], ['nfl', 'NFL']].map(([v, l]) => option(v, l, state.lgs))}</select></label>
       <label><span class="label">Season</span><select class="select" data-k="years">${yearOptions()}</select></label>
+      ${single() ? h`<label><span class="label">Week</span><select class="select" data-k="week">${weekOptions()}</select></label>` : ''}
       <label><span class="label">Position</span><select class="select" data-k="spos">${option('', 'All', state.spos)}${POS_LIST.map(p => option(p, posLabel(p), state.spos))}</select></label>
       ${teamField('sschool')}${confField(T, state.lgs, season(), 'sconf')}${past ? draftField('sdrafted') : ''}`);
   };
@@ -195,45 +218,48 @@ function stats(el, T, alive, past, board) {
   const draw = () => {
     keep();
     const there = whereTest(T.meta.teams, { school: state.sschool, conf: state.sconf }), want = past && state.sdrafted, only = board.on(state.slist);
-    const pool = there || want || only ? rows.filter(r => (!only || only.has(r.id)) && (!there || there(r.lg, r.team, r.season)) && (!want || (T.byId.has(r.id) && fits(past.of(T.byId.get(r.id)), want)))) : rows;
-    hits = sortRows(applyFilters(pool, state.conds, state.spos), state.sort, state.dir, per(state.sort));
+    const week = single() && +state.week, best = GAME_START[state.group]?.sort;
+    const pool = there || want || only || week ? rows.filter(r => (!week || r.w === week) && (!only || only.has(r.id)) && (!there || there(r.lg, r.team, r.season)) && (!want || (T.byId.has(r.id) && fits(past.of(T.byId.get(r.id)), want)))) : rows;
+    const pass = applyFilters(pool, state.conds, state.spos);
+    hits = sortRows(single() && best !== state.sort ? sortRows(pass, best) : pass, state.sort, state.dir, per(state.sort));      // three sacks each: the better grade first
     out.disabled = !hits.length;
-    count.textContent = `${plural(hits.length, 'player season')}. Click a column to sort by it.`;
-    table.innerHTML = String(hits.length ? h`<table><thead><tr><th class="l">Player</th><th>Season</th><th>G</th>${cols().map(([k, s, n]) =>
+    count.textContent = `${plural(hits.length, single() ? 'single game' : 'player season')}. Click a column to sort by it.`;
+    table.innerHTML = String(hits.length ? h`<table><thead><tr><th class="l">Player</th>${single() ? h`<th class="l">Game</th>` : h`<th>Season</th><th>G</th>`}${cols().map(([k, s, n]) =>
       h`<th data-tip="${state.group}.${k}" data-tip-name="${n}${per(k) ? ' per game' : ''}" aria-sort="${k === state.sort ? (state.dir < 0 ? 'descending' : 'ascending') : 'none'}"><button type="button" data-sort="${k}">${s}${k === state.sort ? (state.dir < 0 ? ' ▼' : ' ▲') : ''}</button></th>`)}</tr></thead><tbody>
       ${hits.slice(0, shown).map((r, i) => {
         const p = T.byId.get(r.id), t = teamOf(T, r.lg, r.team), conf = r.lg === 'nfl' ? '' : confLabel(confOf(t, r.season)?.[1]), k = p && past?.of(p), no = board.at(r.id);
         return h`<tr><td class="l"><div class="tk-pick"><a class="tk-who" href="#history/${r.id}"><i>${i + 1}</i>${mark(T, r.lg, r.team, 28)}<span><b>${p?.name ?? 'Unknown'}</b><small>${posLabel(r.pos)} · ${t?.name ?? ''}${conf ? ` · ${conf}` : ''}${k?.year ? h` · ${slot(k)}` : no ? h` · <span title="His place on the 2027 board">2027: No. ${no}</span>` : ''}</small></span></a>${cmpBtn(r.id, `${p?.name ?? 'Unknown'}, ${r.season}`, { s: `${r.lg}${r.season}`, small: true })}</div></td>
-          <td>${r.season}</td><td>${r.g}</td>${cols().map(([k, , , d]) => h`<td class="${k === state.sort ? 'on' : ''}">${cell(k, statOf(r, k, per(k)), per(k) ? 1 : d)}</td>`)}</tr>`;
+          ${single() ? h`<td class="l tk-game"><b>${result(r.us, r.them)}</b> ${r.opp ? `${r.home ? 'vs' : 'at'} ${teamOf(T, r.lg, r.opp)?.name ?? 'Unknown'}` : ''}<small>${r.day ? `${date(r.day)}, ${r.day.slice(0, 4)}` : `${r.season}, ${weekLabel(r.lg, r.w)}`}</small></td>` : h`<td>${r.season}</td><td>${r.g}</td>`}${cols().map(([k, , , d]) => h`<td class="${k === state.sort ? 'on' : ''}">${cell(k, statOf(r, k, per(k)), per(k) ? 1 : d)}</td>`)}</tr>`;
       })}</tbody></table>${hits.length > shown ? h`<button type="button" class="btn small ghost tk-more" data-more>Show more</button>` : ''}`
-      : empty({ title: 'No player season matches', text: 'Loosen a stat filter or pick another season.', iconName: 'search' }));
+      : empty(single() ? { title: 'No game matches', text: 'Loosen a stat filter, or pick another week or season.', iconName: 'search' } : { title: 'No player season matches', text: 'Loosen a stat filter or pick another season.', iconName: 'search' }));
   };
   const load = async () => {
     const my = ++run;
+    clearTimeout(timer);
     count.textContent = 'Loading…'; out.disabled = true;
-    const picks = T.meta.seasons.filter(s => LGS[state.lgs].includes(s.lg) && (state.years === 'all' || s.season === +state.years));
     try {
-      const got = await leaders(T, state.group, picks);
+      const got = await (single() ? singleGames : leaders)(T, state.group, picked());
       if (my !== run || !alive()) return;
       rows = got; shown = PAGE;
+      if (single()) refresh('week', weekOptions());
       draw();
     } catch (e) { if (my === run && alive()) count.textContent = `${e.message}. Open the tracker again to rebuild it.`; }
   };
   const about = () => {
     const name = k => cols().find(c => c[0] === k)[2];
-    return facts([['Stats', T.meta.groups[state.group].label], ['Players', state.slist && LISTS.find(([v]) => v === state.slist)[1]], ['Numbers', state.per && 'Counting stats per game (computed), rates and grades as they are'], ['Level', filters.querySelector('[data-k="lgs"]').selectedOptions[0].textContent], ['Season', filters.querySelector('[data-k="years"]').selectedOptions[0].textContent],
+    return facts([['Stats', T.meta.groups[state.group].label], ['Players', state.slist && LISTS.find(([v]) => v === state.slist)[1]], ['Numbers', state.unit === 'per' ? 'Counting stats per game (computed), rates and grades as they are' : single() && 'Single games'], ['Level', filters.querySelector('[data-k="lgs"]').selectedOptions[0].textContent], ['Season', filters.querySelector('[data-k="years"]').selectedOptions[0].textContent], ['Week', single() && state.week && filters.querySelector('[data-k="week"]').selectedOptions[0].textContent],
       ['Position', posLabel(state.spos)], ['Team', state.sschool], ['Conference', confLabel(state.sconf)], ['Drafted', state.sdrafted && DRAFTED.find(([v]) => v === state.sdrafted)[1]], ['Stat filters', state.conds.filter(c => c.value !== '').map(c => `${name(c.key)}${c.per ? ' per game' : ''} ${c.op === 'max' ? 'at most' : 'at least'} ${c.value}`).join('; ')],
       ['Sorted by', `${name(state.sort)}${per(state.sort) ? ' per game' : ''}, ${state.dir > 0 ? 'lowest' : 'highest'} first`]]);
   };
   offs.push(on(filters, 'input', '[data-k]', (e, x) => {
     const k = x.dataset.k;
     state[k] = x.value;
-    if (k === 'group') { reset(); drawConds(); }
+    if (k === 'group') { state.other = null; reset(); drawConds(); }
     if (k === 'lgs') refresh('years', yearOptions());
     if (k === 'lgs' || k === 'years') refresh('sconf', confOptions(T, state.lgs, season(), 'sconf'));
     if (['group', 'lgs', 'years'].includes(k)) load(); else { shown = PAGE; clearTimeout(timer); timer = setTimeout(draw, 90); }
-  }), on(top, 'click', '[data-export]', () => save(fileName(T.meta.groups[state.group].label, state.slist && LISTS.find(([v]) => v === state.slist)[1], state.per && 'per game', state.lgs, state.years === 'all' ? 'all seasons' : state.years, posLabel(state.spos), state.sschool, confLabel(state.sconf)),
-    statsFile(T, state.group, hits, about(), { at: board.at, per: state.per }), plural(hits.length, 'player season'))), on(conds, 'input', '[data-c]', (e, x) => {
+  }), on(top, 'click', '[data-export]', () => save(fileName(T.meta.groups[state.group].label, state.slist && LISTS.find(([v]) => v === state.slist)[1], state.unit === 'per' ? 'per game' : single() && 'single games', state.lgs, state.years === 'all' ? 'all seasons' : state.years, single() && state.week && `week ${state.week}`, posLabel(state.spos), state.sschool, confLabel(state.sconf)),
+    (single() ? gamesFile : statsFile)(T, state.group, hits, about(), { at: board.at, per: state.unit === 'per' }), plural(hits.length, single() ? 'single game' : 'player season'))), on(conds, 'input', '[data-c]', (e, x) => {
     const c = state.conds[+x.dataset.c], f = x.dataset.f;
     c[f] = f === 'per' ? !!x.value : x.value;
     if (f === 'key') { if (!counts(c.key)) c.per = false; drawConds(); conds.querySelector(`[data-c="${x.dataset.c}"][data-f="key"]`).focus(); }      // only a counting stat has "per game"
@@ -247,6 +273,61 @@ function stats(el, T, alive, past, board) {
   }), on(table, 'click', '[data-more]', () => { shown += PAGE; draw(); }));
   drawFilters(); drawConds(); load();
   return () => { run++; clearTimeout(timer); offs.forEach(f => f()); };
+}
+
+// ---------- latest games ----------
+const ENOUGH = 20;       // snaps before a game's grade says much
+const SORTS = [['grade', 'Best grade'], ['up', 'Above his season'], ['down', 'Below his season'], ['board', '2027 board'], ['snaps', 'Snaps']];
+function games(el, T, alive, past, board) {
+  const pick = (key, label, opts, tip = '') => h`<label><span class="label" ${tip ? h`data-tip="${tip}"` : ''}>${label}</span><select class="select" data-k="${key}">${opts.map(([v, l]) => option(v, l, state[key]))}</select></label>`;
+  el.innerHTML = String(h`<div class="surface tk-filters">${pick('llist', 'Show', LISTS)}${pick('llgs', 'Level', [['college', 'College'], ['fbs', 'FBS'], ['fcs', 'FCS'], ['nfl', 'NFL']])}
+      <label><span class="label">Games</span><select class="select" data-k="lweek"></select></label>
+      ${pick('lpos', 'Position', [['', 'All'], ...POS_LIST.map(p => [p, posLabel(p)])])}${pick('lsort', 'Order', SORTS)}</div>${bar()}<div class="tk-list"></div>
+      <p class="note">${src('published', 'Grades and stats: PFF, from your files')} ${src('computed', `Against his season: this game's grade minus his season grade. Players with fewer than ${ENOUGH} snaps come last`)}</p>`);
+  const [, top, list] = el.children, count = top.firstElementChild, out = top.lastElementChild, when = el.querySelector('[data-k="lweek"]');
+  let got = null, hits = [], shown = PAGE, run = 0;
+  const diff = r => (r.grade == null || r.usual == null ? null : Math.round((r.grade - r.usual) * 10) / 10), enough = r => r.snaps == null || r.snaps >= ENOUGH;
+  const by = { grade: r => r.grade, up: diff, down: r => (diff(r) == null ? null : -diff(r)), board: r => (board.at(r.id) ? -board.at(r.id) : null), snaps: r => r.snaps };
+  const said = w => (w.week ? weekLabel(state.llgs, w.week) : days(w.from, w.to));
+  const draw = () => {
+    keep();
+    if (!got) return;
+    const only = board.on(state.llist), val = by[state.lsort];
+    hits = got.rows.filter(r => (!only || only.has(r.id)) && (!state.lpos || r.pos === state.lpos) && T.byId.has(r.id))
+      .sort((a, b) => enough(b) - enough(a) || (val(b) ?? -1e4) - (val(a) ?? -1e4) || (b.grade ?? -1) - (a.grade ?? -1));
+    out.disabled = !hits.length;
+    const who = state.llist === 'class' ? ' of the 2027 class' : state.llist === 'mine' ? ' on My Board' : state.llist === 'follow' ? ' you follow' : '';
+    count.textContent = got.week ? `${plural(hits.length, 'player')}${who} played. Games: ${said(got.week)}.` : 'No games by week in your PFF files.';
+    list.innerHTML = String(hits.length ? h`${hits.slice(0, shown).map((r, i) => {
+      const p = T.byId.get(r.id), no = board.at(r.id), d = diff(r);
+      return h`<div class="tk-row tk-played"><a href="#history/${r.id}">${mark(T, r.lg, r.team, 38)}<span class="tk-name"><b>${p.name}</b><small>${posLabel(r.pos)} · ${teamOf(T, r.lg, r.team)?.name ?? ''}${no ? ` · 2027: No. ${no}` : ''}</small></span>
+        <span class="tk-last"><small>${r.opp ? h`<b>${result(r.us, r.them)}</b> ${r.home ? 'vs' : 'at'} ${teamOf(T, r.lg, r.opp)?.name ?? 'unknown'}, ` : ''}${r.day ? date(r.day) : ''}${r.snaps == null ? '' : ` · ${plural(r.snaps, 'snap')}`}</small>
+          ${didLine(T, r.group, r.pos, k => r.v[k], r.group === r.side ? 'grade' : '')}</span>
+        <span class="tk-c" data-tip="${r.side ?? 'off'}.grade"><small>Game grade</small><b class="tk-big">${cell('grade', r.grade, 1)}</b></span>
+        <span class="tk-c" data-tip="game against season"><small>Season ${r.usual == null ? '' : r.usual.toFixed(1)}</small>${d == null ? h`<span class="nil">${dash}</span>` : h`<span class="${d >= 5 ? 'g-hi' : d <= -5 ? 'g-lo' : ''}">${d > 0 ? '+' : d < 0 ? '−' : ''}${Math.abs(d).toFixed(1)}</span>`}</span></a>
+        <span class="tk-acts">${followBtn(r.id, p.name)}</span></div>`;
+    })}${hits.length > shown ? h`<button type="button" class="btn small ghost tk-more" data-more>Show more</button>` : ''}`
+      : empty(['mine', 'follow'].includes(state.llist) && !only.size ? { title: state.llist === 'mine' ? 'My Board is empty' : 'You follow no one yet', text: state.llist === 'mine' ? 'Press the star on any player of the 2027 class.' : 'Press Follow on any player.', iconName: 'star' }
+        : { title: 'Nobody played', text: 'Pick other games, or show everybody.', iconName: 'search' }));
+  };
+  const load = async () => {
+    const my = ++run;
+    count.textContent = 'Loading…'; out.disabled = true;
+    try {
+      const x = await latest(T, LGS[state.llgs], state.lweek);
+      if (my !== run || !alive()) return;
+      got = x; shown = PAGE; state.lweek = x.week && x.week !== x.weeks[0] ? x.week.id : '';
+      when.innerHTML = String(h`${x.weeks.map((w, i) => option(i ? w.id : '', `${said(w)}${i ? '' : ' (newest)'}`, state.lweek))}`);
+      draw();
+    } catch (e) { if (my === run && alive()) count.textContent = `${e.message}. Open the tracker again to rebuild it.`; }
+  };
+  const label = (opts, v) => opts.find(([x]) => x === v)[1];
+  const about = () => facts([['Players', label(LISTS, state.llist)], ['Games', got.week && `${said(got.week)}${got.week.to ? `, ${got.week.to.slice(0, 4)}` : ''}`], ['Position', posLabel(state.lpos)], ['Order', label(SORTS, state.lsort)]]);
+  const offs = [on(el, 'input', '[data-k]', (e, x) => { state[x.dataset.k] = x.value; if (x.dataset.k === 'llgs') state.lweek = ''; if (['llgs', 'lweek'].includes(x.dataset.k)) load(); else { shown = PAGE; draw(); } }),
+    on(el, 'click', '[data-more]', () => { shown += PAGE; draw(); }), wireFollow(el, T),
+    on(el, 'click', '[data-export]', () => save(fileName('games', got.week.id, state.llist && label(LISTS, state.llist), posLabel(state.lpos)), latestFile(T, hits, about(), { at: board.at, diff }), plural(hits.length, 'player')))];
+  load();
+  return () => { run++; offs.forEach(f => f()); };
 }
 
 // ---------- past drafts ----------
@@ -336,8 +417,7 @@ function following(el, T, alive, past) {
 
 function lastGame(T, p, s, g) {
   const [w, , opp, home, day, us, them, st] = g;
-  const grp = st[mainGroup(p.pos)] ? mainGroup(p.pos) : Object.keys(st).find(k => k !== 'off') ?? Object.keys(st)[0];
-  const spec = T.meta.groups[grp], cols = spec.game.map(k => spec.cols.find(c => c[0] === k));
+  const grp = st[mainGroup(p.pos)] ? mainGroup(p.pos) : Object.keys(st).find(k => k !== 'off') ?? Object.keys(st)[0], { game } = T.meta.groups[grp];
   return h`<small>${s.season} season, ${day ? date(day) : weekLabel(s.lg, w)} · ${home ? 'vs' : 'at'} ${teamOf(T, s.lg, opp)?.name ?? 'unknown'} · ${result(us, them)}</small>
-    <span class="tk-mini">${cols.map((c, i) => [c, st[grp][i]]).filter(([, v]) => v != null).slice(0, 7).map(([c, v]) => h`<span data-tip="${grp}.${c[0]}" data-tip-name="${c[2]}"><small>${c[1]}</small>${cell(c[0], v, c[3])}</span>`)}</span>`;
+    ${didLine(T, grp, p.pos, k => st[grp][game.indexOf(k)])}`;
 }

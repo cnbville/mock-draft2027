@@ -1,7 +1,7 @@
 // What goes into the Excel files of the player tracker: every row of a list, not only the rows on screen, and a sheet that says
 // what each column means and where it comes from. Pure (tests/export.test.js); ui/export.js has the button and saves the file.
 //
-//   playersFile(T, list, facts, drafted, at) / statsFile(T, group, rows, facts, {at, per}) / historyFile(T, p, seasons, groups) / compareFile(T, table) / draftsFile(T, rows, facts)
+//   playersFile(T, list, facts, drafted, at) / statsFile(T, group, rows, facts, {at, per}) / gamesFile(T, group, rows, facts, {at}) / latestFile(T, rows, facts, {at, diff}) / historyFile(T, p, seasons, groups) / compareFile(T, table) / draftsFile(T, rows, facts)
 //     -> [sheets] for xlsx.js workbook().   facts: [[label, text]] about the list, such as its filters
 import { find } from './ui/glossary.js';
 import { isCount } from './compare.js';
@@ -64,6 +64,28 @@ export function statsFile(T, group, rows, facts = [], { at = null, per = false }
     ...spec.map((c, i) => statOf(r, c[0], game[i])), ...(at ? [at(r.id)] : []), r.id]) }, about(T, [['Player seasons', rows.length], ...facts], cols)];
 }
 
+// Single games. A game: {lg, season, w, team, opp, home, day, us, them}
+const GAME = [{ label: 'Date', width: 11, type: 'date' }, COL.season, { label: 'Week', width: 18 }, COL.level, COL.team, { label: 'Home or away', width: 9 }, { label: 'Opponent', width: 24 }, { label: 'Result', width: 8 },
+  { label: 'Points for', width: 9, type: 0 }, { label: 'Points against', width: 9, type: 0 }];
+const gameRow = (T, { lg, season, w, team: f, opp, home, day, us, them }) => [day, season, weekLabel(lg, w), LEVELS[lg], team(T, lg, f)?.name, opp ? (home ? 'Home' : 'Away') : '', team(T, lg, opp)?.name,
+  us == null || them == null ? '' : us > them ? 'Won' : us < them ? 'Lost' : 'Tied', us, them];
+export function gamesFile(T, group, rows, facts = [], { at = null } = {}) {
+  const { label, cols: all, game } = T.meta.groups[group], spec = game.map(k => all.find(c => c[0] === k));
+  const cols = [COL.player, COL.pos, ...GAME, COL.conf, ...spec.map(c => statCol(group, c)), ...(at ? [BOARD] : []), COL.id];
+  return [{ name: `${label} by game`, cols, rows: rows.map(r => [T.byId.get(r.id)?.name ?? 'Unknown', posLabel(r.pos), ...gameRow(T, r), conf(T, r.lg, r.team, r.season), ...spec.map(c => r.v[c[0]]), ...(at ? [at(r.id)] : []), r.id]) },
+    about(T, [['Single games', rows.length], ...facts], cols)];
+}
+
+// The games of one week, everybody together: his grade in the game and what he did, in words
+export function latestFile(T, rows, facts = [], { at = null, diff }) {
+  const cols = [COL.player, COL.pos, ...GAME, { label: 'Snaps', width: 8, type: 0, means: 'Plays on offense or defense in this game.', src: 'Published by PFF' }, { label: 'Game grade', width: 9, type: 1, means: 'PFF\'s overall grade for this game, 0 to 100.', src: 'Published by PFF' },
+    { label: 'Season grade', width: 9, type: 1, means: 'PFF\'s overall grade for his whole season, 0 to 100.', src: 'Published by PFF' }, { label: 'Against his season', width: 10, type: 1, means: find('game against season').text, src: find('game against season').src },
+    { label: 'What he did', width: 80 }, ...(at ? [BOARD] : []), COL.id];
+  const did = r => { const { cols: all, game } = T.meta.groups[r.group]; return game.map(k => all.find(c => c[0] === k)).filter(c => r.v[c[0]] != null && c[0] !== 'snaps').map(c => `${c[2]} ${r.v[c[0]]}`).join(', '); };
+  return [{ name: 'Games', cols, rows: rows.map(r => [T.byId.get(r.id)?.name ?? 'Unknown', posLabel(r.pos), ...gameRow(T, r), r.snaps, r.grade, r.usual, diff(r), did(r), ...(at ? [at(r.id)] : []), r.id]) },
+    about(T, [['Players', rows.length], ...facts], cols)];
+}
+
 // One player: a sheet per stat group with his seasons, then one with his games. groups: the ones he has, his main one first
 export function historyFile(T, p, seasons, groups) {
   const sheets = [], all = [], names = s => s.line.t.map(f => team(T, s.lg, f)?.name ?? 'Unknown').join(', ');
@@ -81,10 +103,8 @@ export function historyFile(T, p, seasons, groups) {
   for (const g of groups) {
     const spec = T.meta.groups[g], played = seasons.flatMap(s => (s.line.w ?? []).filter(w => w[7][g]).map(w => [s, w]));
     if (!played.length || !spec.game.length) continue;
-    const cols = [{ label: 'Date', width: 11, type: 'date' }, COL.season, { label: 'Week', width: 18 }, COL.level, COL.team, { label: 'Home or away', width: 9 }, { label: 'Opponent', width: 24 }, { label: 'Result', width: 8 },
-      { label: 'Points for', width: 9, type: 0 }, { label: 'Points against', width: 9, type: 0 }, ...spec.game.map(k => statCol(g, spec.cols.find(c => c[0] === k)))];
-    sheets.push({ name: `${spec.label} by game`, cols, rows: played.map(([s, [wk, f, opp, home, day, us, them, st]]) => [day, s.season, weekLabel(s.lg, wk), LEVELS[s.lg], team(T, s.lg, f)?.name, opp ? (home ? 'Home' : 'Away') : '',
-      team(T, s.lg, opp)?.name, us == null || them == null ? '' : us > them ? 'Won' : us < them ? 'Lost' : 'Tied', us, them, ...st[g]]) });
+    const cols = [...GAME, ...spec.game.map(k => statCol(g, spec.cols.find(c => c[0] === k)))];
+    sheets.push({ name: `${spec.label} by game`, cols, rows: played.map(([s, [w, f, opp, home, day, us, them, st]]) => [...gameRow(T, { lg: s.lg, season: s.season, w, team: f, opp, home, day, us, them }), ...st[g]]) });
     all.push(...cols);
   }
   return [...sheets, about(T, [['Player', p.name], ['Position', posLabel(p.pos)], ['Seasons', seasons.filter(s => !s.line.only).length]], all)];

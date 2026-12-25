@@ -5,6 +5,8 @@
 //   loadTracker()            {meta, index, byId, links} or null when there is no data (asked for once)
 //   history(rec)             every season of one player, newest first (see seasonLine)
 //   leaders(group, picks)    leaderboard rows for a stat group over [{lg, season}]
+//   singleGames(group, picks, days) the same with a row for every player and game
+//   latest(lgs, week)        every player's game of one week: his grade, what he did, and his grade over the season
 //   search(index, opts, teams, then) / applyFilters(rows, conds) / totals(...)  pure, tested in tests/tracker.test.js
 //   whereTest(teams, opts) / conferences(T, lgs, season)  team and conference filters, by the season he played there
 import { norm, words } from './names.js';
@@ -18,12 +20,22 @@ export const POS_LIST = ['QB', 'HB', 'FB', 'WR', 'TE', 'T', 'G', 'C', 'ED', 'DI'
 const MAIN_GROUP = { QB: 'pass', HB: 'rush', FB: 'block', WR: 'rec', TE: 'rec', T: 'block', G: 'block', C: 'block', K: 'kick', P: 'punt', LS: 'st',
   ED: 'def', DI: 'def', LB: 'def', CB: 'def', S: 'def' };
 export const mainGroup = pos => MAIN_GROUP[pos] ?? 'st';
+// What to say about one game, by stat group and, on defense, by position
+const RUSHER = ['pr_grade', 'rd_grade', 'prs', 'sk', 'stop', 'tfl', 'solo', 'ast'], COVER = ['cov_grade', 'rd_grade', 'tgt', 'rec', 'yds', 'pbu', 'int', 'solo', 'stop'];
+const SAY = { pass: ['grade', 'cmp', 'att', 'yds', 'td', 'int', 'btt', 'twp', 'sk'], rush: ['grade', 'att', 'yds', 'td', 'yaco', 'mtf', 'long'], rec: ['grade', 'tgt', 'rec', 'yds', 'td', 'yprr', 'drop'],
+  block: ['pb_grade', 'rb_grade', 'pb_snaps', 'rb_snaps', 'prs', 'sk', 'pen'], def: ['rd_grade', 'pr_grade', 'cov_grade', 'solo', 'ast', 'stop', 'tfl', 'prs', 'mt'] };
+export const sayOf = (group, pos) => (group !== 'def' ? SAY[group] : ['ED', 'DI'].includes(pos) ? RUSHER : ['CB', 'S'].includes(pos) ? COVER : SAY.def);
 // Where a leaderboard starts, so one-snap players don't top it. Shown on screen and easy to change.
 export const START = {
   pass: { min: ['db', 150], sort: 'grade' }, rush: { min: ['att', 60], sort: 'grade' }, rec: { min: ['tgt', 40], sort: 'yprr' },
   block: { min: ['pb_snaps', 200], sort: 'pb_grade' }, def: { min: ['snaps', 300], sort: 'grade' }, off: { min: ['snaps', 300], sort: 'grade' },
   kick: { min: ['fga', 10], sort: 'fg_pct' }, punt: { min: ['att', 20], sort: 'net' }, ret: { min: ['kr', 8], sort: 'kr_avg' },
   st: { min: ['kc', 50], sort: 'grade' },
+};
+// The same for single games
+export const GAME_START = {
+  pass: { min: ['db', 20], sort: 'grade' }, rush: { min: ['att', 8], sort: 'grade' }, rec: { min: ['tgt', 4], sort: 'grade' }, block: { min: ['pb_snaps', 20], sort: 'pb_grade' },
+  def: { min: ['snaps', 25], sort: 'grade' }, off: { min: ['snaps', 25], sort: 'grade' }, kick: { min: ['fga', 1], sort: 'grade' }, punt: { min: ['att', 3], sort: 'grade' }, ret: { min: ['kr', 1], sort: 'grade' },
 };
 // Stats where a low number is the good one, by stat group: the first click on the column sorts them upwards.
 const LOW = { off: ['pen'], pass: ['int', 'twp', 'twp_pct', 'sk', 'p2s'], rush: ['fum'], rec: ['drop', 'drop_pct'],
@@ -123,6 +135,60 @@ export async function leaders(T, group, picks) {
     id: r[0], team: r[1], pos: r[2], g: r[3], season: s.season, lg: s.lg, v: Object.fromEntries(keys.map((k, i) => [k, r[i + 4]])),
   }))));
   return parts.flat();
+}
+
+// Every player and game: {id, pos, team, season, lg, w, opp, home, day, us, them, v: {key: value}}. All seasons together are up to a million rows,
+// so a row points at the line that was read instead of copying it, and the files are not kept. on(day, week): only these games
+export async function singleGames(T, group, picks, on = null) {
+  class Stats { constructor(line) { this.line = line; } }
+  T.meta.groups[group].game.forEach((k, i) => Object.defineProperty(Stats.prototype, k, { get() { return this.line[i + 2]; } }));
+  class Row {
+    constructor(at, line) { this.at = at; this.id = line[0]; this.pos = line[1]; this.v = new Stats(line); }
+  }
+  for (const k of ['lg', 'season', 'w', 'team', 'opp', 'home', 'day', 'us', 'them']) Object.defineProperty(Row.prototype, k, { get() { return this.at[k]; } });
+  const read = picks.length > 3 ? get : cached, out = [];
+  for (const { lg, season } of picks) {
+    for (const [w, team, opp, home, day, us, them, lines] of await read(`s/${lg}-${season}/gm-${group}.json`)) {
+      if (on && !on(day, w)) continue;
+      const at = { lg, season, w, team, opp, home, day, us, them };
+      for (const line of lines) out.push(new Row(at, line));
+    }
+  }
+  return out;
+}
+
+// Football weeks run from Tuesday to Monday. PFF counts a whole bowl season as one week, so its own numbers say little then, and only count
+// when there are no dates. games: [[week, date], ...] -> [{id, from, to, week}], the first and last day with a game in each week, the newest first
+export function gameWeeks(games) {
+  const weeks = new Map(), days = [...new Set(games.map(g => g[1]))].filter(Boolean).sort();
+  for (const day of days) {
+    const n = Math.floor((Date.parse(day) / 864e5 + 2) / 7), w = weeks.get(n);      // 1 January 1970 was a Thursday
+    weeks.set(n, { id: w?.id ?? day, from: w?.from ?? day, to: day });
+  }
+  if (!days.length) for (const week of [...new Set(games.map(g => g[0]))].sort((a, b) => a - b)) weeks.set(week, { id: `week ${week}`, week });
+  return [...weeks.values()].reverse();
+}
+
+// The games of one week in the newest season with games: {weeks, week, rows}. rows: {id, pos, team, season, lg, w, opp, home, day, us, them, grade, snaps, usual (his season's grade),
+// side, group, v}. grade: PFF's for all his work in the game. group and v: the stats of his position, or of what he did instead
+export async function latest(T, lgs, id = '') {
+  const have = T.meta.seasons.filter(s => lgs.includes(s.lg) && s.weeks.length), year = Math.max(...have.map(s => s.season)), picks = have.filter(s => s.season === year);
+  if (!picks.length) return { weeks: [], week: null, rows: [] };
+  const weeks = gameWeeks((await Promise.all(picks.map(s => cached(`s/${s.lg}-${s.season}/gm-off.json`)))).flat().map(g => [g[0], g[4]])), week = weeks.find(w => w.id === id) ?? weeks[0];
+  if (!week) return { weeks, week: null, rows: [] };
+  const on = (day, w) => (week.week ? w === week.week : day >= week.from && day <= week.to), groups = Object.keys(T.meta.groups).filter(g => T.meta.groups[g].game.length), did = new Map(), key = r => `${r.id} ${r.lg} ${r.w} ${r.team}`;
+  for (const [n, list] of (await Promise.all(groups.map(g => singleGames(T, g, picks, on)))).entries()) {
+    for (const r of list) { const k = key(r); if (!did.has(k)) did.set(k, { row: r, by: {} }); did.get(k).by[groups[n]] = r.v; }
+  }
+  const all = new Map();
+  for (const g of ['off', 'def', 'kick', 'punt']) for (const r of await leaders(T, g, picks)) if (r.v.grade != null) all.set(`${g} ${r.lg} ${r.id}`, r.v.grade);
+  const rows = [...did.values()].map(({ row: r, by }) => {
+    const side = by.def && (by.def.snaps ?? 0) > (by.off?.snaps ?? 0) ? 'def' : by.off?.snaps ? 'off' : by.def ? 'def' : by.kick ? 'kick' : by.punt ? 'punt' : null;
+    const own = mainGroup(r.pos), group = by[own] ? own : side === 'def' ? 'def' : ['pass', 'rush', 'rec', 'block', 'kick', 'punt', 'ret'].find(g => by[g]) ?? side;
+    return { id: r.id, pos: r.pos, team: r.team, season: r.season, lg: r.lg, w: r.w, opp: r.opp, home: r.home, day: r.day, us: r.us, them: r.them,
+      grade: side && by[side].grade, snaps: by[side]?.snaps ?? null, usual: all.get(`${side} ${r.lg} ${r.id}`) ?? null, side, group, v: by[group] ?? {} };
+  });
+  return { weeks, week, rows };
 }
 
 // ---------- teams and conferences ----------

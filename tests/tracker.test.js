@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { join, fits } from '../app/js/past-drafts.js';
-import { record, search, applyFilters, sortRows, totals, seasonsOf, result, weekLabel, lowGood, near, oneOff, teamsIn, whereTest, conferences, updateWords } from '../app/js/tracker.js';
+import { record, search, applyFilters, sortRows, totals, seasonsOf, result, weekLabel, lowGood, near, oneOff, teamsIn, whereTest, conferences, updateWords, gameWeeks, singleGames, latest, sayOf } from '../app/js/tracker.js';
 
 const teams = { ncaa: { 1: { name: 'Ohio State', confs: [[2014, 'Big Ten', 2]] }, 2: { name: 'Ohio', confs: [[2014, 'MAC', 1]] }, 3: { name: 'San José State', confs: [[2014, 'MWC', 1]] },
   4: { name: 'Texas', confs: [[2014, 'Big 12', 2], [2024, 'SEC', 2]] }, 5: { name: 'Texas Tech', confs: [[2014, 'Big 12', 2]] }, 6: { name: 'North Dakota State', confs: [[2014, 'Missouri Valley', 0], [2026, 'MWC', 1]] } },
@@ -100,6 +100,40 @@ test('stat filters: a value can be per game, and so can the order', () => {
   assert.deepEqual(applyFilters(rows, [{ key: 'yds', op: 'min', value: '80' }]).map(r => r.id), [1, 2]);
   assert.deepEqual(sortRows(rows, 'yds', -1, true).map(r => r.id).slice(0, 2), [2, 1]);
   assert.deepEqual(sortRows(rows, 'yds', -1).map(r => r.id).slice(0, 2), [1, 2]);
+});
+// A season with three games: an edge rusher and a quarterback, and a kicker who only kicked
+const col = keys => keys.map(k => [k, k, k, k === 'grade' ? 1 : 0]);
+const played = { meta: { seasons: [{ lg: 'fbs', season: 2025, weeks: [1] }, { lg: 'fbs', season: 2026, weeks: [13, 17] }, { lg: 'fcs', season: 2026, weeks: [] }],
+  groups: { off: { cols: col(['grade', 'snaps']), game: ['grade', 'snaps'] }, pass: { cols: col(['grade', 'yds']), game: ['grade', 'yds'] }, def: { cols: col(['grade', 'snaps', 'prs']), game: ['grade', 'snaps', 'prs'] },
+    kick: { cols: col(['grade', 'fgm']), game: ['grade', 'fgm'] }, punt: { cols: col(['grade', 'att']), game: ['grade', 'att'] }, st: { cols: col(['grade']), game: [] } } } };
+const game = (w, day, rows, at = [1, 2, 1, day, 31, 17]) => [w, ...at, rows];
+const local = {
+  'gm-off': [game(13, '2026-11-28', [[5, 'QB', 81.5, 60]]), game(17, '2026-12-19', [[5, 'QB', 70, 55]]), game(17, '2026-12-23', [[5, 'QB', 90.1, 62], [6, 'ED', null, 0]])],
+  'gm-pass': [game(13, '2026-11-28', [[5, 'QB', 82, 300]]), game(17, '2026-12-19', [[5, 'QB', 71, 210]]), game(17, '2026-12-23', [[5, 'QB', 91, 402]])],
+  'gm-def': [game(17, '2026-12-23', [[6, 'ED', 77.7, 40, 6]])], 'gm-kick': [game(17, '2026-12-23', [[7, 'K', 66, 3]])], 'gm-punt': [],
+  'lb-off': [[5, 1, 'QB', 12, 80, 700]], 'lb-def': [[6, 1, 'ED', 12, 80.2, 500, 60]], 'lb-kick': [], 'lb-punt': [],
+};
+globalThis.fetch = async path => { const f = /^local\/s\/fbs-2026\/(.*)\.json$/.exec(path)?.[1]; return { ok: f in local, json: async () => structuredClone(local[f]) }; };
+test('game weeks run from Tuesday to Monday, also through the bowls', () => {
+  assert.deepEqual(gameWeeks([[13, '2026-11-28'], [17, '2026-12-23'], [17, '2026-12-19'], [17, '2026-12-21'], [17, '2026-12-22']]).map(w => [w.from, w.to]),
+    [['2026-12-22', '2026-12-23'], ['2026-12-19', '2026-12-21'], ['2026-11-28', '2026-11-28']]);
+  assert.deepEqual(gameWeeks([[2, ''], [15, null], [2, '']]).map(w => w.week), [15, 2]);      // no dates: PFF's own numbers
+});
+test('single games: a row for every player and game, with its stats by name', async () => {
+  const rows = await singleGames(played, 'pass', [{ lg: 'fbs', season: 2026 }]);
+  assert.deepEqual(rows.map(r => [r.id, r.w, r.day, r.team, r.opp, r.us, r.v.yds, r.season]), [[5, 13, '2026-11-28', 1, 2, 31, 300, 2026], [5, 17, '2026-12-19', 1, 2, 31, 210, 2026], [5, 17, '2026-12-23', 1, 2, 31, 402, 2026]]);
+  assert.deepEqual(sortRows(applyFilters(rows, [{ key: 'yds', op: 'min', value: 250 }]), 'yds').map(r => r.v.yds), [402, 300]);
+});
+test('latest games: the newest week, his overall grade, the stats of his position and his season', async () => {
+  const { weeks, week, rows } = await latest(played, ['fbs', 'fcs']);
+  assert.deepEqual([weeks.length, week.from, rows.length], [3, '2026-12-23', 3]);
+  const by = Object.fromEntries(rows.map(r => [r.id, r]));
+  assert.deepEqual([by[5].grade, by[5].usual, by[5].group, by[5].v.yds], [90.1, 80, 'pass', 402]);
+  assert.deepEqual([by[6].side, by[6].grade, by[6].snaps, by[6].v.prs, by[6].usual], ['def', 77.7, 40, 6, 80.2]);
+  assert.deepEqual([by[7].grade, by[7].snaps, by[7].usual, by[7].group], [66, null, null, 'kick']);
+  assert.deepEqual((await latest(played, ['fbs'], '2026-11-28')).rows.map(r => r.grade), [81.5]);
+  assert.deepEqual((await latest(played, ['fcs'])).rows, []);
+  assert.ok(sayOf('def', 'ED').indexOf('prs') < 3 && !sayOf('def', 'CB').includes('prs') && sayOf('kick', 'K') === undefined);
 });
 test('search: spaced initials and one-letter slips', () => {
   const cj = record([20, 'C.J. Stroud', 'QB', 1, null, [2022], [], [], 900, 90, 2023, null], teams);

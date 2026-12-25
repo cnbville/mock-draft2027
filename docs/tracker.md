@@ -6,7 +6,7 @@ Asked for by Raichel on 2026-12-24: a college player tracker with complete histo
 - **It never goes in this repo.** The repo is public and the data is licensed. `tracker/history.py` writes to the app's own folder, `~/Library/Application Support/Player Tracker/data` (`TRACKER_HOME` changes the folder before `data`). The page finds it under `/local/`, from the app or from `npm start`. Tests use made-up players.
 - **Weekly**: **Get new PFF data** in the app (`tracker/get_new_data.sh`) fetches this season again and reads what changed. The older `get_pff*.sh` scripts never replace a saved file, so they miss new games in a season table or a bowl week that was saved early. The files it replaces are kept in `before-last-update/`, next to `data`, until the next run, and an answer with fewer than 90% of the players of the old file is refused. The PFF key comes from the Mac's Keychain (`AFM-PFF`), so it only runs on the Mac itself. PFF cuts off its biggest college tables at times (seen 2026-12-24 on receiving by depth, 37 MB); the script then asks for the same table as a spreadsheet export, which is smaller. In Terminal, `ONLY=receiving_depth bash tracker/get_new_data.sh` fetches only the tables whose path holds that text.
 - **Dates**: PFF's kickoff times are UTC. `us_day()` in `history.py` turns them into the day in the US, so a Saturday night game is on Saturday.
-- **Screens**: `#players` (names), `#players/stats` (stats), `#players/drafts` (past drafts), `#players/following`, `#history/PFF_ID`, `#compare/PFF_ID,PFF_ID` (side by side). Code: `app/js/tracker.js`, `app/js/views/players.js`, `app/js/views/history.js`.
+- **Screens**: `#players` (names), `#players/stats` (stats), `#players/latest` (latest games), `#players/drafts` (past drafts), `#players/following`, `#history/PFF_ID`, `#compare/PFF_ID,PFF_ID` (side by side). Code: `app/js/tracker.js`, `app/js/views/players.js`, `app/js/views/history.js`.
 - **Schools**: PFF relabels a player's whole season with his all-star team. His school is taken from the weekly files. The all-star game stays in PFF's season totals, and the page says so.
 - **Installing**: build a new `.dmg` (`mac/build.sh --dmg`) and drag the app over the old one. The data stays. The app makes the 2027 class again when the model, the boards or the code that scores it changed.
 
@@ -20,6 +20,13 @@ In the player search and in Search by stats (agreed by Raichel, 2026-12-24). Bot
 - **Team**: finds everyone who played there, not only players whose latest school it is. A full name means that team alone ("Texas" is not Texas Tech). With a season picked, he has to have been there that season.
 - Names also match earlier schools: "burrow ohio state" finds Joe Burrow.
 - Data: `confs` per team in `meta.json`, and the seasons in which a player changed teams at the end of his row in `index.json` (`history.py`). Code: `whereTest`, `conferences` and `teamsIn` in `app/js/tracker.js`.
+
+## Single games and latest games
+For the weekly update: who played well last week, and who ever had such a game (Claude's idea, 2026-12-25).
+- **Single games**: a third choice next to Totals and Per game in Search by stats. One row per player and game, with the stats PFF keeps by game, their own starting minimums (`GAME_START` in `tracker.js`), a week filter, and Excel. Ties go to the better grade.
+- **Latest games** (`#players/latest`): the games of one week in the newest season, for the 2027 class, My Board, the players you follow or everybody. His overall grade in the game, the stats that say most at his position (`sayOf`), and how far the grade is above or below his whole season (computed). Players with fewer than 20 snaps come last.
+- A week runs from Tuesday to Monday (`gameWeeks`), because PFF counts a whole bowl season as one week.
+- **Data**: `gm-<group>.json` per season (`history.py`): the game once, then a line per player. About 20 MB more for two seasons of college games.
 
 ## Past drafts
 Cain asked for a "complete history" and a "secondary player data searcher" (2026-12-24). PFF's files don't say where a player was drafted, so this comes from nflverse (Claude's idea, 2026-12-25).

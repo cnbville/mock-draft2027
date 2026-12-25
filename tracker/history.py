@@ -16,7 +16,8 @@ Output (all JSON):
   class.json              the mock draft's 2027 prospects in the shape of app/data/prospects.json, with their seasons
                           from PFF and, when draft-model.json is there, the PFF model's numbers (draft_model.py); also
                           how good each NFL team's starters are, by their PFF grades (nfl_level.py)
-  s/<league>-<season>/    p00.json..p99.json (players by id % 100), lb-<group>.json, sum.json
+  s/<league>-<season>/    p00.json..p99.json (players by id % 100), lb-<group>.json (season totals), gm-<group>.json (single games,
+                          a list of [week, team, opponent, home, date, own points, theirs, [[player, position, stats...]]]), sum.json
 """
 import argparse
 import csv
@@ -37,7 +38,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import draft_model  # noqa: E402
 import nfl_level  # noqa: E402
 
-VERSION = 2  # raise it when the output shape or the columns change: everything is then rebuilt
+VERSION = 3  # raise it when the output shape or the columns change: everything is then rebuilt
 LEAGUES = {'fbs': ('ncaa-fbs', 'ncaa'), 'fcs': ('ncaa-fcs', 'ncaa'), 'nfl': ('nfl', 'nfl')}
 BUCKETS = 100
 BLOCKERS = {'T', 'G', 'C', 'TE', 'FB', 'HB'}
@@ -453,7 +454,7 @@ def build_season(root, out, lg, season):
                 if i not in late or w >= late[i][0]:
                     late[i] = (w, r)
 
-    buckets, boards, summary = defaultdict(dict), defaultdict(list), []
+    buckets, boards, single, summary = defaultdict(dict), defaultdict(list), defaultdict(lambda: defaultdict(list)), []
     for i in sorted(set(players) | set(games)):
         tabs = players.get(i, {})
         meta = [tabs[t] for t in ('offense_summary', 'defense_summary', 'special_summary') if t in tabs] + list(tabs.values())
@@ -485,6 +486,9 @@ def build_season(root, out, lg, season):
         if games.get(i):
             line['w'] = [[w, played[i].get(w)] + (sched.get((w, played[i].get(w))) or [None, None, None, None, None])
                          + [games[i][w]] for w in sorted(games[i])]
+            for w, by_group in games[i].items():
+                for g, v in by_group.items():
+                    single[g][w, played[i].get(w)].append([i, pos] + v)
         buckets[i % BUCKETS][i] = line
         total = snaps['offense_summary'] + snaps['defense_summary']
         grade = (stats.get('off') if snaps['offense_summary'] >= snaps['defense_summary'] else stats.get('def')) or [None]
@@ -499,6 +503,9 @@ def build_season(root, out, lg, season):
         write_json(d + 'p%02d.json' % b, buckets.get(b, {}))
     for g in GROUPS:
         write_json(d + 'lb-%s.json' % g, boards.get(g, []))
+        if GROUPS[g]['game']:
+            write_json(d + 'gm-%s.json' % g, [[w, f] + (sched.get((w, f)) or [None, None, None, None, None]) + [single[g][w, f]]
+                                              for w, f in sorted(single[g], key=lambda k: (k[0], k[1] or 0))])
     tm = {i: team_info(t, league) for i, t in teams.items()}
     write_json(d + 'sum.json', {'sig': sig, 'players': summary, 'teams': tm, 'problems': problems, 'weeks': sorted(
         {w for i in games for w in games[i]}), 'through': last_day(games, played, sched)})

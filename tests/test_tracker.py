@@ -76,6 +76,10 @@ class Tracker(unittest.TestCase):
         self.assertIsNone(a['w'][1][2])                                         # week 2 isn't on the schedule
         self.assertEqual(self.load('s/fbs-2025/p08.json')['8']['only'], 1)
         self.assertEqual([r[0] for r in self.load('s/fbs-2025/lb-rec.json')], [7])
+        one, two = self.load('s/fbs-2025/gm-rec.json')                          # single games: the game once, then a line per player
+        self.assertEqual((one[:7], two[:4]), ([1, 1, 2, 1, '2025-08-31', 21, 14], [2, 1, None, None]))
+        self.assertEqual([len(one[7]), one[7][0][:2], one[7][0][2:]], [1, [7, 'WR'], a['w'][0][7]['rec']])
+        self.assertFalse(os.path.exists(self.out + '/s/fbs-2025/gm-st.json'))   # special teams are kept by season only
         row = next(r for r in self.load('index.json') if r[0] == 7)
         self.assertEqual((row[3], row[4], row[5], row[7], row[10]), (1, 1, [2025], [2026], 2026))   # one player, college and NFL
         self.assertEqual(self.load('links.json'), {'55': 7})                    # the quarterback with his name is not him

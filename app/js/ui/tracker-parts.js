@@ -2,7 +2,7 @@
 import { h } from './dom.js';
 import { logo, schoolLogo, schoolArt, teamArt, monogram, lightPair } from './art.js';
 import { num, dash } from './fmt.js';
-import { LEVELS, posLabel } from '../tracker.js';
+import { LEVELS, posLabel, sayOf } from '../tracker.js';
 
 const isGrade = k => k === 'grade' || k.endsWith('_grade');
 const band = v => (v >= 80 ? 'g-hi' : v >= 70 ? 'g-ok' : v >= 60 ? '' : 'g-lo');
@@ -25,3 +25,8 @@ export const homeOf = p => (p.pro.length ? { lg: 'nfl', f: p.nfl } : { lg: 'fbs'
 export const levelText = p => [p.fbs.length && LEVELS.fbs, p.fcs.length && LEVELS.fcs, p.pro.length && LEVELS.nfl].filter(Boolean).join(', ');
 export const span = p => (p.first === p.last ? `${p.first}` : `${p.first}-${p.last}`);
 export const head = p => h`${posLabel(p.pos)}${p.schools.length ? ` · ${p.schools.join(', ')}` : ''}${p.nflName ? ` · ${p.nflName}` : ''}`;
+// What he did in a game, in small columns. at(key): the value of a stat; without: a stat that stands elsewhere already
+export function didLine(T, group, pos, at, without = '') {
+  const spec = T.meta.groups[group], keys = (sayOf(group, pos) ?? spec.game).filter(k => k !== without && spec.game.includes(k) && at(k) != null);
+  return h`<span class="tk-mini">${keys.map(k => spec.cols.find(c => c[0] === k)).map(c => h`<span data-tip="${group}.${c[0]}" data-tip-name="${c[2]}"><small>${c[1]}</small>${cell(c[0], at(c[0]), c[3])}</span>`)}</span>`;
+}

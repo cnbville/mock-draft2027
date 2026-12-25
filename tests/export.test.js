@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { inflateRawSync } from 'node:zlib';
 import { workbook, crc32, letters } from '../app/js/xlsx.js';
-import { playersFile, statsFile, historyFile, compareFile, draftsFile, fileName } from '../app/js/export.js';
+import { playersFile, statsFile, gamesFile, latestFile, historyFile, compareFile, draftsFile, fileName } from '../app/js/export.js';
 import { record } from '../app/js/tracker.js';
 
 // Opens an .xlsx again: {file path: text}. Every size, offset and checksum in the zip has to be right for this to work.
@@ -67,6 +67,17 @@ test('export: per game and the 2027 board, as on the screen', () => {
   const [players] = playersFile(T, [p], [], null, () => null);
   assert.equal(players.rows[0][headings(players).indexOf('2027 board')], null);
   assert.equal(players.rows[0].length, players.cols.length);
+});
+test('export: single games, and the games of a week', () => {
+  const game = { id: 5, team: 4, pos: 'WR', season: 2026, lg: 'fbs', w: 13, opp: 1, home: 0, day: '2026-11-28', us: 14, them: 21 };
+  const [list, about] = gamesFile(T, 'rec', [{ ...game, v: { grade: 80.1, yds: 120 } }], [], { at: () => 14 }), row = Object.fromEntries(headings(list).map((k, i) => [k, list.rows[0][i]]));
+  assert.deepEqual([row.Date, row.Week, row.Team, row['Home or away'], row.Opponent, row.Result, row['Points against'], row.Conference, row.Yards, row['2027 board']], ['2026-11-28', 'Week 13', 'Texas', 'Away', 'Ohio State', 'Lost', 21, 'SEC', 120, 14]);
+  assert.equal(list.rows[0].length, list.cols.length);
+  assert.ok(about.rows.some(r => r[0] === 'Single games'));
+  const [week] = latestFile(T, [{ ...game, group: 'rec', side: 'off', grade: 81.2, usual: 70, snaps: 55, v: { grade: 80.1, yds: 120 } }], [], { diff: r => r.grade - r.usual }), one = Object.fromEntries(headings(week).map((k, i) => [k, week.rows[0][i]]));
+  assert.deepEqual([one.Snaps, one['Game grade'], one['Season grade'], Math.round(one['Against his season'])], [55, 81.2, 70, 11]);
+  assert.match(one['What he did'], /Yards 120/);
+  assert.equal(week.rows[0].length, week.cols.length);
 });
 test('export: a history has a sheet of seasons with career rows and a sheet of games', () => {
   const season = (lg, y, team, s, w, extra = {}) => ({ lg, season: y, line: { t: [team], pos: 'WR', g: 10, s: { rec: s }, w, ...extra } });
