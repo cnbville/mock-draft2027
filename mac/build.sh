@@ -9,9 +9,9 @@
 # blocked the first time: see docs/player-tracker-app.md.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-NAME="Player Tracker"; ID="com.cnbville.playertracker"; CODE=(mac/main.swift); DMG=
+NAME="Player Tracker"; ID="com.cnbville.playertracker"; CODE=(mac/main.swift mac/update.swift); DMG=
 case "${1:-}" in
-  --test) shift; NAME="Player Tracker Test"; ID="$ID.test"; CODE=(-D SELFTEST mac/main.swift mac/selftest.swift);;
+  --test) shift; NAME="Player Tracker Test"; ID="$ID.test"; CODE=(-D SELFTEST "${CODE[@]}" mac/selftest.swift);;
   --dmg) shift; DMG=1;;
 esac
 OUT="${1:-build}"; APP="$OUT/$NAME.app"; IN="$APP/Contents"
@@ -26,7 +26,9 @@ cp -Rp app "$IN/Resources/"
 cp -p tracker/history.py tracker/draft_model.py tracker/draft_features.py tracker/nfl_level.py tracker/recent_weeks.py tracker/get_new_data.sh tracker/class-2027.json.gz "$IN/Resources/tracker/"
 find "$APP" -name .DS_Store -delete
 xattr -cr "$APP"
-codesign --force --sign - "$APP"
+# Without a developer id macOS knows an app by the exact files of one version, and asks again for the Downloads folder after each update. So the
+# signature says that the app's id is what makes it this app.
+codesign --force --sign - --requirements "=designated => identifier \"$ID\"" "$APP"
 codesign --verify --strict "$APP"
 echo "$APP"
 [ -n "$DMG" ] || exit 0

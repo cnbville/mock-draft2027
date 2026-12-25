@@ -7,6 +7,7 @@
 // Two jobs run in the background: looking for new PFF files (each time the app opens) and getting new data from PFF (File menu, or
 // the button on the page). The page hears about them through "tracker" events and calls the app through
 // window.webkit.messageHandlers.tracker. Its side is app/js/platform.js and app/js/ui/pff-update.js.
+// New versions of the app itself: mac/update.swift.
 //
 // Build: mac/build.sh. It needs only Apple's command line tools.
 import AppKit
@@ -188,6 +189,7 @@ final class Tracker: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuIt
     private let tallBar = NSToolbar()                             // empty: it puts the window buttons in the middle of the page's top bar
     private var job: Job?
     private var lastLook = Date.distantPast
+    let updates = Updates()
 
     /// What the page shows: phase (idle, look, fetch or read), done and total while it works, and error, updated and failed once it is over.
     /// folder is true when the error is about the PFF folder, so the page offers to choose another one.
@@ -232,23 +234,30 @@ final class Tracker: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuIt
         window.setFrameAutosaveName("main")
         window.makeFirstResponder(web)
         #if SELFTEST
-        window.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]        // also over an app in full screen: a covered page draws no fades
-        window.level = .floating
-        web.setValue(false, forKey: "windowOcclusionDetectionEnabled")               // and when it is covered all the same
-        window.orderFrontRegardless()                             // in sight, without taking the keyboard from someone at work
+        web.setValue(false, forKey: "windowOcclusionDetectionEnabled")               // a covered page draws no fades
+        if ProcessInfo.processInfo.environment["TRACKER_RELEASES"] != nil {
+            window.orderBack(nil)                                 // the many short starts of mac/check_update.py stay out of sight
+        } else {
+            window.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]    // also over an app in full screen
+            window.level = .floating
+            window.orderFrontRegardless()                         // in sight, without taking the keyboard from someone at work
+        }
         #else
         window.makeKeyAndOrderFront(nil)
         NSApp.activate(ignoringOtherApps: true)
         #endif
         uncoverTopBar()
         web.load(URLRequest(url: URL(string: "tracker://localhost/")!))
+        updates.card.sit(on: web)
+        updates.look()
         look()
     }
 
-    /// What the page knows from the start: the PFF folder, and your board as last saved on disk, in case the page's own storage is ever emptied.
+    /// What the page knows from the start: the app's version, the PFF folder, and your board as last saved on disk, in case the page's own storage is
+    /// ever emptied.
     private func greet(_ page: WKUserContentController) {
         let board = (try? String(contentsOf: Place.board, encoding: .utf8)) ?? ""
-        let hello = try! JSONSerialization.data(withJSONObject: ["board": board, "folder": (Place.pff.path as NSString).abbreviatingWithTildeInPath])
+        let hello = try! JSONSerialization.data(withJSONObject: ["board": board, "folder": (Place.pff.path as NSString).abbreviatingWithTildeInPath, "version": Updates.mine])
         page.removeAllUserScripts()
         page.addUserScript(WKUserScript(source: "window.__TRACKER__ = \(String(decoding: hello, as: UTF8.self));", injectionTime: .atDocumentStart, forMainFrameOnly: true))
         #if SELFTEST
@@ -304,6 +313,8 @@ final class Tracker: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuIt
         return .terminateNow
     }
 
+    func applicationWillTerminate(_ note: Notification) { updates.finish() }
+
     // MARK: Looking for new files, and getting new data
 
     private var environment: [String: String] {
@@ -357,8 +368,8 @@ final class Tracker: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuIt
             var last = "", problem: String?, done = 0, total = 0, updated = 0, failed = 0
             self.job = Job(["/bin/bash", Place.scripts.appendingPathComponent("get_new_data.sh").path], self.environment) { line in
                 if line.hasPrefix("To fetch: ") { total = Int(line.dropFirst(10).prefix { $0.isNumber }) ?? 0 }
-                if line.hasPrefix("No key given") { problem = "This Mac's Keychain has no PFF key (AFM-PFF)." }
-                if line.hasPrefix("The key was refused") { problem = "PFF did not answer, or it refused the key in your Keychain (AFM-PFF)." }
+                if line.hasPrefix("No key given") { problem = "There is no PFF key in this Mac's Keychain." }
+                if line.hasPrefix("The key was refused") { problem = "PFF did not answer, or it refused the key in your Keychain." }
                 if line.hasPrefix("updated ") { updated += 1 } else if line.hasPrefix("failed ") { failed += 1 }
                 if line.hasPrefix("updated ") || line.hasPrefix("failed ") || line.hasPrefix("no rows yet ") { done += 1 }
                 if !line.isEmpty { last = line }
@@ -420,6 +431,9 @@ final class Tracker: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuIt
         #if SELFTEST
         case "shot": SelfTest.shot(self, text("name")) { replyHandler($0, nil) }
         case "hit": replyHandler(SelfTest.hit(self, m["x"] as? Double ?? 0, m["y"] as? Double ?? 0), nil)
+        case "card":
+            if m["title"] == nil { updates.card.hide() } else { updates.card.show(text("title"), text("text"), share: m["share"] as? Double, button: m["button"] as? String) }
+            replyHandler(updates.card.frame.width, nil)
         #endif
         default: replyHandler(nil, "Unknown command")
         }
@@ -474,7 +488,8 @@ final class Tracker: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuIt
         let windows = list("Window", [item("Minimize", #selector(NSWindow.performMiniaturize(_:)), "m"), item("Zoom", #selector(NSWindow.performZoom(_:)))])
         bar.items = [
             list("Player Tracker", [
-                item("About Player Tracker", #selector(NSApplication.orderFrontStandardAboutPanel(_:))), line(),
+                item("About Player Tracker", #selector(NSApplication.orderFrontStandardAboutPanel(_:))),
+                item("Check for Updates…", #selector(Updates.lookNow), to: updates), line(),
                 item("Choose PFF Folder…", #selector(chooseFolder), to: self), line(),
                 item("Hide Player Tracker", #selector(NSApplication.hide(_:)), "h"),
                 item("Hide Others", #selector(NSApplication.hideOtherApplications(_:)), "h", [.command, .option]),

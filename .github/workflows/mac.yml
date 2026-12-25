@@ -1,15 +1,8 @@
 name: mac app
 # Builds the Mac app (.dmg, universal: Apple silicon + Intel) and keeps it as a
 # download on the run page for 30 days. Unsigned (ad-hoc), see docs/mac-app.md.
-on:
-  push:
-    paths:
-      - "app/**"
-      - "src-tauri/**"
-      - "package.json"
-      - "package-lock.json"
-      - ".github/workflows/mac.yml"
-  workflow_dispatch:
+# By hand only (Actions > mac app > Run workflow): the queue for GitHub's Mac machines is long.
+on: workflow_dispatch
 
 concurrency:
   group: mac-${{ github.ref }}

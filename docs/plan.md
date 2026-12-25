@@ -153,7 +153,7 @@ Raichel agreed to this order on 2026-12-24:
 4. Fresh public boards in January, once players have declared. Then also take out who stayed in school. The second half was done early: by 2026-12-25, 83 declared and 141 stay, 20 of them ranked on the public boards. With the players who accepted an all-star game, 211 are in. The rest is planned for 22 January 2027, with a second look on 31 January for players in the championship game. Steps:
    - Copy each new board to `data/boards/` (one CSV per board and date), list it in `BOARDS` in `pipeline/build_app.py`, then run `fetch.py --fresh` and `run_all.py`. Keep the older files: the app sets each board against its own older list and shows who rose and who fell.
    - Bring `data/decisions-2027.csv` up to date (name, school, in or out, date, source). After the deadline, who is on neither list stays in school unless his seasons are up.
-   - Build a new `.dmg` (`docs/player-tracker-app.md`) and give it to Raichel. The app scores the class again by itself the first time it opens.
+   - Publish a new version (`docs/player-tracker-app.md`, "Publishing a version"). The app gets it by itself and scores the class again the first time it opens.
 
 Raichel said the draft AI feels off (2026-12-24) and picked "Fix all four": newer boards, real quarterbacks, starters who count when hurt, planning over two picks. What was wrong, what changed and the numbers: `docs/ai-design.md`, "What felt off". The mock draft also exports to Excel with what every team weighed.
 
@@ -184,6 +184,8 @@ The same day Raichel sent a draft where round 1 felt off: safeties too late, the
 - The luck of the day counts a third less in round 1, so round 1 is a bit tamer than real ones.
 - Safeties get 1.4 times the odds in round 1 and tight ends 0.74 times, on top of what the AI learned. That puts safeties between the last six drafts (hardly any in round 1) and the twelve since 2015.
 - A team hardly takes the same position twice in round 1 (3 of 103 teams have since 2000).
+
+Also that day Raichel asked for the app as a download on GitHub, and that it brings itself up to date at every start (version 1.3). How that works, and what Claude picked: `docs/player-tracker-app.md`, "A new version".
 
 ## Build status (2026-10-15)
 

@@ -277,6 +277,7 @@ export function view(el, D) {
       <div class="surface panel ab-prose"><ul>
         <li>${tracker ? 'Your PFF files are read on this Mac and never leave it. The mock draft\'s boards and team data come with the app.'
           : 'The Mac app downloads the newest data from GitHub each time it opens. Offline, it keeps working with the last copy.'}</li>
+        ${tracker?.version ? h`<li>This is Player Tracker ${tracker.version}. Each time it opens it looks for a new version on GitHub, installs it and opens again. To look right now: Player Tracker menu, Check for Updates.</li>` : ''}
         <li>Player photos and college logos load from ESPN and are saved in the app after the first load. NFL logos come with the app. You can add your own photo of any player on his page.</li>
         <li>Your board, notes and grades stay on this computer.</li>
         <li>Not affiliated with the NFL, ESPN, any team or any of the big boards.</li>

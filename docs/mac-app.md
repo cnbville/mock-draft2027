@@ -42,7 +42,7 @@ xattr -dr com.apple.quarantine "/Applications/Mock Draft 2027.app"
 
 ## Getting the .dmg from GitHub
 
-The workflow `.github/workflows/mac.yml` builds the app on a Mac runner on every push that changes `app/`, `src-tauri/`, `package.json`, `package-lock.json` or the workflow, and when started by hand (Actions > mac app > Run workflow).
+The workflow `.github/workflows/mac.yml` builds the app on a Mac runner when you start it by hand (Actions > mac app > Run workflow). Until 2026-12-25 every push started it, but GitHub's Mac machines had a long queue then.
 
 1. Open the repo on GitHub, then **Actions > mac app**, and click the newest green run.
 2. Under **Artifacts**, download **Mock-Draft-2027-mac**. GitHub keeps it for 30 days.

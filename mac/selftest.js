@@ -39,6 +39,15 @@ for (const [name, hash] of Object.entries({
     pictures: pictures.length, broken: pictures.filter(i => !i.naturalWidth).map(i => i.currentSrc).slice(0, 3), errors: window.__errors.slice(errors), shot: await app('shot', { name }) };
 }
 
+// The card about a new version, over the page: while it comes in, and when it goes in later
+for (const [name, card] of Object.entries({ update: { title: 'Version 9.9 is here', text: 'Player Tracker opens again by itself in a moment.', share: 0.6 },
+  'update-later': { title: 'Version 9.9 is ready', text: 'It goes in when you quit Player Tracker.', button: 'Open It Now' } })) {
+  await app('card', card);
+  await wait(400);
+  await app('shot', { name });
+}
+await app('card');
+
 // The players page: search, and the statistics table
 location.hash = 'players';
 await until(() => $('[data-k="q"]') && $('.tk-count').innerText);

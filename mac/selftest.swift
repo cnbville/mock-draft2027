@@ -1,8 +1,9 @@
 // Only in the test build (mac/build.sh --test). It opens the app as usual, waits until the app has looked for new PFF files, runs the script in
 // $TRACKER_TEST inside the page (such as mac/selftest.js), writes what the script returns to result.json next to it, and quits. Files that the
 // page saves land there too, without a panel. The script can call window.webkit.messageHandlers.tracker.postMessage({cmd: 'shot', name}) for a
-// picture of the window (name.png) and one of the page alone (name-page.png), and {cmd: 'hit', x, y} to learn which view a click there would
-// reach. Script errors on the page are collected in window.__errors.
+// picture of the window (name.png) and one of the page alone (name-page.png), {cmd: 'hit', x, y} to learn which view a click there would
+// reach, and {cmd: 'card', title, text, share, button} to see the card about a new version (without a title it goes away). Script errors on the
+// page are collected in window.__errors.
 import AppKit
 import WebKit
 
@@ -23,12 +24,13 @@ enum SelfTest {
         started = true
         Task { @MainActor in
             var calm = 0          // half seconds with nothing going on; the page loads again when data moves in
-            while calm < 4, ProcessInfo.processInfo.environment["TRACKER_TEST_NOW"] == nil {      // set it to see the first start itself
+            let enough = ProcessInfo.processInfo.environment["TRACKER_RELEASES"] == nil ? 4 : 1
+            while calm < enough, ProcessInfo.processInfo.environment["TRACKER_TEST_NOW"] == nil {      // set it to see the first start itself
                 try? await Task.sleep(nanoseconds: 500_000_000)
-                calm = tracker.state["phase"] as? String == "idle" && !tracker.web.isLoading ? calm + 1 : 0
+                calm = tracker.state["phase"] as? String == "idle" && !tracker.web.isLoading && !tracker.updates.busy ? calm + 1 : 0
             }
             tracker.web.callAsyncJavaScript(script, arguments: [:], in: nil, in: .page) { outcome in
-                var answer: [String: Any] = ["state": tracker.state]
+                var answer: [String: Any] = ["state": tracker.state, "card": tracker.updates.card.said]
                 switch outcome {
                 case .success(let value): answer["result"] = value
                 case .failure(let error): answer["failed"] = String(describing: error)

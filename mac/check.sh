@@ -4,6 +4,7 @@
 # Nothing of yours changes. The test copy works on a clone of the PFF tables and of the app's own data (it takes no space), in the results folder:
 # test/result.json and a picture of every screen. mac/selftest.js says what is tested. The clone and the pictures show PFF data, so they stay on
 # this Mac. AI_MODEL=file tries a newer draft AI (the `ai` block of draft-model.json) before it goes into the real one.
+# Then the test copy has to update itself, from made-up releases: mac/check_update.py.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 OUT="${1:-$(mktemp -d "${TMPDIR:-/tmp}/player-tracker.XXXXXX")}"
@@ -36,6 +37,13 @@ for _ in $(seq 900); do kill -0 "$APP" 2> /dev/null || break; sleep 1; done
 if kill "$APP" 2> /dev/null; then echo "It was still running after 15 minutes and was stopped. $T/log.txt has what it said."; fi
 python3 mac/check.py result "$T/result.json"
 python3 mac/check.py headers "$PFF" "$T/headers.json" || true
+
+say "A new version installs itself"
+python3 mac/check_update.py "$OUT/Player Tracker Test.app" "$OUT/update" || true
+# What the test copy left in your Library, under its own name
+ID=com.cnbville.playertracker.test
+rm -rf "$HOME/Library/WebKit/$ID" "$HOME/Library/Caches/$ID" "$HOME/Library/HTTPStorages/$ID" "$HOME/Library/Saved Application State/$ID.savedState"
+defaults delete "$ID" 2> /dev/null || true
 
 say "The app and its .dmg"
 wait "$DMGJOB" || { cat "$OUT/app/build.txt"; exit 1; }

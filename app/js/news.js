@@ -5,7 +5,14 @@ import { tracker } from './platform.js';
 import { address, newestOf } from './team-season.js';
 
 export const NEWS = [{
-  id: '2026-12-25c',      // the third one of that day
+  id: '2026-12-25d',      // the fourth one of that day
+  groups: [
+    ['The app', [
+      ['New versions install themselves', 'Player Tracker looks for a new version each time it opens. When there is one, it installs it and opens again, all in a few seconds.', '#about', 'app'],
+    ]],
+  ],
+}, {
+  id: '2026-12-25c',
   groups: [
     ['Mock draft', [
       ['Round 1 looks like a real one', 'How good a player is counts for more. A team without a quarterback takes him first, and a top guard hardly falls behind tight ends ranked below him.', '#mock'],

@@ -1,7 +1,7 @@
 // Platform layer: the same app runs in a browser (npm start), inside the Mac app (Tauri v2) and inside Player Tracker, the Mac app
 // that shows the owner's PFF data (mac/main.swift). Everything that differs between them lives here.
 //
-//   tracker          inside Player Tracker: {call(cmd, args), board, folder}. Null everywhere else.
+//   tracker          inside Player Tracker: {call(cmd, args), board, folder, version}. Null everywhere else.
 //   isApp            true inside Tauri (window.__TAURI__ exists; tauri.conf sets withGlobalTauri: true)
 //   isMac            true on macOS (either mode)
 //   DATA_SCHEMA      the data shape this code understands; app/data/meta.json carries the same "schema"

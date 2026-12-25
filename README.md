@@ -4,6 +4,12 @@ A front-office draft room for the real 2027 NFL draft: a big board, player pages
 
 This is its own project. It shares no code with AFM.
 
+## Player Tracker for the Mac
+
+**[Download the newest version](https://github.com/cnbville/mock-draft2027/releases/latest)**. The mock draft, together with the whole history of every college and NFL player from your own PFF files. Open the `.dmg` and drag the app into Applications. After that it keeps itself up to date: it looks for a new version each time it opens. How it works, and what macOS asks the first time: `docs/player-tracker-app.md`. No PFF data is in it, or in this repo.
+
+What follows is the free version, without PFF files.
+
 ## Open it
 
 You need Node 18 or newer. No install step.
