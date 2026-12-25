@@ -1,5 +1,5 @@
 #!/bin/bash
-# Weekly update: fetches this season again from PFF (season tables, the weeks played in the last 16 days, results).
+# Weekly update: fetches this season again from PFF (season tables, results, the weeks played in the last 16 days or since their file was saved).
 # The older get_pff scripts keep any file they already have, so they never pick up new games in a file saved earlier.
 # Here a fresh answer replaces the old file, but only once it passes the same checks; an empty or failed one never does,
 # nor does one that lost more than a tenth of its rows. The files it replaces stay in before-last-update until the next run.
@@ -69,7 +69,7 @@ for l in ncaa nfl; do
   refresh "$API/v1/teams?league=$l&season=$SEASON" "extras/$l/$SEASON/teams.json.gz"
   refresh "$API/v1/teams/overview?league=$l&season=$SEASON" "extras/$l/$SEASON/teams_overview.json.gz"
 done | tee "$NEW/out.txt"
-weeks() { [ -e "$ROOT/extras/$1/$SEASON/teams.json.gz" ] && "${PYTHON:-python3}" "$HERE/recent_weeks.py" "$ROOT/extras/$1/$SEASON/teams.json.gz"; }
+weeks() { [ -e "$ROOT/extras/$1/$SEASON/teams.json.gz" ] && "${PYTHON:-python3}" "$HERE/recent_weeks.py" "$ROOT/extras/$1/$SEASON/teams.json.gz" "$ROOT/weekly/$1"*"/offense_summary/$SEASON"; }
 NCAA_W="$(weeks ncaa)"; NFL_W="$(weeks nfl)"
 echo "College weeks: ${NCAA_W:-none}. NFL weeks: ${NFL_W:-none}."
 

@@ -170,7 +170,18 @@ class Tracker(unittest.TestCase):
     def test_recent_weeks(self):
         g = [{'week': 13, 'start': '2026-11-25'}, {'week': 18, 'start': '2026-12-12'}, {'week': 18, 'start': '2027-01-03'}, {'week': 20, 'start': '2027-01-12'},
              {'week': -2, 'start': '2026-12-20'}]
-        self.assertEqual(recent_weeks.recent(g, datetime.date(2026, 12, 24)), [18])
+        day = datetime.date
+        self.assertEqual(recent_weeks.recent(g, day(2026, 12, 24)), [18])
+        # after a month without an update: what was played since the files were saved, and a week without a file. Week 13 was saved in time
+        self.assertEqual(recent_weeks.recent(g, day(2027, 1, 30)), [])
+        self.assertEqual(recent_weeks.recent(g, day(2027, 1, 30), saved={13: day(2026, 12, 1), 18: day(2026, 12, 24)}), [18, 20])
+        self.assertEqual(recent_weeks.recent(g, day(2027, 1, 30), saved={13: day(2026, 11, 26), 18: day(2027, 1, 15), 20: day(2027, 1, 14)}), [13])
+        self.assertEqual(recent_weeks.recent(g, day(2027, 1, 30), saved={18: day(2027, 1, 15)}), [20])
+        self.assertEqual(recent_weeks.recent(g, day(2027, 1, 30), saved={}), [13, 18, 20])
+        with tempfile.TemporaryDirectory() as d:
+            for n in ('week-3.json.gz', 'week-12.csv', 'week-4.json.gz.part', 'notes.txt'):
+                open(os.path.join(d, n), 'w').close()
+            self.assertEqual(recent_weeks.saved_weeks([d, d + '/none']), {3: day.today(), 12: day.today()})
 
     def test_weekly_update(self):
         """get_new_data.sh with a made-up PFF: the Mac app counts its lines, and only PFF's files land in the PFF folder."""
