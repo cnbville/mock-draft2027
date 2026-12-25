@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { mockOf, mocksOf, gapsOf, spanOf } from '../app/js/mocks.js';
+import { mockOf, mocksOf, saidOf, gapsOf, spanOf } from '../app/js/mocks.js';
 
 const people = [1, 2, 3, 4].map(id => ({ id, board_rank: id }));
 const D = { prospects: people, byId: new Map(people.map(p => [p.id, p])), mocks: {
@@ -20,6 +20,15 @@ test('one player over all lists', () => {
 test('whom the lists give a team, without players who left the class', () => {
   assert.deepEqual(mocksOf(D, 'NYJ').map(x => [x.p.id, x.n]), [[2, 2], [1, 1]]);
   assert.deepEqual(mocksOf(D, 'GB'), []);
+});
+
+test('a sentence for the pick of a mock draft', () => {
+  assert.equal(saidOf(D, people[0], 'MIA', 'Dolphins'), 'All 3 expert mock drafts have him in round 1, between picks 1 and 4, 2 of them with the Dolphins.');
+  assert.equal(saidOf(D, people[1], 'NYJ', 'Jets'), '2 of 3 expert mock drafts have him in round 1, between picks 12 and 14, all of them with the Jets.');
+  assert.equal(saidOf(D, people[2], 'SF', '49ers'), '1 of 3 expert mock drafts has him in round 1, at pick 30, with the 49ers.');
+  assert.equal(saidOf(D, people[2], 'GB', 'Packers'), '1 of 3 expert mock drafts has him in round 1, at pick 30.');
+  assert.equal(saidOf(D, people[3], 'GB', 'Packers'), 'None of the 3 expert mock drafts has him in round 1.');
+  assert.equal(saidOf({ ...D, mocks: undefined }, people[3], 'GB', 'Packers'), '');
 });
 
 test('where the experts and our drafts differ', () => {

@@ -6,6 +6,7 @@ import { src } from './parts.js';
 import { num, plural } from './fmt.js';
 import { nick } from './draft-parts.js';
 import { against, shortList } from '../ai/why.js';
+import { mockOf, saidOf } from '../mocks.js';
 
 const inHundred = c => (c >= 0.995 ? 'nearly always' : c < 0.005 ? 'less than once in 100 drafts' : `in ${Math.round(100 * c)} of 100 drafts`);
 
@@ -23,6 +24,9 @@ export function whySheet(D, S, k, onClose) {
     moved ? '' : `In this spot ${yours ? 'the AI' : 'they'} would take him ${inHundred(him.chance)}.`,
     !yours && !moved && him.place > 1 && him.chance < top.chance / 4 ? 'So this pick was a surprise.' : ''].filter(Boolean).join(' ');
 
+  // The experts only cover round 1. Later on they are worth a line for a player they had there
+  const experts = pick.round === 1 || mockOf(D, P(him))?.n ? saidOf(D, P(him), pick.owner, team) : '';
+
   const row = x => h`<li class="${x === him ? 'him' : ''}"><button type="button" data-vs="${x.i}" ${x === him ? 'disabled' : ''} aria-pressed="${String(x === other)}"><span class="n">${x.place}</span>${face(P(x), 'round')}
     <span class="who"><b>${P(x).name}</b><small>${P(x).group} · ${P(x).school}</small></span>${x === him ? h`<span class="pill good">Taken</span>` : ''}<span class="ch"><b>${x.chance < 0.005 ? '<1' : num(100 * x.chance)}%</b><i aria-hidden="true"><u style="width:${Math.max(1, 100 * x.chance / top.chance).toFixed(0)}%"></u></i></span></button></li>`;
 
@@ -39,7 +43,7 @@ export function whySheet(D, S, k, onClose) {
   }
 
   const content = () => h`<div class="dr-whysheet"><p class="label">Pick ${pick.overall}, round ${pick.round}</p><h3 class="wide">${title}</h3>
-    <p class="muted">${lead}</p><ul class="cands" aria-label="${yours ? 'The AI\'s list for you' : 'Their list'}">${list.map(row)}</ul>
+    <p class="muted">${lead}</p>${experts ? h`<p class="muted">${experts} The AI does not use them.</p>` : ''}<ul class="cands" aria-label="${yours ? 'The AI\'s list for you' : 'Their list'}">${list.map(row)}</ul>
     <div class="versus" aria-live="polite">${versus()}</div>
     <p class="note">The team looked at ${plural(S.record[k].considered, 'player')}. The percent is how often it would take him if this pick were made again and again${moved ? ', without the trade' : ''}. Choose another player to compare.</p></div>`;
   const bs = bottomSheet({ content: content(), label: `Why ${P(him).name} at pick ${pick.overall}`, cls: 'dr-sheet dr-why', onClose });
