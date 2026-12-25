@@ -11,6 +11,7 @@ import { posName, posPlural, className, canStay, reported, GAME, ht, wt, pct, nu
 import { facts, statTiles, outcomeBar, empty, src, ring, meter } from '../ui/parts.js';
 import { keyStats, tackles } from '../ui/draft-parts.js';
 import { nextFact } from '../ui/game-parts.js';
+import { moveOf, partText } from '../moves.js';
 import { store, save } from '../store.js';
 import { buildPicks } from '../draft.js';
 import { shared } from './shared.js';
@@ -256,6 +257,13 @@ function myRankTile(p) {
 
 const tile = t => h`<div><b>${t.value ?? '–'}</b><small>${t.label}</small>${t.note ? h`<small class="note">${t.note}</small>` : ''}${t.src ? src(t.src) : ''}</div>`;
 
+// Each public board against its own older list, when he is on one of the two
+function moved(p, D) {
+  const m = moveOf(D, p);
+  return !m ? '' : h`<p class="label pl-sublabel">Rise and fall on the public boards</p>
+    <div class="pl-moves">${statTiles(m.parts.map(x => ({ value: partText(x), label: x.label, note: `${date(x.from)} to ${date(x.to)}`, src: 'published', tip: 'moved' })))}</div>`;
+}
+
 function ranks(p, D) {
   const boards = D.meta?.boards?.length ? D.meta.boards : Object.keys(p.board_ranks ?? {}).map(label => ({ label }));
   const pub = boards.map(b => ({ value: p.board_ranks?.[b.label] ?? '–', label: b.label, note: p.board_ranks?.[b.label] ? (b.date ? `As of ${date(b.date)}` : '') : 'Not on this board', src: 'published' }));
@@ -263,6 +271,7 @@ function ranks(p, D) {
   return h`
     <div class="tiles">${[...pub, { value: p.consensus_rank ?? '–', label: 'Consensus', note: p.consensus_rank ? 'Weighted average of the public boards' : 'Not on the public boards', src: 'computed' }].map(tile)}
       <div class="pl-my" id="plMyRank">${myRankTile(p)}</div></div>
+    ${moved(p, D)}
     <p class="label pl-sublabel">What this app expects</p>
     ${statTiles([
       { value: p.model_rank, label: 'Model rank', note: 'From his stats, size and level, without the boards', src: 'computed' },

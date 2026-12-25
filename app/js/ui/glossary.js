@@ -232,6 +232,7 @@ const T = {
   buzz: board('NFL Draft Buzz rank', 'NFL Draft Buzz\'s big board'),
   pff: board('PFF rank', 'PFF\'s big board. It is older than the others'),
   'my board': E('My board', 'Where you ranked him on your own board.', 'Yours'),
+  moved: E('Rise and fall on the public boards', 'His rank on a public board against his rank on an older list of the same source, at least four weeks before. Two boards never agree, so each is only set against itself. From 100 to 50 counts as much as from 10 to 5, because places near the top are worth more. A plus stands for a list that did not reach him.', 'Published ranks; the average and the order are computed'),
   'model rank': E('Model rank', 'His rank by this app\'s draft model alone. It uses stats, size and level, never film and never the public boards. The boards are more reliable near the top.', 'Computed'),
   'expected pick': E('Expected pick', 'About where he goes if he is drafted, from his place on the public boards and the draft model. It is a rough middle, so read it as a range.', 'Computed'),
   'drafted if he declares': E('Drafted if he declares', 'The chance that a team drafts him once he enters the draft. It comes from his place on the public boards and the draft model, checked against who really was drafted in past years. A draft takes 257 players, so the chances of the whole class add up to that.', 'Computed'),
@@ -485,7 +486,7 @@ const SAME = {
   'proj. wins': 'projected wins', 'slot range': 'likely range', range: 'likely range', 'top needs': 'needs', 'cap space': '2027 cap space',
   'draft trades a year': 'draft-day trades a year', 'epa per play against average': 'epa', 'picks in rounds 1-3, last five drafts': 'picks in rounds 1-3',
   'drafted or not: ranking quality': 'auc', 'rank agreement of predicted and real pick': 'spearman', '26 boards': 'consensus of 26 boards', '170 boards': 'consensus of 170 boards',
-  'consensus of 26 boards (stick to the model)': 'consensus of 26 boards', 'consensus of 170 boards (bigboard.cc)': 'consensus of 170 boards', pfn: 'pro football network',
+  'rank then': 'moved', 'rank now': 'moved', 'consensus of 26 boards (stick to the model)': 'consensus of 26 boards', 'consensus of 170 boards (bigboard.cc)': 'consensus of 170 boards', pfn: 'pro football network',
 };
 export const TERMS = Object.fromEntries([...Object.entries(T), ...Object.entries(SAME).map(([k, v]) => [k, T[v]])]);
 

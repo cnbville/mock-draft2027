@@ -8,6 +8,7 @@
 import { find } from './ui/glossary.js';
 import { GAME, posName, reported, dateLong, localDay, clock } from './ui/fmt.js';
 import { sitsOut } from './college-games.js';
+import { moveOf } from './moves.js';
 
 const pc = x => (x == null ? null : Math.round(100 * x));
 const num = v => (v === '' || v == null ? null : +v);
@@ -17,6 +18,9 @@ const of = (key, label, width, type) => ({ label, width, type, means: find(key).
 export function classFile(D, list, facts = [], mine = null) {
   const boards = D.meta.boards ?? [], at = new Map(list.map((p, i) => [p.id, i + 1]));
   let tier = '';
+  // The older list of each board, and the newer one too when it is not in the consensus
+  const past = (D.board_moves?.sources ?? []).flatMap((s, i) => [['from', 0], ...(boards.some(b => b.label === s.label) ? [] : [['to', 1]])].map(([k, n]) =>
+    [{ label: `${s.label}, ${s[k]}`, width: 13, type: 0, means: `His rank on this public board on ${s[k]}, to see who rose and who fell. Empty when it did not list him.`, src: `Published by ${s.label}` }, p => D.board_moves.players[p.id]?.[i]?.[n]]));
   const tiers = new Map(mine ? list.map(p => [p.id, tier = mine.tiers[p.id] || tier]) : []);
   // [column, value of a player]
   const C = [
@@ -26,6 +30,7 @@ export function classFile(D, list, facts = [], mine = null) {
       [{ label: 'My grade', width: 8, type: 1, means: 'The average of the trait grades you gave him, 1 to 10.' }, p => average(mine.grades[p.id])], [{ label: 'My note', width: 44, type: 'wrap' }, p => String(mine.notes[p.id] ?? '').trim() || null]] : []),
     [of('board rank', 'Board', 8, 0), p => p.board_rank], [of('consensus', 'Consensus', 10, 0), p => p.consensus_rank],
     ...boards.map(b => [{ label: b.label, width: 13, type: 0, means: `His rank on this public board, ${b.date}. Empty when it does not list him.`, src: `Published by ${b.label}` }, p => p.board_ranks?.[b.label]]),
+    ...past, ...(past.length ? [[{ label: 'Rise or fall', width: 9, type: 2, means: 'How often his rank halved from the older list to the newer one, on average over the boards: 1 from 100 to 50 or from 10 to 5, -1 the other way round. A board he fell off counts as the place after its last one.', src: 'Computed from the ranks' }, p => moveOf(D, p)?.up]] : []),
     [of('model rank', 'Model rank', 8, 0), p => p.model_rank], [of('expected pick', 'Expected pick', 9, 0), p => Math.round(p.mid_pick)],
     [of('drafted if he declares', 'Drafted if he declares, %', 11, 0), p => pc(p.p_taken)], [of('declares for 2027', 'Declares, %', 9, 0), p => pc(p.p_declare)],
     [{ label: 'Said by', width: 30, means: 'Who reported that he enters the draft. Empty when the chance is an estimate.' }, p => (p.decision ? reported(p.decision) : null)],

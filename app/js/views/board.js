@@ -5,6 +5,8 @@
 // ranks, model rank, chance to declare, mock ranges and round 1 chance from simulated drafts (200 on demand, or the
 // latest run from anywhere in the app), and flags. New: expected pick and chance drafted as columns, and filters kept for the session.
 //
+// Who rose and who fell on the public boards (moves.js) is a sort order: it adds its own column, and the ranks before and after under each name.
+//
 // Columns follow the width: all of them on a wide window, fewer on a laptop or tablet, and on a phone one column
 // (the one you sort by, else expected pick). Rows render in batches as you scroll, so the long list stays smooth.
 
@@ -20,12 +22,16 @@ import { runSims } from '../ui/sims-run.js';
 import { exportBtn, save } from '../ui/export.js';
 import { fileName } from '../export.js';
 import { classFile } from '../class-export.js';
+import { moveOf, moveText, spanText, sinceText } from '../moves.js';
 
 const KEY = 'md27.board';          // sessionStorage: filters and sort, kept for this session only
 const FIRST = 60, MORE = 120;      // rows in the first paint, then per batch
 const LEVELS = ['Power 4', 'Group of 5', 'FCS'];
 const SHOW = [['all', 'All players', () => true], ['board', 'On a public board', p => p.consensus_rank != null], ['in', 'Enter for sure', p => !canStay(p)], ['may', 'May stay in college', canStay],
   ['senior_bowl', 'Senior Bowl', p => p.invite === 'senior_bowl'], ['shrine', 'Shrine Bowl', p => p.invite === 'shrine']];
+
+// The Big Board opens in this order next time, for a link from another screen
+export const openSorted = sort => saveState({ ...loadState(), q: '', g: 'All', lvl: 'All', show: 'all', sort, dir: null });
 
 function loadState() {
   try { return JSON.parse(sessionStorage.getItem(KEY)) ?? {}; } catch (e) { return {}; }
@@ -39,12 +45,14 @@ export function view(el, D) {
   const boards = D.meta.boards ?? [], staying = D.meta.staying ?? [];
   const sim = p => shared.sims?.summary?.[D.index.get(p.id)];
   const r0 = v => (v == null ? null : Math.round(v));
+  const since = sinceText(D), moves = new Map(since ? P.map(p => [p.id, moveOf(D, p)]) : []);
 
   // Sort options. dir 1 = low first (ranks, picks), -1 = high first (chances, size). Nulls always go last.
   const SORTS = [
     { k: 'board', label: 'Board', get: p => p.board_rank, dir: 1, rank: true },
     { k: 'cons', label: 'Consensus', get: p => p.consensus_rank, dir: 1, rank: true },
     ...boards.map((b, i) => ({ k: `b${i}`, label: b.label, get: p => p.board_ranks?.[b.label], dir: 1, rank: true })),
+    ...(since ? [{ k: 'moved', label: `Rise or fall since ${since}`, get: p => moves.get(p.id)?.up, dir: -1 }] : []),
     { k: 'model', label: 'Model rank', get: p => p.model_rank, dir: 1, rank: true },
     { k: 'exp', label: 'Expected pick', get: p => p.mid_pick, dir: 1 },
     { k: 'drafted', label: 'Chance drafted', get: p => p.p_taken, dir: -1 },
@@ -61,10 +69,11 @@ export function view(el, D) {
   const sortBy = k => SORTS.find(s => s.k === k) ?? SORTS[0];
 
   // Columns. tier: xl = wide windows only, lg = laptop and up, md = tablet and up, xb = the single public boards, which make room for the
-  // simulations on a laptop. The sorted column always shows.
+  // simulations on a laptop. The sorted column always shows. own: only when it is the sorted one.
   const COLS = [
     { k: 'cons', label: 'Consensus', tier: 'md', v: p => p.consensus_rank ?? dash },
     ...boards.map((b, i) => ({ k: `b${i}`, label: b.short, title: b.label, tier: 'xb', v: p => p.board_ranks?.[b.label] ?? dash })),
+    { k: 'moved', label: 'Moved', tier: 'md', m: true, own: true, v: p => { const m = moves.get(p.id); return m ? h`<span class="${m.up > 0 ? 'bd-up' : m.up < 0 ? 'bd-down' : ''}">${spanText(m)}</span>` : dash; } },
     { k: 'model', label: 'Model', tier: 'lg', v: p => p.model_rank ?? dash },
     { k: 'exp', label: 'Exp. pick', tier: 'md', v: p => r0(p.mid_pick) ?? dash },
     { k: 'drafted', label: 'Drafted', tier: 'lg', v: p => pct(p.p_taken) },
@@ -148,11 +157,12 @@ export function view(el, D) {
     const s = sortBy(S.sort);
     const n = s.rank ? s.get(p) : p.board_rank;
     const numLabel = s.rank ? s.label : 'Board';
-    const sub = [p.group, p.school, classShort(p.class_year), p.height ? `${ht(p.height)}, ${wt(p.weight)}` : '', GAME[p.invite]].filter(Boolean).join(' · ');
+    const moved = s.k === 'moved' && moves.get(p.id);
+    const sub = (moved ? [p.group, p.school, moveText(moved)] : [p.group, p.school, classShort(p.class_year), p.height ? `${ht(p.height)}, ${wt(p.weight)}` : '', GAME[p.invite]]).filter(Boolean).join(' · ');
     return h`<div class="prow bd-r" style="${raw(playerStyle(p))}">
       <span data-tip="board.num" class="num ${n != null && n >= 100 ? 'small-num' : ''}" title="${numLabel} rank">${n ?? dash}</span>${face(p, 'round')}
       <span class="who"><a class="stretch" href="#player/${p.id}" aria-label="${p.name}, ${posName(p.group)}, ${p.school}. ${numLabel} rank ${n ?? 'none'}.">${p.name}</a><small>${sub}</small></span>
-      <span class="cols">${COLS.filter(c => !c.sims || shared.sims).map(c => h`<span class="col t-${c.tier}${c.w ? ' w' : ''}${c.n ? ' n' : ''}${c.k === S.sort ? ' on' : ''}${c.k === phoneKey ? ' ph' : ''}"${c.title ? raw(` title="${c.title}"`) : ''}>${c.label}<b>${c.v(p)}</b></span>`)}${starBtn(p.id, p.name)}</span>
+      <span class="cols">${COLS.filter(c => (!c.sims || shared.sims) && (!c.own || c.k === S.sort)).map(c => h`<span class="col t-${c.tier}${c.w ? ' w' : ''}${c.m ? ' m' : ''}${c.n ? ' n' : ''}${c.k === S.sort ? ' on' : ''}${c.k === phoneKey ? ' ph' : ''}"${c.title ? raw(` title="${c.title}"`) : ''}>${c.label}<b>${c.v(p)}</b></span>`)}${starBtn(p.id, p.name)}</span>
     </div>`;
   }
 
@@ -200,11 +210,12 @@ export function view(el, D) {
 
   function sortLabel() {
     const s = sortBy(S.sort);
-    const name = s.k === 'board' ? 'Board rank' : /^b\d/.test(s.k) ? `the ${s.label} rank` : s.k === 'cons' ? 'consensus rank' : s.label.toLowerCase();
+    const name = s.k === 'board' ? 'Board rank' : /^b\d/.test(s.k) ? `the ${s.label} rank` : s.k === 'cons' ? 'consensus rank' : s.k === 'moved' ? `the move on the public boards since ${since}` : s.label.toLowerCase();
     return `${name}, ${dirText(s, dirOf())}`;
   }
   function dirText(s, d) {
     if (['name', 'school'].includes(s.k)) return d === 1 ? 'A to Z' : 'Z to A';
+    if (s.k === 'moved') return d === -1 ? 'risers first' : 'fallers first';
     if (s.rank || ['exp', 'mock', 'class'].includes(s.k)) return d === 1 ? 'lowest first' : 'highest first';
     return d === -1 ? 'highest first' : 'lowest first';
   }

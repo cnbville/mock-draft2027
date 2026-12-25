@@ -9,6 +9,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "pipeline"))
 
+import board_moves  # noqa: E402
 import decisions  # noqa: E402
 from common import norm_college, norm_name  # noqa: E402
 
@@ -28,6 +29,24 @@ class Helpers(unittest.TestCase):
         self.assertEqual(norm_college("Ohio St."), "ohio state")
         self.assertEqual(norm_college("Mississippi"), "ole miss")
         self.assertEqual(norm_college("Miami (FL)"), "miami")
+
+
+class BoardMoves(unittest.TestCase):
+    def test_which_two_lists(self):
+        some = [("2026-10-14", "a"), ("2026-12-09", "b"), ("2027-01-02", "c"), ("2027-01-20", "d")]
+        self.assertEqual([x[1] for x in board_moves.pair(some)], ["b", "d"])           # the 2nd of January is less than four weeks before
+        self.assertEqual([x[1] for x in board_moves.pair(some[:2])], ["a", "b"])
+        self.assertIsNone(board_moves.pair(some[:1]))
+        self.assertIsNone(board_moves.pair(some[2:]))
+
+    def test_whose_rank_it_is(self):
+        people = [{"id": 1, "name": "Jordan Hall", "school": "Georgia", "group": "DT"}, {"id": 2, "name": "Jordan Hall", "school": "Akron", "group": "DT"},
+                  {"id": 3, "name": "Brauntae Johnson", "school": "Notre Dame", "group": "S"}, {"id": 4, "name": "Carl Moved", "school": "Miami", "group": "WR"}]
+        rows = [dict(zip(("rank", "name", "position", "school"), r)) for r in (("1", "Jordan Hall", "DI", "Georgia"), ("2", "Tae Johnson", "S", "Notre Dame"),
+                ("3", "Carl Moved Jr.", "WR", "Utah"), ("4", "Carl Moved", "WR", "Miami (FL)"), ("5", "Not Here", "QB", "Akron"), ("6", "Brauntae Johnson", "QB", "Yale"))]
+        got, lost = board_moves.ranks(rows, people, {"tae johnson": "brauntae johnson"}, {"DI": "DT", "S": "S", "WR": "WR", "QB": "QB"})
+        self.assertEqual(got, {1: 1, 3: 2, 4: 3})                                       # another school fits by position, the first line counts
+        self.assertEqual(lost, ["5 Not Here", "6 Brauntae Johnson"])
 
 
 class AppData(unittest.TestCase):

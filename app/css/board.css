@@ -46,9 +46,12 @@
 .v-board .bd-r .cols{gap:10px}
 .v-board .bd-r .col{width:60px;flex:none}
 .v-board .bd-r .col.w{width:76px}
+.v-board .bd-r .col.m{width:96px}
 .v-board .bd-r .col.n{width:40px}
 .v-board .bd-r .col.on{color:var(--fg);font-weight:700}
 .v-board .bd-r .star{margin-left:4px}
+.v-board .bd-up{color:var(--good)}
+.v-board .bd-down{color:#ff8a80}
 .v-board .bd-flag{display:inline-flex;align-items:center;justify-content:flex-end;gap:3px;color:var(--gold)}
 .v-board .bd-flag svg{width:13px;height:13px}
 .v-board .bd-more{height:1px}

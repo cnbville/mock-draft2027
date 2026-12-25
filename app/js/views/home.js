@@ -5,7 +5,8 @@
 // pauses on hover, focus, an open sheet or when scrolled away, and stays still when motion is reduced.
 // Swipe on touch screens, arrow keys on the dots, and a pause button.
 //
-// Shelves: Your board (when it has players), Top 10, Games to watch (while there are any), Quarterbacks, Where the boards disagree, Pick your team
+// Shelves: Your board (when it has players), Top 10, Games to watch (while there are any), Quarterbacks, Where the boards disagree,
+// Rising on the public boards (when a board has an older list), Pick your team
 // (2027 order, each tile opens the draft room with that team chosen: #mock/ABBR), Best at each position,
 // Who can still go back to school, and The model's sleepers. Every player item opens #player/ID.
 
@@ -21,6 +22,8 @@ import { shared } from './shared.js';
 import { fromPffModel } from '../stats.js';
 import { gameCard } from '../ui/game-parts.js';
 import { field, refreshCollege, TOP } from '../college-games.js';
+import { movers, sinceText } from '../moves.js';
+import { openSorted } from './board.js';
 
 const SLIDES = 5;          // top N of the consensus board in the hero
 const SHELF_MAX = 12;
@@ -79,6 +82,9 @@ export function view(el, D) {
     .sort((a, b) => b[1] - a[1] || a[0].consensus_rank - b[0].consensus_rank).slice(0, 10)
     .map(([p, gap]) => split(p, boards.map(b => [b.short, p.board_ranks[b.label]]), `${p.group} · ${p.school} · ${gap} spots apart`));
 
+  // Each board against its own older list
+  const rising = movers(D, SHELF_MAX).map(([p, m]) => split(p, [['Rank then', `${m.was}${m.more.was ? '+' : ''}`], ['Rank now', `${m.now}${m.more.now ? '+' : ''}`]], `${p.group} · ${p.school} · consensus No. ${p.consensus_rank ?? '–'}`));
+
   // Teams in 2027 draft order: each team at its first pick (the engine's pick list, trades applied).
   const firstPick = new Map();
   for (const k of buildPicks(D.teams)) if (!firstPick.has(k.owner)) firstPick.set(k.owner, k);
@@ -133,6 +139,7 @@ export function view(el, D) {
       <div id="hm-watch-slot">${watchShelf()}</div>
       ${shelfX({ title: 'Quarterbacks', note: 'In Big Board order', items: qbs })}
       ${shelfX({ title: 'Where the boards disagree', note: src('published', `Biggest gap between the ${COUNT[boards.length] ?? boards.length} public boards`), items: splits })}
+      ${shelfX({ title: `Rising since ${sinceText(D)}`, id: 'hm-rising', note: src('published', 'Each public board against its own older list'), link: { href: '#board', label: 'All risers and fallers' }, items: rising })}
       ${shelfX({ title: 'Pick your team', note: src('computed', `In projected 2027 draft order, from ${int(D.teams.sims ?? 2000)} simulations`), items: teams, cls: 'hm-teams' })}
       ${shelfX({ title: 'Best at each position', note: 'No. 1 at each spot on the Big Board', items: bestAt })}
       ${shelfX({ title: 'Who can still go back to school', note: src('estimated', 'Chance to declare: from who came back in past years. The deadline is January 19'), items: open })}
@@ -243,10 +250,11 @@ export function view(el, D) {
   const watch = el.querySelector('#hm-watch-slot'), onCollege = e => { if (e.detail.news) watch.innerHTML = String(watchShelf()); };
   document.addEventListener('md:college', onCollege);
   refreshCollege(D);
+  const offRise = on(el, 'click', '#hm-rising .shelf-head a', () => openSorted('moved'));
 
   return () => {
     io?.disconnect();
-    offEnd(); offDot(); offKey();
+    offEnd(); offDot(); offKey(); offRise();
     document.removeEventListener('md:board', onBoard);
     document.removeEventListener('md:college', onCollege);
   };

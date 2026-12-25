@@ -24,6 +24,7 @@
 .v-player .pl-lede{margin:-4px 0 14px;max-width:80ch}
 .v-player .pl-after{margin-top:10px;max-width:90ch}
 .v-player .pl-sublabel{margin:18px 0 10px}
+.v-player .pl-moves .tiles{grid-template-columns:repeat(auto-fill, minmax(150px, 1fr))}
 .v-player .pl-two{display:grid;grid-template-columns:repeat(2, minmax(0,1fr));gap:34px 28px;align-items:start}
 .v-player .pl-two > *{min-width:0}
 .v-player .pl-card{padding:18px;border-radius:var(--radius-lg);background:var(--fill-1);display:grid;gap:14px;align-content:start}

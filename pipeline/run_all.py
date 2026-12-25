@@ -4,7 +4,7 @@ import sys
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-STEPS = ["college.py", "players.py", "class_list.py", "model.py", "nfl.py", "build_app.py", "art.py", "draft_history.py", "combine.py", "trade_history.py", "ai_inputs.py", "college_games.py"]
+STEPS = ["college.py", "players.py", "class_list.py", "model.py", "nfl.py", "build_app.py", "art.py", "draft_history.py", "combine.py", "trade_history.py", "ai_inputs.py", "college_games.py", "board_moves.py"]
 
 for s in STEPS:
     print(f"== {s}", file=sys.stderr)
