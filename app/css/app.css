@@ -190,7 +190,7 @@ body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset
 .nw-group ul{list-style:none;display:grid;grid-template-columns:repeat(2, minmax(0,1fr));gap:12px}
 .nw-group a{display:flex;align-items:center;gap:14px;height:100%;padding:16px 18px;color:var(--fg2);font-size:14px;line-height:1.45;transition:background .18s}
 .nw-group a:hover{background:color-mix(in oklab, var(--raised) 88%, #fff)}
-.nw-group a > span{flex:1;min-width:0}
+.nw-group a > span{flex:1;min-width:0;align-self:flex-start}
 .nw-group a b{display:block;margin-bottom:3px;color:var(--fg);font-size:16px}
 .nw-group a svg{width:15px;height:15px;flex:none;color:var(--fg3)}
 @media (max-width:760px){

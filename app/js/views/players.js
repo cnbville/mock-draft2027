@@ -370,19 +370,20 @@ function games(el, T, alive, past, board) {
       ${pick('lpos', 'Position', [['', 'All'], ...POS_LIST.map(p => [p, posLabel(p)])])}${pick('lsort', 'Order', SORTS)}</div>${bar()}<div class="tk-list"></div>
       <p class="note">${src('published', 'Grades and stats: PFF, from your files')} ${src('computed', `Against his season: this game's grade minus his season grade. Ordered by grade, players with fewer than ${ENOUGH} snaps come last`)}</p>`);
   const [, top, list] = el.children, count = top.firstElementChild, out = top.lastElementChild, when = el.querySelector('[data-k="lweek"]');
-  let got = null, hits = [], shown = PAGE, run = 0;
+  let got = null, hits = [], shown = PAGE, run = 0, asked = !!state.lweek, skipped = null;      // asked: you chose the games yourself. skipped: the newest games, when nobody on the list played in them
   const diff = r => (r.grade == null || r.usual == null ? null : Math.round((r.grade - r.usual) * 10) / 10), enough = r => r.snaps == null || r.snaps >= ENOUGH;
   const by = { grade: r => r.grade, up: diff, down: r => (diff(r) == null ? null : -diff(r)), board: r => (board.at(r.id) ? -board.at(r.id) : null), snaps: r => r.snaps };
-  const said = w => (w.week ? weekLabel(state.llgs, w.week) : days(w.from, w.to)), before = () => got.weeks.find(w => (w.week ? w.week < got.week.week : w.from < got.week.from));
+  const said = w => (w.week ? weekLabel(state.llgs, w.week) : days(w.from, w.to)), before = (x = got) => x.weeks.find(w => (w.week ? w.week < x.week.week : w.from < x.week.from));
+  const listed = rows => { const only = board.on(state.llist); return rows.filter(r => (!only || only.has(r.id)) && plays(r.pos, state.lpos) && T.byId.has(r.id)); };
   const draw = () => {
     keep();
     if (!got) return;
     const only = board.on(state.llist), val = by[state.lsort];
-    hits = got.rows.filter(r => (!only || only.has(r.id)) && plays(r.pos, state.lpos) && T.byId.has(r.id))
+    hits = listed(got.rows)
       .sort((a, b) => (['board', 'snaps'].includes(state.lsort) ? 0 : enough(b) - enough(a)) || (val(b) ?? -1e4) - (val(a) ?? -1e4) || (b.grade ?? -1) - (a.grade ?? -1));
     out.disabled = !hits.length;
     const who = state.llist === 'class' ? ' of the 2027 class' : state.llist === 'mine' ? ' on My Board' : state.llist === 'follow' ? ' you follow' : '';
-    count.textContent = got.week ? `${plural(hits.length, 'player')}${who} played. Games: ${said(got.week)}.` : 'No games by week in your PFF files.';
+    count.textContent = got.week ? `${plural(hits.length, 'player')}${who} played. Games: ${said(got.week)}.${skipped ? ` Nobody on this list played in the newest ones, ${said(skipped)}.` : ''}` : 'No games by week in your PFF files.';
     list.innerHTML = String(hits.length ? h`${hits.slice(0, shown).map((r, i) => {
       const p = T.byId.get(r.id), no = board.at(r.id), d = diff(r);
       return h`<div class="tk-row tk-played"><a href="#history/${r.id}">${mark(T, r.lg, r.team, 38)}<span class="tk-name"><b>${p.name}</b><small>${posLabel(r.pos)} · ${teamOf(T, r.lg, r.team)?.name ?? ''}${no ? ` · 2027: No. ${no}` : ''}</small></span>
@@ -393,23 +394,29 @@ function games(el, T, alive, past, board) {
         <span class="tk-acts">${followBtn(r.id, p.name)}</span></div>`;
     })}${hits.length > shown ? h`<button type="button" class="btn small ghost tk-more" data-more>Show more</button>` : ''}`
       : empty(['mine', 'follow'].includes(state.llist) && !only.size ? { title: state.llist === 'mine' ? 'My Board is empty' : 'You follow no one yet', text: state.llist === 'mine' ? 'Press the star on any player of the 2027 class.' : 'Press Follow on any player.', iconName: 'star' }
-        : { title: 'Nobody played', text: 'Pick other games, or show everybody.', iconName: 'search', action: String(before() ? h`<button type="button" class="btn small" data-before>Show ${said(before())}</button>` : '') }));
+        : { title: 'Nobody played', text: state.llgs === 'nfl' && state.llist === 'class' ? 'The 2027 class plays in college.' : 'Pick other games, or show everybody.', iconName: 'search',
+          action: String(state.llgs === 'nfl' && state.llist ? h`<button type="button" class="btn small" data-all>Show everybody</button>` : before() ? h`<button type="button" class="btn small" data-before>Show ${said(before())}</button>` : '') }));
   };
   const load = async () => {
     const my = ++run;
     count.textContent = 'Loading…'; out.disabled = true;
     try {
-      const x = await latest(T, LGS[state.llgs], state.lweek);
+      const newest = await latest(T, LGS[state.llgs], state.lweek);
+      let x = newest;
+      // Without a choice of yours it opens on the newest games with somebody to show: a late bowl can have nobody of the 2027 class
+      for (let i = 0; i < 5 && !asked && x.week && before(x) && !listed(x.rows).length && board.on(state.llist)?.size !== 0; i++) x = await latest(T, LGS[state.llgs], before(x).id);
+      if (!listed(x.rows).length) x = newest;
       if (my !== run || !alive()) return;
-      got = x; shown = PAGE; state.lweek = x.week && x.week !== x.weeks[0] ? x.week.id : '';
-      when.innerHTML = String(h`${x.weeks.map((w, i) => option(i ? w.id : '', w.id === 'last' ? 'Last 7 days' : `${said(w)}${i ? '' : ' (newest)'}`, state.lweek))}`);
+      got = x; shown = PAGE; skipped = x === newest ? null : newest.week;
+      if (!skipped) state.lweek = x.week && x.week !== x.weeks[0] ? x.week.id : '';      // the next visit looks at the newest games again
+      when.innerHTML = String(h`${x.weeks.map((w, i) => option(i ? w.id : '', w.id === 'last' ? 'Last 7 days' : `${said(w)}${i ? '' : ' (newest)'}`, skipped ? x.week.id : state.lweek))}`);
       draw();
     } catch (e) { if (my === run && alive()) count.textContent = `${e.message}. Open the tracker again to rebuild it.`; }
   };
   const label = (opts, v) => opts.find(([x]) => x === v)[1];
   const about = () => facts([['Players', label(LISTS, state.llist)], ['Games', got.week && `${said(got.week)}${got.week.to ? `, ${got.week.to.slice(0, 4)}` : ''}`], ['Position', posLabel(state.lpos)], ['Order', label(SORTS, state.lsort)]]);
-  const offs = [on(el, 'input', '[data-k]', (e, x) => { state[x.dataset.k] = x.value; if (x.dataset.k === 'llgs') state.lweek = ''; if (['llgs', 'lweek'].includes(x.dataset.k)) load(); else { shown = PAGE; draw(); } }),
-    on(el, 'click', '[data-more]', () => { const from = shown; shown += PAGE; draw(); firstNew(el, from); }), on(el, 'click', '[data-before]', () => { state.lweek = before().id; load(); }), wireFollow(el, T),
+  const offs = [on(el, 'input', '[data-k]', (e, x) => { state[x.dataset.k] = x.value; if (x.dataset.k === 'llgs') { state.lweek = ''; asked = false; } if (x.dataset.k === 'lweek') asked = true; if (['llgs', 'lweek'].includes(x.dataset.k) || (x.dataset.k === 'llist' && !asked)) load(); else { shown = PAGE; draw(); } }),
+    on(el, 'click', '[data-more]', () => { const from = shown; shown += PAGE; draw(); firstNew(el, from); }), on(el, 'click', '[data-before]', () => { state.lweek = before().id; asked = true; load(); }), on(el, 'click', '[data-all]', () => { state.llist = el.querySelector('[data-k="llist"]').value = ''; load(); }), wireFollow(el, T),
     on(el, 'click', '[data-export]', () => save(fileName('games', got.week.id === 'last' ? got.week.to : got.week.id, state.llist && label(LISTS, state.llist), posLabel(state.lpos)), latestFile(T, hits, about(), { at: board.at, diff }), plural(hits.length, 'player')))];
   load();
   return () => { run++; offs.forEach(f => f()); };
