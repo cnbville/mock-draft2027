@@ -49,6 +49,7 @@ test('saved search: a chart comes back as one, and its filters are the same as i
   const kept = snapshot(T, 'stats', stats({ view: 'chart', cx: 'tgt', cy: 'slot_pct', cmark: 'mine' }));
   assert.deepEqual((({ view, cx, cy, cmark }) => [view, cx, cy, cmark])(restore(T, 'stats', kept)), ['chart', 'tgt', 'slot_pct', 'mine']);
   assert.ok(same(T, 'stats', stats(), kept));
+  assert.ok(!same(T, 'stats', stats(), kept, true) && same(T, 'stats', stats({ view: 'chart', cx: 'tgt', cy: 'slot_pct', cmark: 'mine' }), kept, true), 'a second search with the same filters, as a chart');
   assert.ok(!same(T, 'stats', stats({ spos: 'TE' }), kept));
   assert.equal(restore(T, 'stats', { ...kept, unit: 'game' }).cy, '', 'single games have no such stat');
   const { view, cx, cy, cmark, ...older } = kept;

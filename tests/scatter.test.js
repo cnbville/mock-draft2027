@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { axis, middle, standouts, place } from '../app/js/scatter.js';
+import { axis, middle, standouts, spots, place } from '../app/js/scatter.js';
 
 test('chart: an axis has round numbers and holds every value', () => {
   assert.deepEqual(axis([40, 157], 8), { lo: 40, hi: 160, step: 20, ticks: [40, 60, 80, 100, 120, 140, 160] });
@@ -26,6 +26,12 @@ test('chart: the names go to whoever is ahead in both stats, the marked ones fir
   assert.equal(standouts([...dots, star], 1, { lowY: true })[0].y, 1, 'where the small number is the good one');
   assert.deepEqual(standouts([], 5), []);
   assert.deepEqual(standouts([{ x: 1, y: 1 }, { x: 1, y: 1 }, { x: 1, y: 1 }], 5), [], 'all the same');
+});
+
+test('chart: players with the same numbers share one spot, the marked ones first', () => {
+  const [a, b, c, d] = [{ x: 3, y: 1, on: false }, { x: 3, y: 1, on: true }, { x: 1, y: 3, on: false }, { x: 3, y: 1, on: false }], got = spots([a, b, c, d]);
+  assert.deepEqual(got.map(s => [s.x, s.y, s.on, s.dots.length]), [[3, 1, true, 3], [1, 3, false, 1]]);
+  assert.deepEqual(got[0].dots, [b, a, d]);
 });
 
 test('chart: a name covers no other name and stays inside', () => {

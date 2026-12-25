@@ -5,7 +5,9 @@
 //   middle(values)            the median
 //   standouts(dots, n)        the dots worth a name, best first: far ahead of the others in both stats together.
 //                             dots: [{x, y, on}], lowX/lowY when the small number is the good one. The marked ones (on) come first
-//   place(wanted, box, taken) where the names go: [{dot, x, y, end}]. A name that would cover another name or leave the box is left out
+//   spots(dots)               [{x, y, on, dots}]: one spot per pair of numbers, since whole-number stats put many players on the same one. The marked
+//                             players of a spot come first, and it is a marked one with only one of them
+//   place(wanted, box)        where the names go: [{dot, x, y, end}]. A name that would cover another name or leave the box is left out
 export const nice = v => { const p = 10 ** Math.floor(Math.log10(v || 1)), f = v / p; return (f <= 1 ? 1 : f <= 2 ? 2 : f <= 5 ? 5 : 10) * p; };
 
 export function axis(values, about = 5) {
@@ -29,6 +31,12 @@ export function standouts(dots, n, { lowX = false, lowY = false } = {}) {
   const x = ahead(dots.map(d => d.x), lowX), y = ahead(dots.map(d => d.y), lowY), score = d => x(d.x) + y(d.y);
   const best = dots.map(d => [d, score(d)]).filter(([, s]) => s > 0).sort((a, b) => b[1] - a[1]).map(([d]) => d), on = best.filter(d => d.on).slice(0, Math.ceil(n * 0.6));
   return [...on, ...best.filter(d => !on.includes(d))].slice(0, n);
+}
+
+export function spots(dots) {
+  const at = new Map();
+  for (const d of dots) { const k = `${d.x}|${d.y}`; if (at.has(k)) at.get(k).push(d); else at.set(k, [d]); }
+  return [...at.values()].map(list => ({ x: list[0].x, y: list[0].y, on: list.some(d => d.on), dots: [...list.filter(d => d.on), ...list.filter(d => !d.on)] }));
 }
 
 // wanted: [{x, y, text}] in pixels, the most important first. One letter is about 6.4 pixels wide at this size

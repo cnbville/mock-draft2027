@@ -61,8 +61,9 @@ On a player's page, under Season by season (Claude's idea, 2026-12-25): what his
 "Chart" next to "Table" in Search by stats (Claude's idea, 2026-12-25): the players of the table as dots, one stat across and one up.
 - It starts with how much he played across and what the table is sorted by up. Any two stats can be picked. It works for totals, per game, single games and against last season.
 - The 2027 class is blue. "Marked in blue" switches to My Board, the players you follow or those with a note. The names go to whoever is furthest ahead of the middle in both stats together, the marked ones first, as long as no name covers another. The dashed lines are the medians (computed).
-- Click a dot to open the player. On a phone the first tap shows him, the second one opens him. At most 1,500 dots, the first ones of the table.
-- A saved search keeps the chart too. Logic: `app/js/scatter.js` (tested), the drawing: `app/js/ui/scatter.js`.
+- Click a dot to open the player. On a phone the first tap shows him, the second one opens him. At most 1,500 players, the first ones of the table.
+- Whole numbers (touchdowns, drops) put many players on the same spot. Such a dot grows with their number, and pointing at it says how many more there are, with four names, the marked players first.
+- A saved search keeps the chart too. The same filters can be saved once as a table and again as a chart. Logic: `app/js/scatter.js` (tested), the drawing: `app/js/ui/scatter.js`.
 
 ## Saved searches
 In Find a player and Search by stats, "Save this search" keeps the filters and the order under a name (Claude's idea, 2026-12-25). The saved ones stand above the filters, and the one on screen is marked. A search saved on the newest season always looks at the newest season. They are kept with your board, so Export and Import in My Board carry them. Logic: `app/js/searches.js`, the row of buttons: `app/js/ui/saved-searches.js`.

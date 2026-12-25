@@ -3,7 +3,7 @@
 //
 //   snapshot(T, tab, state)    the filters as they are saved. The newest season is saved as that, so after the next update the search looks at the new one
 //   restore(T, tab, filters)   the filters to put back, without what this version or these files don't know. null when nothing is left to search by
-//   same(T, tab, state, filters)   are these the filters on screen? Table or chart makes no difference
+//   same(T, tab, state, filters, all)   are these the filters on screen? all: and is it the same table or chart too
 //   nameFor(facts)             a name to start from, out of what the Excel file says about the filters: [[label, value]]
 import { LGS } from './tracker.js';
 
@@ -40,8 +40,8 @@ export function restore(T, tab, filters) {
   return out;
 }
 
-export function same(T, tab, state, filters) {
-  const [a, b] = [snapshot(T, tab, state), filters].map(f => { const got = restore(T, tab, f); return JSON.stringify(got && { ...got, view: 0, cx: 0, cy: 0, cmark: 0 }); });
+export function same(T, tab, state, filters, all = false) {
+  const [a, b] = [snapshot(T, tab, state), filters].map(f => { const got = restore(T, tab, f); return JSON.stringify(got && (all ? got : { ...got, view: 0, cx: 0, cy: 0, cmark: 0 })); });
   return a === b && a !== 'null';
 }
 

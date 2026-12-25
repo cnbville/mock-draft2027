@@ -21,11 +21,13 @@ export function savedRow(el, T, tab, state, open) {
       el.hidden = !list.length;
       el.innerHTML = String(list.length ? h`<span class="label">Saved searches</span>${list.map((s, i) => h`<span class="tk-mine"><button type="button" data-go="${i}">${s.name}</button><button type="button" data-gone="${i}" aria-label="Remove the saved search ${s.name}">${icon('close')}</button></span>`)}` : '');
     }
-    for (const b of el.querySelectorAll('[data-go]')) { const on = same(T, tab, state, list[+b.dataset.go].with); b.setAttribute('aria-pressed', String(on)); b.parentElement.classList.toggle('on', on); }
+    // The one with the same table or chart, or else every one with these filters
+    const exact = list.find(s => same(T, tab, state, s.with, true));
+    for (const b of el.querySelectorAll('[data-go]')) { const one = list[+b.dataset.go], on = exact ? one === exact : same(T, tab, state, one.with); b.setAttribute('aria-pressed', String(on)); b.parentElement.classList.toggle('on', on); }
   };
   const put = list => { store.setSearches([...store.get().searches.filter(s => s.tab !== tab), ...list]); draw(); };
   const ask = facts => {
-    const now = snapshot(T, tab, state), was = mine().find(s => same(T, tab, state, s.with)), follows = [now.season, now.years].includes(NEWEST);
+    const now = snapshot(T, tab, state), was = mine().find(s => same(T, tab, state, s.with, true)), follows = [now.season, now.years].includes(NEWEST);
     const bs = bottomSheet({
       label: 'Save this search', initialFocus: 'input',
       content: String(h`<form class="tk-save"><h3>Save this search</h3><label><span class="label">Name</span><input class="input" maxlength="80" autocomplete="off" value="${was?.name ?? nameFor(follows ? facts.filter(([label]) => !['Season', 'Played in'].includes(label)) : facts)}"></label>
