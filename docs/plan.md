@@ -15,7 +15,7 @@ How figures are labelled:
 2. **Scouting.** Stats by season, stats adjusted for context, stat-based trait estimates, size scores (athletic scores once the combine is in), past-player comparisons, risk flags.
 3. **Prediction.** A model trained on past drafts: where a player is likely to go, and what players drafted there became (bust, backup, starter, good starter, Pro Bowl level).
 4. **Pick value.** A value for every pick, computed from what real picks produced, next to the classic Jimmy Johnson chart.
-5. **Your board.** Your own ranking, tiers, notes and trait grades, next to three public boards and the model's board. Saved in the browser, exportable to a file.
+5. **Your board.** Your own ranking, tiers, notes and trait grades, next to the public boards and the model's board. Saved in the browser, exportable to a file.
 6. **Teams.** All 32 teams with roster holes, cap commitments, their real 2027 picks (with trades) and a projected draft order from the 2026 season so far.
 7. **Draft day.** A full 7-round mock. You pick for any team; the AI picks for the rest using needs, position value, its own board, its draft habits and some chance of a reach. Trades up and down, a live board, position runs, and the undrafted free agent rush.
 8. **Many drafts.** Run hundreds of mocks at once to see each prospect's range and likely teams.
@@ -36,7 +36,7 @@ All free and open. What tonight's network allowed is noted.
 | Combine 2000-2026 | nflverse `combine` | For percentiles and comparisons. |
 | NFL rosters, snaps and contracts | nflverse (contracts from OverTheCap) | Cap numbers are estimated from contract averages. |
 | NFL 2026 games and results, pick trades | nflverse `nfldata` | Trades are listed up to April 2026. |
-| Public big boards | PFF (2026-04-28, top 150), CBS Sports Mike Renner (2026-10-14, top 150), NFL Draft Buzz (fetched 2026-10-15, top 100) | Copied from the public pages by a summariser; spot-check against the source. |
+| Public big boards | Since 2026-12-25: the consensus of 170 boards (BigBoard.cc, 2026-12-23), of 26 boards (Stick to the Model, 2026-12-22), CBS Sports Mike Renner (2026-12-09) and Pro Football Network (2026-12-14). The older lists only say who rose and fell. | Copied from the public pages. Links and weights: `docs/data.md`. |
 | College Football Data API directly, PFF grades, film, medicals, interviews, Pro Football Reference pages | **Not available** | The CFBD API and most sports sites were blocked by tonight's network. PFF grades and film are never free. |
 
 ## 3. How each part works
@@ -94,7 +94,7 @@ Computed from the data: low games played in a season (could be injury, suspensio
 
 ### 3.11 The AI teams on draft day
 Each pick weighs, picked by Claude:
-- **Board value**: the consensus of the three public boards (average rank, weighted to the newest; a player missing from a board counts as 30 past its end), 80% consensus and 20% model for board players, the model alone (discounted) for the rest. Each team's grades then spread players apart more than the flat value chart (power 1.6) and add their own noise (each team's board differs, as real boards do).
+- **Board value**: the consensus of the four public boards (average rank, weighted to the ones that are made of many boards; a player missing from a board counts as 30 past its end), 80% consensus and 20% model for board players, the model alone (discounted) for the rest. Each team's grades then spread players apart more than the flat value chart (power 1.6) and add their own noise (each team's board differs, as real boards do).
 - **Position value**: how early each position goes in real drafts 2000-2026 compared with board rank (computed). A QB or edge rusher gets a premium, a running back or safety a discount.
 - **Need**: bigger at the top of a team's needs, fading in later rounds.
 - **Team habits**: each team's own position habits and trade rate from its last five drafts, blended with the league average (computed). Picked by Claude: team habits, not GM habits, because GM changes aren't in the data.
