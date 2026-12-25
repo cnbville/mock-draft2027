@@ -235,7 +235,7 @@ final class Tracker: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuIt
         window.makeFirstResponder(web)
         #if SELFTEST
         web.setValue(false, forKey: "windowOcclusionDetectionEnabled")               // a covered page draws no fades
-        if ProcessInfo.processInfo.environment["TRACKER_RELEASES"] != nil {
+        if ProcessInfo.processInfo.environment["TRACKER_UPDATES"] != nil {
             window.orderBack(nil)                                 // the many short starts of mac/check_update.py stay out of sight
         } else {
             window.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]    // also over an app in full screen

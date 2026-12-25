@@ -4,7 +4,7 @@
 # Nothing of yours changes. The test copy works on a clone of the PFF tables and of the app's own data (it takes no space), in the results folder:
 # test/result.json and a picture of every screen. mac/selftest.js says what is tested. The clone and the pictures show PFF data, so they stay on
 # this Mac. AI_MODEL=file tries a newer draft AI (the `ai` block of draft-model.json) before it goes into the real one.
-# Then the test copy has to update itself, from made-up releases: mac/check_update.py.
+# Then the test copy has to update itself, from made-up versions: mac/check_update.py.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 OUT="${1:-$(mktemp -d "${TMPDIR:-/tmp}/player-tracker.XXXXXX")}"

@@ -1,12 +1,12 @@
-// New versions install themselves. Each time the app opens it asks GitHub for this repo's releases. A newer Player Tracker is fetched and checked,
-// takes this one's place, and the app opens again: a few seconds. When it takes longer than that you keep working, and the new version goes in
-// when you quit. Without internet, or when anything about the download is not right, the app stays as it is.
+// New versions install themselves. Each time the app opens it reads download/version.json on the main branch of this repo. A newer Player Tracker is
+// fetched and checked, takes this one's place, and the app opens again: a few seconds. When it takes longer than that you keep working, and the
+// new version goes in when you quit. Without internet, or when anything about the download is not right, the app stays as it is.
 //
-// What is checked: the file against the SHA-256 that GitHub gives for it, that the app inside is Player Tracker in the version the file's name
-// says and runs on this macOS, and that its signature fits its files. That signature is "ad hoc" (no Apple developer id), so what vouches for a
-// new version is the repo: who can publish a release there can change this app.
+// What is checked: the file against the SHA-256 in version.json, that the app inside is Player Tracker in that version and runs on this macOS, and
+// that its signature fits its files. That signature is "ad hoc" (no Apple developer id), so what vouches for a new version is the repo: who can
+// change its main branch can change this app.
 //
-// How a new version gets there: mac/release.sh. The test: mac/check_update.py, which mac/check.sh runs.
+// How a new version gets there: mac/publish.sh. The test: mac/check_update.py, which mac/check.sh runs.
 import AppKit
 import CryptoKit
 import Security
@@ -17,26 +17,9 @@ struct Trouble: LocalizedError {
     init(_ words: String) { errorDescription = words }
 }
 
-/// A Player Tracker on GitHub.
-struct Release {
-    let version: String, file: URL, sum: String?, page: URL
-
-    /// The newest one in GitHub's answer. The name of the .dmg says which version it is, such as Player-Tracker-1.3.dmg. A release without such a
-    /// file belongs to the repo's other app.
-    static func newest(in answer: Data) throws -> Release? {
-        struct Item: Decodable {
-            struct File: Decodable { let name: String, digest: String?, browser_download_url: URL }
-            let draft: Bool, prerelease: Bool, html_url: URL, assets: [File]
-        }
-        let all = try JSONDecoder().decode([Item].self, from: answer).filter { !$0.draft && !$0.prerelease }
-        return all.flatMap { item in
-            item.assets.compactMap { file -> Release? in
-                guard file.name.range(of: #"^Player-Tracker-[0-9]+(\.[0-9]+)*\.dmg$"#, options: .regularExpression) != nil else { return nil }
-                return Release(version: String(file.name.dropFirst(15).dropLast(4)), file: file.browser_download_url, sum: file.digest, page: item.html_url)
-            }
-        }.max { $1.isNewer(than: $0.version) }
-    }
-
+/// The Player Tracker that waits on GitHub: download/version.json in this repo, with the .dmg next to it.
+struct Release: Decodable {
+    let version: String, sha256: String
     func isNewer(than other: String) -> Bool { version.compare(other, options: .numeric) == .orderedDescending }
 }
 
@@ -44,10 +27,10 @@ struct Release {
     static let mine = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0"
     #if SELFTEST
     // The test build only looks where the test tells it to
-    private static let list = ProcessInfo.processInfo.environment["TRACKER_RELEASES"].flatMap(URL.init(string:))
+    private static let place = ProcessInfo.processInfo.environment["TRACKER_UPDATES"].flatMap(URL.init(string:))
     private static let patience = Double(ProcessInfo.processInfo.environment["TRACKER_PATIENCE"] ?? "") ?? 15
     #else
-    private static let list = URL(string: "https://api.github.com/repos/cnbville/mock-draft2027/releases?per_page=20")
+    private static let place = URL(string: "https://raw.githubusercontent.com/cnbville/mock-draft2027/main/download/version.json")
     private static let patience = 15.0                // seconds after the start in which the app may open itself again
     #endif
 
@@ -61,25 +44,25 @@ struct Release {
 
     /// Looks for a newer version. `asked`: you chose it in the menu. Then you hear about it as well when there is none, or when it didn't work.
     func look(asked: Bool = false) {
-        guard !busy, let list = Self.list else { return }
+        guard !busy, let place = Self.place else { return }
         if ready != nil { return asked ? restart() : () }
         busy = true
         Task {
             defer { busy = false }
             do {
-                guard let new = try await Self.find(list) else {
+                guard let new = try await Self.find(place) else {
                     if asked { say("This is the newest version.", "You have Player Tracker \(Self.mine).") }
                     return
                 }
                 // The last try to get this very version left the old one in place: not again and again at every start
-                let failed = UserDefaults.standard.string(forKey: "updating") == new.version
+                let failed = UserDefaults.standard.string(forKey: "updating") == new.version, dmg = place.deletingLastPathComponent().appendingPathComponent("Player-Tracker-\(new.version).dmg")
                 if Self.fixed || (failed && !asked) {
-                    card.show("Version \(new.version) is out", "This copy can't update itself. Get the new one and drag it into Applications.", button: "Get It") { NSWorkspace.shared.open(new.page) }
+                    card.show("Version \(new.version) is out", "This copy can't update itself. Get the new one and drag it into Applications.", button: "Get It") { NSWorkspace.shared.open(dmg) }
                     return card.hide(after: 30)
                 }
                 card.show("Version \(new.version) is here", "Player Tracker opens again by itself in a moment.", share: 0)
                 do {
-                    try await get(new)
+                    try await get(new, dmg)
                 } catch {
                     card.hide()
                     drop()
@@ -97,13 +80,11 @@ struct Release {
 
     @objc func lookNow() { look(asked: true) }
 
-    private static func find(_ list: URL) async throws -> Release? {
-        var question = URLRequest(url: list, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 10)
-        question.setValue("application/vnd.github+json", forHTTPHeaderField: "Accept")
-        let (answer, response) = try await URLSession.shared.data(for: question)
+    private static func find(_ place: URL) async throws -> Release? {
+        let (answer, response) = try await URLSession.shared.data(for: URLRequest(url: place, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 10))
         try good(response)
-        guard let new = try Release.newest(in: answer), new.isNewer(than: mine) else { return nil }
-        return new
+        let new = try JSONDecoder().decode(Release.self, from: answer)
+        return new.isNewer(than: mine) ? new : nil
     }
 
     nonisolated private static func good(_ response: URLResponse?) throws {
@@ -117,13 +98,13 @@ struct Release {
     }
 
     /// Fetches it and takes the app out of the .dmg, into `room`.
-    private func get(_ new: Release) async throws {
+    private func get(_ new: Release, _ there: URL) async throws {
         let room = try FileManager.default.url(for: .itemReplacementDirectory, in: .userDomainMask, appropriateFor: Bundle.main.bundleURL, create: true)
         self.room = room
         let dmg = room.appendingPathComponent("new.dmg"), app = fresh
         var watch: NSKeyValueObservation?
         try await withCheckedThrowingContinuation { (done: CheckedContinuation<Void, Error>) in
-            let task = URLSession.shared.downloadTask(with: new.file) { file, response, error in
+            let task = URLSession.shared.downloadTask(with: there) { file, response, error in
                 do {
                     guard let file = file else { throw error ?? Trouble("Nothing arrived.") }
                     try Self.good(response)
@@ -143,10 +124,8 @@ struct Release {
 
     nonisolated private static func unpack(_ new: Release, _ dmg: URL, to app: URL) throws {
         let files = FileManager.default
-        if let sum = new.sum {
-            let got = SHA256.hash(data: try Data(contentsOf: dmg)).map { String(format: "%02x", $0) }.joined()
-            guard sum == "sha256:" + got else { throw Trouble("The download is not the file that GitHub describes.") }
-        }
+        let sum = SHA256.hash(data: try Data(contentsOf: dmg)).map { String(format: "%02x", $0) }.joined()
+        guard sum == new.sha256 else { throw Trouble("The download did not arrive whole.") }
         let image = dmg.deletingLastPathComponent().appendingPathComponent("image", isDirectory: true)
         try files.createDirectory(at: image, withIntermediateDirectories: true)
         guard run("/usr/bin/hdiutil", "attach", dmg.path, "-nobrowse", "-readonly", "-quiet", "-mountpoint", image.path) else { throw Trouble("The .dmg does not open.") }
@@ -157,7 +136,7 @@ struct Release {
         try files.copyItem(at: inside, to: app)
 
         let info = NSDictionary(contentsOf: app.appendingPathComponent("Contents/Info.plist")) as? [String: Any] ?? [:]
-        guard info["CFBundleShortVersionString"] as? String == new.version else { throw Trouble("The .dmg holds another version than its name says.") }
+        guard info["CFBundleShortVersionString"] as? String == new.version else { throw Trouble("The .dmg holds another version than GitHub says.") }
         let needs = ((info["LSMinimumSystemVersion"] as? String ?? "").split(separator: ".").map { Int($0) ?? 0 } + [0, 0]).prefix(2).map { $0 }
         guard ProcessInfo.processInfo.isOperatingSystemAtLeast(OperatingSystemVersion(majorVersion: needs[0], minorVersion: needs[1], patchVersion: 0)) else { throw Trouble("It needs macOS \(needs[0]).\(needs[1]).") }
         var found: SecStaticCode?, rule: SecRequirement?

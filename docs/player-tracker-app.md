@@ -2,7 +2,7 @@
 
 A normal Mac app: it sits in Applications, opens from Spotlight or the Dock, and shows the tracker and the mock draft in its own window. Asked for by Raichel on 2026-12-24, as a `.dmg` to download. The PFF files stay where they are.
 
-**Download**: [the newest version](https://github.com/cnbville/mock-draft2027/releases/latest), on GitHub since 2026-12-25 (asked for by Raichel). Later versions install themselves.
+**Download**: [the newest version](https://github.com/cnbville/mock-draft2027/raw/main/download/Player-Tracker-1.3.dmg), on GitHub since 2026-12-25 (asked for by Raichel). Later versions install themselves.
 
 It is not the Mock Draft 2027 app (`docs/mac-app.md`). That one is the free version, built on GitHub, and can't read PFF files.
 
@@ -17,7 +17,7 @@ It is not the Mock Draft 2027 app (`docs/mac-app.md`). That one is the free vers
 The first start takes over the older tracker in `<pff folder>/tracker`: its data moves to the app's own folder, and what is left of it goes to the Trash. Without an older tracker, the first start reads every PFF file, about two minutes. The draft model on PFF (`draft-model.json`) can't be made from there: see `docs/pff-model.md`.
 
 ## A new version
-The app gets it by itself (asked for by Raichel, 2026-12-25). Each time it opens, it asks GitHub for the newest release. A newer version is fetched (about 5 MB) and checked, takes the place of the old one, and the app opens again: a few seconds. When that isn't done 15 seconds after the start, you keep working and the new version goes in when you quit. Without internet, or when something about the download is not right, the old version stays. To look right away: Player Tracker menu > **Check for Updates**.
+The app gets it by itself (asked for by Raichel, 2026-12-25). Each time it opens, it reads `download/version.json` on the `main` branch of this repo. A newer version is fetched (about 5 MB) and checked, takes the place of the old one, and the app opens again: a few seconds. When that isn't done 15 seconds after the start, you keep working and the new version goes in when you quit. Without internet, or when something about the download is not right, the old version stays. To look right away: Player Tracker menu > **Check for Updates**.
 
 Your board, saved drafts, notes and the PFF data stay: they are not in the app itself. New PFF data still comes with **Get new PFF data**, not by itself.
 
@@ -30,10 +30,11 @@ Picked by Claude, confirm later: it installs without asking first; the 15 second
 ## Publishing a version
 1. Raise the version in `mac/Info.plist`, write what is new at the top of `app/js/news.js`, and commit.
 2. On a Mac: `mac/check.sh`. Every part has to say "Fine.".
-3. Push the commit. Then, on any computer with `gh`: `mac/release.sh "<folder>/app/Player Tracker.dmg"`. It uploads the file to a draft, compares the checksum, and only then makes the release public.
-4. `python3 mac/check_update.py "<folder>/Player Tracker Test.app" <work folder> --github`: the real release has to be found, fetched and opened.
+3. `mac/publish.sh "<folder>/app/Player Tracker.dmg"` puts the file into `download/`, writes its version and checksum into `download/version.json`, and points the links to it. Commit that and push it.
+4. `python3 mac/check_update.py "<folder>/Player Tracker Test.app" <work folder> --github <branch>`: the real file has to be found, fetched and opened.
+5. Merge it into `main`, with Raichel's OK. From then on every Player Tracker takes it at its next start.
 
-The file's name says which version it is, such as `Player-Tracker-1.3.dmg`. Releases without such a file don't count, so the repo's other app can have releases too. The app trusts the repo: who can publish a release there can change the app on every Mac that has it.
+The app trusts the repo: who can change its `main` branch can change the app on every Mac that has it. The `.dmg` lies in the repo itself, because Claude's sessions may not make GitHub releases. Each version adds about 5 MB to the repo's history.
 
 ## Where things are
 
@@ -68,6 +69,6 @@ TRACKER_HOME=/tmp/t/home TRACKER_TEST=/tmp/t/selftest.js "/tmp/t/Player Tracker 
 
 `mac/check.sh` is the one to run before anybody gets a new version. It takes about ten minutes, changes nothing of yours, and ends with "Fine." or a list of what is wrong.
 
-The last line is what it does for the test: it runs `mac/selftest.js` (copy it to `/tmp/t` first) in the test copy: every screen, search, the latest games, 15 histories, two team pages, a whole mock draft with its export, a trade call that it counters, and simulations. It writes `result.json` and pictures next to the script and quits. After that the test copy updates itself from made-up releases (`mac/check_update.py`): a newer version, nothing newer, no internet, a damaged download, a wrong or changed app, a slow connection. **Give it a copy of the PFF folder** (`cp -Rc` takes no space), because the first start moves the older tracker's data.
+The last line is what it does for the test: it runs `mac/selftest.js` (copy it to `/tmp/t` first) in the test copy: every screen, search, the latest games, 15 histories, two team pages, a whole mock draft with its export, a trade call that it counters, and simulations. It writes `result.json` and pictures next to the script and quits. After that the test copy updates itself from made-up versions (`mac/check_update.py`): a newer version, nothing newer, no internet, a damaged download, a wrong or changed app, a slow connection. **Give it a copy of the PFF folder** (`cp -Rc` takes no space), because the first start moves the older tracker's data.
 
 The pictures in the `.dmg` window come from `mac/dmg-window.html`. The version number is in `mac/Info.plist`.

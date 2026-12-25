@@ -24,7 +24,7 @@ enum SelfTest {
         started = true
         Task { @MainActor in
             var calm = 0          // half seconds with nothing going on; the page loads again when data moves in
-            let enough = ProcessInfo.processInfo.environment["TRACKER_RELEASES"] == nil ? 4 : 1
+            let enough = ProcessInfo.processInfo.environment["TRACKER_UPDATES"] == nil ? 4 : 1
             while calm < enough, ProcessInfo.processInfo.environment["TRACKER_TEST_NOW"] == nil {      // set it to see the first start itself
                 try? await Task.sleep(nanoseconds: 500_000_000)
                 calm = tracker.state["phase"] as? String == "idle" && !tracker.web.isLoading && !tracker.updates.busy ? calm + 1 : 0
