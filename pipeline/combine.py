@@ -35,6 +35,10 @@ COLLEGE = {"Alabama-Birmingham": "UAB", "California-Davis": "UC Davis", "Middle 
            "Charleston": "Charleston (WV)", "Southern Utah State": "Southern Utah", "Culver-Stockton College": "Culver-Stockton", "Northeastern (MA)": "Northeastern", "Monmouth (NJ)": "Monmouth"}
 
 
+# Rows with another man's name, id and school: {(year, name, position): what is right}. Craig Davis of LSU was called Buster too
+RIGHT = {(2007, "Buster Davis", "WR"): ["Craig Davis", "DaviCr00", "LSU"]}
+
+
 def inches(h):
     try:
         feet, inch = str(h).split("-")
@@ -61,20 +65,25 @@ def main():
         name = known(name)
         return COLLEGE.get(name) or name.replace("East. ", "Eastern ").replace("West. ", "Western ")
 
-    c["height"], c["weight"] = c.ht.map(inches), pd.to_numeric(c.wt, errors="coerce")
-    rows, by_group, whose, twins = [], {}, {}, collections.Counter(zip(c.season, c.player_name.map(norm_name)))
+    c["height"], c["weight"], c["key"] = c.ht.map(inches), pd.to_numeric(c.wt, errors="coerce"), c.player_name.map(norm_name)
+    for (year, name, pos), right in RIGHT.items():
+        c.loc[(c.season == year) & (c.player_name == name) & (c.pos == pos), ["player_name", "pfr_id", "school"]] = right
+    c = c[~c.duplicated(["season", "key", *TESTS])]       # one man listed twice, under a second school
+    rows, by_group, whose, twins, same_id = [], {}, {}, collections.Counter(zip(c.season, c.key)), collections.Counter(zip(c.season, c.pfr_id))
     for r in c.itertuples():
         who = ids.get(r.pfr_id)
-        if who is None or abs((who.rookie_season if who.rookie_season == who.rookie_season else r.season) - r.season) > 1:
-            same = named.get((norm_name(r.player_name), r.season), [])
-            who = same[0] if len(same) == 1 else None
+        away = None if who is None else abs((who.rookie_season if who.rookie_season == who.rookie_season else r.season) - r.season)
+        if away != 0:                             # another man of that name who came into the NFL that very year is the better match
+            same = named.get((r.key, r.season), [])
+            who = same[0] if len(same) == 1 else who if away == 1 else None
         pos = LETTERS.get(r.pos, r.pos)
         if who is not None and who.pff_position in WIDE.get(r.pos, ()):
             pos = who.pff_position
         group = GROUPS[pos]
-        k = taken.get((r.season, r.pfr_id)) or called.get((r.season, norm_name(r.player_name)))
+        by_id = taken.get((r.season, r.pfr_id)) if same_id[(r.season, r.pfr_id)] == 1 else None
+        k = by_id or taken.get((r.season, r.pfr_id)) or called.get((r.season, r.key))
         slot = [int(k.round), int(k.pick), fix(k.team)] if k is not None else [0, 0, ""] if r.season in drafted_years else [None, 0, ""]
-        if twins[(r.season, norm_name(r.player_name))] > 1 and k is not None and GROUPS.get(LETTERS.get(k.position, k.position)) != group:
+        if twins[(r.season, r.key)] > 1 and by_id is None and k is not None and GROUPS.get(LETTERS.get(k.position, k.position)) != group:
             slot, who = [None, 0, ""], None       # two men of one name that year, and the pick was the other one
         value = [getattr(r, t) for t in TESTS]
         for t, v in zip(TESTS, value):

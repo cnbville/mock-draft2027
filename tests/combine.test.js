@@ -17,11 +17,12 @@ test('combine: a fast time is a high percentile, and the score needs three tests
 });
 
 test('combine: joined by PFF id, else by name and year, never to two players', () => {
-  const p = (id, name, o = {}) => ({ id, name, pos: 'WR', pro: [], fbs: [2023], fcs: [], draft: null, ...o });
-  const index = [p(1, 'Al Pha'), p(2, 'Be Ta Jr.'), p(3, 'Same Name'), p(4, 'Same Name'), p(5, 'Al Pha', { fbs: [2019] }), p(6, 'Late Pro', { fbs: [], pro: [2024], pos: 'CB' })];
-  const C = join(made([{ id: 1, name: 'Somebody Else' }, { name: 'Be Ta' }, { name: 'Same Name' }, { name: 'Late Pro' }, { id: 999, name: 'Not In The Files' }]), index), of = id => C.of(index.find(q => q.id === id))?.name ?? null;
+  const p = (id, name, o = {}) => ({ id, name, pos: 'WR', pro: [], fbs: [2023], fcs: [], schools: [], draft: null, ...o });
+  const index = [p(1, 'Al Pha'), p(2, 'Be Ta Jr.'), p(3, 'Same Name'), p(4, 'Same Name'), p(5, 'Al Pha', { fbs: [2019] }), p(6, 'Late Pro', { fbs: [], pro: [2024], pos: 'TE' }), p(7, 'Far Off', { pos: 'G' }), p(8, 'New Role', { pos: 'CB', schools: ['Texas'] })];
+  const C = join(made([{ id: 1, name: 'Somebody Else' }, { name: 'Be Ta' }, { name: 'Same Name' }, { name: 'Late Pro' }, { id: 999, name: 'Not In The Files' }, { name: 'Far Off' }, { name: 'New Role' }]), index), of = id => C.of(index.find(q => q.id === id))?.name ?? null;
   assert.deepEqual([1, 2, 3, 4, 5, 6].map(of), ['Somebody Else', 'Be Ta', null, null, null, 'Late Pro']);
-  assert.equal(C.of(index[5]).pos, 'CB');
+  assert.equal(C.of(index[5]).pos, 'TE');
+  assert.deepEqual([7, 8].map(of), [null, 'New Role'], 'a guard is no receiver, unless the school fits too');
   assert.equal(C.rows[4].id, 0, 'an id nobody has in the files makes no link');
 });
 
@@ -36,6 +37,9 @@ test('combine: the built-in file', () => {
   // The record of 2024, published: https://www.nfl.com/news/texas-wr-xavier-worthy-sets-nfl-scouting-combine-record-with-4-21-second-40-yard-dash
   assert.deepEqual(of('Xavier Worthy', 2024).slice(6, 14), [1, 28, 'KC', 71, 165, 4.21, 41, 131]);
   assert.deepEqual(of('Myles Garrett', 2017).slice(3, 9), ['ED', 'EDGE', 'Texas A&M', 1, 1, 'CLE']);
+  // Two men of one name, told apart by their ids; and two rows the source has wrong
+  assert.deepEqual([[2023, 'Tennessee'], [2023, 'Alabama']].map(([y, c]) => data.rows.find(r => r[0] === y && r[2] === 'Byron Young' && r[5] === c).slice(6, 9)), [[3, 77, 'LA'], [3, 70, 'LV']]);
+  assert.deepEqual([of('Craig Davis', 2007)[5], of('Craig Davis', 2007)[7], data.rows.filter(r => r[0] === 2021 && /ante smith/i.test(r[2])).length], ['LSU', 30, 1]);
   assert.equal(new Set(data.rows.map(r => r[1]).filter(Boolean)).size, data.rows.filter(r => r[1]).length, 'one combine per player');
   assert.equal(C.years.at(0), 2026);
   const range = { height: [60, 84], weight: [140, 400], forty: [4, 6.5], vertical: [15, 50], broad_jump: [60, 150], bench: [1, 55], cone: [6, 9.5], shuttle: [3.5, 6] };
