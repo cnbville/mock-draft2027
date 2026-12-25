@@ -30,7 +30,7 @@ A front-office draft room for the real 2027 NFL draft. Owner: Raichel (GitHub `c
 - `tests/`: `npm test` (engine) and `python3 -m unittest discover tests` (data).
 
 ## Commands
-- `mac/check.sh`: build Player Tracker, try every screen on a clone of the PFF folder and make the .dmg, on a Mac (about 10 minutes). `mac/build.sh --dmg` only builds.
+- `mac/check.sh`: build Player Tracker, try every screen on a clone of the PFF folder and make the .dmg, on a Mac (about 5 minutes). `mac/build.sh --dmg` only builds.
 - `mac/publish.sh "<folder>/Player Tracker.dmg"`: puts a checked version into `download/`. Once that is on `main`, every Player Tracker takes it at its next start. So never merge a `.dmg` that did not pass `mac/check.sh`.
 - `python3 tracker/serve.py ~/Downloads/pff`: update the tracker's data and open it in the browser, for work on the page.
 - `npm start`: serve the app at http://localhost:8027.

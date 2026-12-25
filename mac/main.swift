@@ -234,14 +234,16 @@ final class Tracker: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuIt
         window.setFrameAutosaveName("main")
         window.makeFirstResponder(web)
         #if SELFTEST
-        web.setValue(false, forKey: "windowOcclusionDetectionEnabled")               // a covered page draws no fades
-        if ProcessInfo.processInfo.environment["TRACKER_UPDATES"] != nil {
-            window.orderBack(nil)                                 // the many short starts of mac/check_update.py stay out of sight
-        } else {
-            window.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]    // also over an app in full screen
-            window.level = .floating
-            window.orderFrontRegardless()                         // in sight, without taking the keyboard from someone at work
-        }
+        // Someone may be at work on this Mac. So the window lies off the left edge of the screen but for a thin line, clicks go through that, and
+        // the app takes neither the keyboard nor a place in the Dock (LSUIElement, mac/build.sh). A page out of sight would draw no fades: hence
+        // the line, over everything, and no looking whether something covers it
+        web.setValue(false, forKey: "windowOcclusionDetectionEnabled")
+        let screen = NSScreen.screens.min { $0.frame.minX < $1.frame.minX }?.frame ?? .zero
+        window.setFrameOrigin(NSPoint(x: screen.minX + 2 - window.frame.width, y: screen.midY - window.frame.height / 2))
+        window.ignoresMouseEvents = true
+        window.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
+        window.level = .floating
+        window.orderFrontRegardless()
         #else
         window.makeKeyAndOrderFront(nil)
         NSApp.activate(ignoringOtherApps: true)
@@ -541,5 +543,7 @@ final class Tracker: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuIt
 let app = NSApplication.shared
 let tracker = Tracker()
 app.delegate = tracker
+#if !SELFTEST
 app.setActivationPolicy(.regular)
+#endif
 app.run()

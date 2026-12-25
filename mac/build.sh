@@ -21,6 +21,7 @@ mkdir -p "$IN/MacOS" "$IN/Resources/tracker"
 for chip in arm64 x86_64; do swiftc -O -target "$chip-apple-macos12.0" -o "$TMP/$chip" "${CODE[@]}"; done
 lipo -create "$TMP/arm64" "$TMP/x86_64" -output "$IN/MacOS/$NAME"
 sed -e "s/com\.cnbville\.playertracker/$ID/" -e "s/>Player Tracker</>$NAME</" mac/Info.plist > "$IN/Info.plist"
+case "$ID" in *.test) plutil -insert LSUIElement -bool true "$IN/Info.plist";; esac          # no icon in the Dock, see the self test in mac/main.swift
 cp src-tauri/icons/icon.icns "$IN/Resources/"
 cp -Rp app "$IN/Resources/"
 cp -p tracker/history.py tracker/draft_model.py tracker/draft_features.py tracker/nfl_level.py tracker/recent_weeks.py tracker/get_new_data.sh tracker/class-2027.json.gz "$IN/Resources/tracker/"

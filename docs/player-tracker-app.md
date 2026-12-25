@@ -67,7 +67,7 @@ mac/build.sh --test /tmp/t    # a test copy under its own name
 TRACKER_HOME=/tmp/t/home TRACKER_TEST=/tmp/t/selftest.js "/tmp/t/Player Tracker Test.app/Contents/MacOS/Player Tracker Test" -folder /tmp/t/pff
 ```
 
-`mac/check.sh` is the one to run before anybody gets a new version. It takes about ten minutes, changes nothing of yours, and ends with "Fine." or a list of what is wrong.
+`mac/check.sh` is the one to run before anybody gets a new version. It takes about five minutes, during which you can go on working. It changes nothing of yours and ends with "Fine." or a list of what is wrong.
 
 The last line is what it does for the test: it runs `mac/selftest.js` (copy it to `/tmp/t` first) in the test copy: every screen, search, the latest games, 15 histories, two team pages, a whole mock draft with its export, a trade call that it counters, and simulations. It writes `result.json` and pictures next to the script and quits. After that the test copy updates itself from made-up versions (`mac/check_update.py`): a newer version, nothing newer, no internet, a damaged download, a wrong or changed app, a slow connection. **Give it a copy of the PFF folder** (`cp -Rc` takes no space), because the first start moves the older tracker's data.
 
