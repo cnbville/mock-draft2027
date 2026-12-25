@@ -88,7 +88,7 @@ Computed from the data: low games played in a season (could be injury, suspensio
 - **Live standings** (added 2026-10-21): the app re-projects the order itself each time it opens, from nflverse's `games.csv` fetched live (free, no key; `app/js/standings.js`, the same model as `pipeline/nfl.py`). Ties go to the weaker strength of schedule (published rule). If the fetch fails it uses the games this computer last fetched, or the games built into `teams.json`, whichever is newer. The Standings screen (`#standings`) lets you enter a team's W-L-T and, after the season, its playoff result; your record replaces the team's until the games show more games than it. Real playoff results in the data are used once played.
 - **Pick ownership**: each team's own seven picks, moved by the listed trades. Where a team gave a pick in a round it held twice, the trade data doesn't say which; a small hand table fixes known cases (marked "from memory, check").
 - **Compensatory picks** (rounds 3-7) are announced in March and aren't modelled yet; the draft has 224 picks plus a placeholder count of 33 compensatory picks spread across rounds 3-7 at the end of each round (estimated) so it reaches the usual 257.
-- **Needs**: for each position group, the team's current starters by 2026 snaps, how good they look (pay as a share of the cap and draft pick spent on them), their age and whether their contract ends after 2026 (computed, estimated weights).
+- **Needs**: for each position group, the team's current starters by 2026 snaps, their pay as a share of the cap, the pick spent on them, their age and whether their contract ends after 2026. A starter on injured reserve still counts. What each fact is worth is fitted on real drafts (computed); quarterbacks have their own study since 2006 (`pipeline/quarterbacks.py`).
 - **Cap**: 2027 commitments from active contracts, estimated from contract averages. Real cap sheets differ.
 
 ### 3.11 The AI teams on draft day
@@ -115,7 +115,7 @@ A web page, opened from the repo (`npm start` serves it locally; no internet nee
 7. Hit outcome definitions in 3.8.
 8. Our own value chart from career value, with Jimmy Johnson alongside.
 9. Team habits instead of GM habits.
-10. The consensus: average rank of the three boards, the newest board counted double.
+10. The consensus: average rank of the three boards, the newest board counted double. Since 2026-12-24 the consensus of 26 boards counts three times.
 11. AI pick weights and noise sizes (in `app/js/draft.js`, all in one place, labelled estimated): position values (QB 1.18 if needed, EDGE 1.08, OT 1.06 ... RB 0.9), need weight 0.3 in round 1 rising to 0.5, reach chance 4% in round 1 rising to 18%, grade spread 1.6, board noise 0.2.
 12. Placeholder compensatory picks.
 13. Draft order uses the average projected slot; the mock doesn't yet redraw the order per simulation.
@@ -155,7 +155,14 @@ Raichel agreed to this order on 2026-12-24:
    - Bring `data/decisions-2027.csv` up to date (name, school, in or out, date, source). After the deadline, who is on neither list stays in school unless his seasons are up.
    - Build a new `.dmg` (`docs/player-tracker-app.md`) and give it to Raichel. The app scores the class again by itself the first time it opens.
 
-Next: Raichel says the draft AI feels off (2026-12-24). The mock draft now exports to Excel with what every team weighed (`docs/ai-design.md`, "The export"). Look at that file together, then decide what to change.
+Raichel said the draft AI feels off (2026-12-24) and picked "Fix all four": newer boards, real quarterbacks, starters who count when hurt, planning over two picks. What was wrong, what changed and the numbers: `docs/ai-design.md`, "What felt off". The mock draft also exports to Excel with what every team weighed.
+
+Picked by Claude in that work, confirm later:
+- The consensus of 26 boards counts three times, CBS Sports and Pro Football Network once each.
+- Need words on the screens: High from 1.3 times an average team, Medium from 0.9.
+- A team weighs its next pick when that is at most 24 picks away, and as much as the one on the clock.
+- How often round 1 deals get done, by pick (`TUNING.trades.dealTop`).
+- Veterans for sale: any starter due a new deal, at every position the team on the clock needs.
 
 ## Build status (2026-10-15)
 

@@ -3,40 +3,40 @@
  "rounds": {
   "r1": {
    "weights": {
-    "slot": -1.155,
-    "level": 0.764,
-    "aging": 0.91,
-    "paid": -2.065,
-    "new_r1": -2.202,
-    "new_r23": -0.614
+    "slot": -1.14,
+    "level": 0.845,
+    "aging": 0.989,
+    "paid": -2.893,
+    "new_r1": -2.561,
+    "new_r23": -0.693
    },
-   "mean": -0.4718
+   "mean": -0.6467
   },
   "r2": {
    "weights": {
-    "slot": -0.383,
-    "level": 0.389,
-    "aging": 0.612,
-    "new_r1": -1.311,
-    "new_r23": 0.057
+    "slot": -0.477,
+    "level": 0.407,
+    "aging": 0.676,
+    "new_r1": -1.675,
+    "new_r23": -0.023
    },
-   "mean": -0.0762
+   "mean": -0.1392
   },
   "late": {
    "weights": {
-    "level": 0.256,
-    "aging": 0.521,
-    "new_r1": -0.726,
-    "last_year": -1.067
+    "level": 0.269,
+    "aging": 0.536,
+    "new_r1": -0.748,
+    "last_year": -1.101
    },
-   "mean": -0.3224
+   "mean": -0.3332
   }
  },
  "test": {
   "r1": {
    "teams": 672,
    "took_one": 63,
-   "log_loss": 0.2025,
+   "log_loss": 0.2086,
    "log_loss_same_chance_for_all": 0.3121
   },
   "kinds": [
@@ -44,7 +44,7 @@
     "kind": "his job, under 34, better than average",
     "teams": 245,
     "took_one": 0.02,
-    "expected": 0.022
+    "expected": 0.02
    },
    {
     "kind": "his job, under 34, not better",
@@ -56,55 +56,55 @@
     "kind": "his job, 34 or older",
     "teams": 120,
     "took_one": 0.142,
-    "expected": 0.142
+    "expected": 0.144
    },
    {
     "kind": "nobody's job for sure",
     "teams": 105,
     "took_one": 0.152,
-    "expected": 0.17
+    "expected": 0.173
    },
    {
     "kind": "under 33 and paid like the face of the team",
     "teams": 103,
     "took_one": 0.0,
-    "expected": 0.009
+    "expected": 0.004
    },
    {
     "kind": "a round 1 pick from the last two drafts",
     "teams": 126,
     "took_one": 0.016,
-    "expected": 0.025
+    "expected": 0.019
    },
    {
     "kind": "first pick 1 to 5",
-    "teams": 103,
-    "took_one": 0.33,
-    "expected": 0.334
+    "teams": 104,
+    "took_one": 0.327,
+    "expected": 0.327
    },
    {
     "kind": "first pick 6 to 15",
-    "teams": 199,
-    "took_one": 0.106,
+    "teams": 200,
+    "took_one": 0.095,
     "expected": 0.092
    },
    {
     "kind": "first pick 16 or later",
-    "teams": 370,
-    "took_one": 0.022,
-    "expected": 0.027
+    "teams": 368,
+    "took_one": 0.027,
+    "expected": 0.029
    }
   ],
   "r2": {
    "teams": 609,
    "took_one": 22,
-   "log_loss": 0.1499,
+   "log_loss": 0.1498,
    "log_loss_same_chance_for_all": 0.1565
   },
   "late": {
    "teams": 587,
    "took_one": 152,
-   "log_loss": 0.5438,
+   "log_loss": 0.5441,
    "log_loss_same_chance_for_all": 0.5731
   }
  },
@@ -112,225 +112,225 @@
   "2020": {
    "r1": {
     "weights": {
-     "slot": -1.121,
-     "level": 0.805,
-     "aging": 0.827,
-     "paid": -1.993,
-     "new_r1": -2.072,
-     "new_r23": -0.523
+     "slot": -1.098,
+     "level": 0.895,
+     "aging": 0.903,
+     "paid": -2.818,
+     "new_r1": -2.406,
+     "new_r23": -0.592
     },
-    "mean": -0.4527
+    "mean": -0.6207
    },
    "r2": {
     "weights": {
-     "slot": -0.399,
-     "level": 0.396,
-     "aging": 0.677,
-     "new_r1": -1.236,
-     "new_r23": 0.1
+     "slot": -0.498,
+     "level": 0.41,
+     "aging": 0.749,
+     "new_r1": -1.576,
+     "new_r23": 0.019
     },
-    "mean": -0.0344
+    "mean": -0.0894
    },
    "late": {
     "weights": {
-     "level": 0.231,
-     "aging": 0.564,
-     "new_r1": -0.793,
-     "last_year": -1.034
+     "level": 0.244,
+     "aging": 0.58,
+     "new_r1": -0.818,
+     "last_year": -1.069
     },
-    "mean": -0.3126
+    "mean": -0.324
    }
   },
   "2021": {
    "r1": {
     "weights": {
-     "slot": -1.117,
-     "level": 0.815,
-     "aging": 1.054,
-     "paid": -1.95,
-     "new_r1": -2.092,
-     "new_r23": -0.513
+     "slot": -1.116,
+     "level": 0.91,
+     "aging": 1.156,
+     "paid": -2.755,
+     "new_r1": -2.446,
+     "new_r23": -0.604
     },
-    "mean": -0.3761
+    "mean": -0.5403
    },
    "r2": {
     "weights": {
-     "slot": -0.415,
-     "level": 0.379,
-     "aging": 0.511,
-     "new_r1": -1.269,
-     "new_r23": 0.138
+     "slot": -0.513,
+     "level": 0.389,
+     "aging": 0.568,
+     "new_r1": -1.617,
+     "new_r23": 0.064
     },
-    "mean": -0.095
+    "mean": -0.1564
    },
    "late": {
     "weights": {
-     "level": 0.302,
-     "aging": 0.531,
-     "new_r1": -0.699,
-     "last_year": -1.167
+     "level": 0.317,
+     "aging": 0.548,
+     "new_r1": -0.721,
+     "last_year": -1.209
     },
-    "mean": -0.348
+    "mean": -0.3607
    }
   },
   "2022": {
    "r1": {
     "weights": {
-     "slot": -1.177,
-     "level": 0.732,
-     "aging": 0.851,
-     "paid": -2.021,
-     "new_r1": -2.137,
-     "new_r23": -0.633
+     "slot": -1.153,
+     "level": 0.812,
+     "aging": 0.929,
+     "paid": -2.845,
+     "new_r1": -2.483,
+     "new_r23": -0.702
     },
-    "mean": -0.4644
+    "mean": -0.6325
    },
    "r2": {
     "weights": {
-     "slot": -0.385,
-     "level": 0.396,
-     "aging": 0.606,
-     "new_r1": -1.304,
-     "new_r23": 0.059
+     "slot": -0.477,
+     "level": 0.413,
+     "aging": 0.669,
+     "new_r1": -1.66,
+     "new_r23": -0.016
     },
-    "mean": -0.0712
+    "mean": -0.1305
    },
    "late": {
     "weights": {
-     "level": 0.254,
-     "aging": 0.531,
-     "new_r1": -0.882,
-     "last_year": -1.103
+     "level": 0.269,
+     "aging": 0.547,
+     "new_r1": -0.913,
+     "last_year": -1.141
     },
-    "mean": -0.3579
+    "mean": -0.3714
    }
   },
   "2023": {
    "r1": {
     "weights": {
-     "slot": -1.114,
-     "level": 0.722,
-     "aging": 0.903,
-     "paid": -2.049,
-     "new_r1": -2.17,
-     "new_r23": -0.71
+     "slot": -1.099,
+     "level": 0.798,
+     "aging": 0.981,
+     "paid": -2.862,
+     "new_r1": -2.527,
+     "new_r23": -0.803
     },
-    "mean": -0.4814
+    "mean": -0.6569
    },
    "r2": {
     "weights": {
-     "slot": -0.364,
-     "level": 0.424,
-     "aging": 0.608,
-     "new_r1": -1.326,
-     "new_r23": -0.214
+     "slot": -0.466,
+     "level": 0.446,
+     "aging": 0.678,
+     "new_r1": -1.697,
+     "new_r23": -0.329
     },
-    "mean": -0.1133
+    "mean": -0.1801
    },
    "late": {
     "weights": {
-     "level": 0.244,
-     "aging": 0.5,
-     "new_r1": -0.644,
-     "last_year": -1.01
+     "level": 0.258,
+     "aging": 0.515,
+     "new_r1": -0.663,
+     "last_year": -1.044
     },
-    "mean": -0.2985
+    "mean": -0.3089
    }
   },
   "2024": {
    "r1": {
     "weights": {
-     "slot": -1.125,
-     "level": 0.759,
-     "aging": 0.915,
-     "paid": -1.96,
-     "new_r1": -2.103,
-     "new_r23": -0.605
+     "slot": -1.108,
+     "level": 0.848,
+     "aging": 0.998,
+     "paid": -2.771,
+     "new_r1": -2.458,
+     "new_r23": -0.687
     },
-    "mean": -0.4225
+    "mean": -0.5883
    },
    "r2": {
     "weights": {
-     "slot": -0.376,
-     "level": 0.388,
-     "aging": 0.595,
-     "new_r1": -1.324,
-     "new_r23": 0.058
+     "slot": -0.469,
+     "level": 0.405,
+     "aging": 0.658,
+     "new_r1": -1.691,
+     "new_r23": -0.021
     },
-    "mean": -0.0815
+    "mean": -0.1458
    },
    "late": {
     "weights": {
-     "level": 0.237,
-     "aging": 0.515,
-     "new_r1": -0.693,
-     "last_year": -1.1
+     "level": 0.251,
+     "aging": 0.531,
+     "new_r1": -0.713,
+     "last_year": -1.138
     },
-    "mean": -0.3137
+    "mean": -0.3246
    }
   },
   "2025": {
    "r1": {
     "weights": {
-     "slot": -1.131,
-     "level": 0.77,
-     "aging": 0.96,
-     "paid": -2.034,
-     "new_r1": -2.169,
-     "new_r23": -0.678
+     "slot": -1.129,
+     "level": 0.866,
+     "aging": 1.05,
+     "paid": -2.899,
+     "new_r1": -2.543,
+     "new_r23": -0.786
     },
-    "mean": -0.4174
+    "mean": -0.5889
    },
    "r2": {
     "weights": {
-     "slot": -0.36,
-     "level": 0.418,
-     "aging": 0.604,
-     "new_r1": -1.257,
-     "new_r23": 0.071
+     "slot": -0.455,
+     "level": 0.449,
+     "aging": 0.673,
+     "new_r1": -1.614,
+     "new_r23": -0.015
     },
-    "mean": -0.0601
+    "mean": -0.1199
    },
    "late": {
     "weights": {
-     "level": 0.229,
-     "aging": 0.506,
-     "new_r1": -0.773,
-     "last_year": -0.978
+     "level": 0.242,
+     "aging": 0.521,
+     "new_r1": -0.798,
+     "last_year": -1.01
     },
-    "mean": -0.3057
+    "mean": -0.3164
    }
   },
   "2026": {
    "r1": {
     "weights": {
-     "slot": -1.158,
-     "level": 0.802,
-     "aging": 0.902,
-     "paid": -2.046,
-     "new_r1": -2.195,
-     "new_r23": -0.608
+     "slot": -1.14,
+     "level": 0.895,
+     "aging": 0.987,
+     "paid": -2.874,
+     "new_r1": -2.553,
+     "new_r23": -0.68
     },
-    "mean": -0.4387
+    "mean": -0.6009
    },
    "r2": {
     "weights": {
-     "slot": -0.39,
-     "level": 0.393,
-     "aging": 0.614,
-     "new_r1": -1.311,
-     "new_r23": 0.047
+     "slot": -0.487,
+     "level": 0.411,
+     "aging": 0.684,
+     "new_r1": -1.675,
+     "new_r23": -0.036
     },
-    "mean": -0.0685
+    "mean": -0.1283
    },
    "late": {
     "weights": {
-     "level": 0.255,
-     "aging": 0.507,
-     "new_r1": -0.748,
-     "last_year": -1.14
+     "level": 0.269,
+     "aging": 0.524,
+     "new_r1": -0.771,
+     "last_year": -1.18
     },
-    "mean": -0.3443
+    "mean": -0.3562
    }
   }
  }

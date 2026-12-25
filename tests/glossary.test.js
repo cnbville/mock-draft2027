@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { TRACKER, TERMS, find, clean } from '../app/js/ui/glossary.js';
+import { TUNING } from '../app/js/draft.js';
 
 const read = f => readFileSync(new URL(`../${f}`, import.meta.url), 'utf8');
 
@@ -30,6 +31,11 @@ test('glossary: an explanation says more than the name', () => {
 test('glossary: every trait a prospect can have is explained', () => {
   const traits = Object.values(JSON.parse(read('app/data/meta.json')).traits).flat();
   assert.deepEqual(traits.filter(t => !find(t)), []);
+});
+test('about page: every setting of the draft AI has a plain name', () => {
+  const flat = (o, pre = '') => Object.entries(o).flatMap(([k, v]) => (v && typeof v === 'object' && !Array.isArray(v) ? flat(v, `${pre}${k}.`) : [pre + k]));
+  const names = [...read('app/js/views/about.js').split('const PLAIN = {')[1].split('\n};')[0].matchAll(/^ {2}'?([\w.]+)'?: '/gm)].map(m => m[1]);
+  assert.deepEqual(names.sort(), flat(TUNING).sort());
 });
 test('glossary: labels are found with their dates, heights and ranges attached', () => {
   assert.equal(clean('Record as of Dec 20'), 'record');

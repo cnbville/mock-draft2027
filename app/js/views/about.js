@@ -24,8 +24,12 @@ const PLAIN = {
   'noise.varianceScale': 'Noise: variance scale',
   'noise.scale': 'Noise: overall size against the fitted model',
   'noise.day': 'Noise on the day, by round (against round 1)',
+  'plan.window': 'A team weighs its next pick too when it is at most this many picks away',
+  'plan.share': 'How much that next pick counts (1 = as much as this one)',
   'trades.window': 'How far behind a buyer can be, by round (slots)',
   'trades.dealRate': 'Chance a workable deal gets done, by round',
+  'trades.dealTop': 'Round 1: that chance is multiplied by this, by pick (a straight line in between)',
+  'trades.effort': 'Gain below which few teams bother to call, by round (share of the pick\'s value)',
   'trades.maxPerRound': 'Most trades in a round (a safety cap)',
   'trades.attachment': 'Extra a team charges for loving its player',
   'trades.overconfidence': 'How much a buyer pays over its expected gain, by round',
@@ -47,8 +51,9 @@ const PLAIN = {
 function flat(obj, pre = '') {
   return Object.entries(obj).flatMap(([k, v]) => (v && typeof v === 'object' && !Array.isArray(v) ? flat(v, `${pre}${k}.`) : [[`${pre}${k}`, v]]));
 }
+// A list has a value per round, or [pick, value] pairs.
 const fmtVal = v => (Array.isArray(v)
-  ? h`<span class="ab-rounds">${v.map((x, i) => h`<span><small>R${i + 1}</small>${String(x)}</span>`)}</span>`
+  ? h`<span class="ab-rounds">${v.map((x, i) => (Array.isArray(x) ? h`<span><small>#${x[0]}</small>${String(x[1])}</span>` : h`<span><small>R${i + 1}</small>${String(x)}</span>`))}</span>`
   : h`<b>${String(v)}</b>`);
 
 // ---------- pick value chart ----------
@@ -156,7 +161,10 @@ export function view(el, D) {
       <h2>How the AI drafts and trades</h2>
       <div class="grid2">
         <div class="surface panel ab-prose"><h3>Picking</h3><ul>
-          <li>The team on the clock scores every player. The score mixes talent (the public boards), position, the team's needs (pay, snaps, age, expiring deals, depth, recent picks, QB play), scheme fit and the general manager's own draft history.</li>
+          <li>The team on the clock scores every player. The score mixes talent (the public boards), position, the team's needs (pay, snaps, age, expiring deals, depth, recent picks), scheme fit and the general manager's own draft history.</li>
+          <li>Starters count when they are hurt. A star on injured reserve still fills his spot.</li>
+          <li>Quarterback needs come from every draft since 2006: how well the starter plays, his age, his contract, and how lately the team drafted one. A team with a good or newly drafted quarterback almost never takes another in round 1. ${src('computed')}</li>
+          <li>A team with two early picks close together first takes the player who won't last until the second. ${src('estimated')}</li>
           <li>${finalYears ? `The weights come from real drafts (${finalYears}). They were tested first: weights from ${trainYears} alone were scored on drafts they never saw (${testYears}).`
             : `The weights come from real drafts${trainYears ? ` (${trainYears})` : ''} and were tested on drafts the model never saw${testYears ? ` (${testYears})` : ''}.`} ${src('computed')}</li>
           <li>Every simulated draft adds noise: the league's view of a player, each team's own view, and the call on the day. So no two drafts are the same.</li>
@@ -166,6 +174,7 @@ export function view(el, D) {
           <li>Teams value picks on a chart fitted to ${fitTrades ? int(fitTrades) : 'hundreds of'} real draft-day trades${p10 && p90 ? ` (8 in 10 real prices land within ${pct(p10)} to ${pct(p90)} of it)` : ''}. Each general manager slants it a little. ${src('computed')}</li>
           ${future ? h`<li>A 2028 pick counts about ${pct(future)} of a 2027 pick in the same slot.</li>` : ''}
           <li>A team moves up when the player it wants will probably be gone by its own pick. It pays at most what it expects to gain. The seller asks the chart gap, more if it loves its player, less if its tier is deep.</li>
+          <li>In round 1, deals happen where they do in real drafts. The first pick almost never moves, and most trades come after pick 10.</li>
           <li>Your offers get the same judgement, plus a counteroffer and a plain reason. Lowball a team three times in a round and it stops taking your calls. Each offer costs about a minute of your clock, and teams call you too.</li>
         </ul></div>
       </div>

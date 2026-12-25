@@ -3,20 +3,77 @@
 Built 2026-10-16 on branch `claude/project-thread-sz8qog` from the plan Raichel approved ("Yes, all of it").
 Offer tuning (Raichel chose "Tune offers first") is on branch `claude/draft-ai-tuning-im3eho`, 2026-10-16.
 Merged to main 2026-10-17 on Raichel's OK. It does not yet meet every backtest target (below).
+Changed 2026-12-24 after Raichel said it feels off ("Fix all four"): see "What felt off".
 
 On a computer with the PFF files the weights are refitted on the PFF draft model, with their own backtest: `docs/pff-model.md`. The numbers below are the free version's.
 
 ## How a team picks
 - `app/js/ai/model.js` scores every player for the team on the clock. The score combines:
   - Talent (log of public board rank) and position, by round, with extra round-1 terms.
-  - Need facts per position: pay, pedigree, snaps, age, expiring deals, depth, recent picks and QB play.
+  - Need facts per position: pay, pedigree, snaps, age, expiring deals, depth and recent picks. Quarterbacks have their own study (below).
   - Scheme fit and the draft lead's own history (positions, testing, age, size, Power 4 and Senior Bowl leanings).
   - Testing, level, all-star games, the model's gap to the board, board disagreement, a hot seat and a new GM.
-  - Runs and scarcity at a position.
+  - Runs and scarcity at a position, and what the team already took in this draft.
+  - Its next pick, when that comes soon (below).
 - The weights are fitted on real drafts (`tools/fit_pick_model.mjs`, a conditional logit). Training uses 2020, 2023 and the first 64 picks of 2021, since the 2021 board stops at 130. Testing uses 2024-2026.
-  - Held-out log-likelihood per pick: -4.218 with every feature, against -4.310 for board and position only (computed).
+  - Held-out log-likelihood per pick: -4.191 with every feature, against -4.277 for board and position only (computed). It was -4.216 with the old facts.
 - Each simulated draft adds three layers of noise: the league's view of a player, each team's own view, and the call on the day. The day's noise is halved in rounds 2-3 (`TUNING.noise.day`, tuned), which cut the big reaches and falls without narrowing round 1's ranges.
 - Public medical and character flags are in the data but carry no weight (estimated). The fit gave them the wrong sign: about 22 flagged players a year is too few, and the public board already prices most flags.
+
+## What felt off
+Raichel's examples on 2026-12-24: Arch Manning first overall, the Jets taking an edge rusher at 4 and their quarterback at 9, Seattle drafting a quarterback right after winning the Super Bowl with Sam Darnold, Will Heldt and Yhonzae Pierre behind three running backs. Raichel picked "Fix all four":
+
+1. **Boards.** Three boards from December (`docs/data.md`) replace the ones from October and April.
+2. **Quarterbacks.** `pipeline/quarterbacks.py` learns from all 672 team drafts since 2006 when a team takes one, where the pick model has six drafts with 25 of them. It knows the real starter, hurt or not (most of the team's starts over three seasons), how well he plays (EPA per play against the average quarterback), his age, his deal, and what the team drafted in the last two years. The pick model only decides how much that counts, and gives it a weight of 1.05 (1 = as it is).
+3. **Starters.** Every position knows who starts when healthy: a player on injured reserve counts for the games he played. With PFF files the grades will count too (not built yet: it needs the files).
+4. **Planning.** A team with another pick at most 24 picks later weighs both: of two players it likes about the same, the one who won't last goes first (`waiting` in `app/js/ai/market.js`). Nobody waits for a quarterback. Of the 27 teams that took one with one of several first-round picks since 1994, none passed on him first and took him before pick 18.
+
+How often teams took a quarterback in round 1, and what the study says for drafts it didn't see (computed):
+
+| Team | Team drafts | Took one | Expected |
+|---|---|---|---|
+| Starter keeps the job, under 34, better than average | 245 | 2.0% | 2.0% |
+| Same, not better than average | 202 | 12.4% | 11.2% |
+| Starter 34 or older | 120 | 14.2% | 14.4% |
+| Nobody's job for sure | 105 | 15.2% | 17.3% |
+| Under 33 and paid like the face of the team | 103 | 0% | 0.4% |
+| Has a round 1 pick from the last two drafts | 126 | 1.6% | 1.9% |
+
+Error (log loss) 0.209, against 0.312 with one chance for all. In test drafts of 2024 to 2026 the error per team went from 0.253 to 0.160.
+
+Raichel's examples in 200 test drafts of 2027 (free version, computed):
+
+| | Before | Now |
+|---|---|---|
+| Arch Manning, middle pick | 3 | 36 |
+| Drew Mestemaker, middle pick | 7 | 1 |
+| Jets take their quarterback with their first pick / later in round 1 | 31% / 40% | 80% / 15% |
+| Seattle takes a quarterback in round 1 | 21% | 1% |
+| Running backs before pick 28 | 1.3 | 0.7 |
+| Will Heldt / Yhonzae Pierre, middle pick | 27 / 22 | 35 / 38 |
+
+Heldt and Pierre go later than before because the December boards have them later (39th and 36th together).
+
+Reading whole test drafts showed more that was off, all fixed the same day:
+- **Pick 1 changed hands** in about half of the drafts. It never has since 2011. How often a deal gets done in round 1 now depends on the pick (`TUNING.trades.dealTop`).
+- **Trades moved one to three spots.** Real ones go further, so teams don't call for next to nothing (`effort`) and value the right to choose more (`overconfidence`).
+- **Two quarterbacks in round 1** went to one team in 28% of the 2027 drafts. None of the 91 teams that took one there since 1994 took another before round 4 (`QB_AGAIN` in `app/js/ai/model.js`).
+- **One veteran** (tight end AJ Barner) was traded in 19% of the drafts. The team on the clock now picks among all positions it needs.
+
+Round 1 trades per draft, by the pick that moved (computed; real: the 84 without players, 2011 to 2026):
+
+| Pick | 1 | 2-5 | 6-10 | 11-20 | 21-32 | All |
+|---|---|---|---|---|---|---|
+| Real | 0 | 0.4 | 1.0 | 1.1 | 2.7 | 5.3 |
+| Test drafts 2024-2026 | 0.02 | 0.4 | 1.0 | 1.4 | 2.6 | 5.4 |
+
+How far teams moved, real / test: 1 spot 13 / 8%, 2-3 23 / 25%, 4-6 27 / 33%, 7-10 21 / 21%, 11-15 6 / 10%, 16 or more 10 / 4%.
+
+The screens show the AI's own needs since then: how likely the roster makes a team to take the position in rounds 1 and 2, against an average team.
+
+Against four public mocks from December ([SI](https://www.si.com/nfl/2027-nfl-mock-draft-four-quarterbacks-selected-first-11-picks), [A to Z Sports](https://atozsports.com/nfl-draft/2027-nfl-mock-draft-week-14-first-round-dolphins-jets-quarterbacks/), [ESPN](https://abc7news.com/post/2027-nfl-mock-draft-yates-predicts-32-first-round-picks-qb-landing-spots/20168219/), [ClutchPoints](https://clutchpoints.com/nfl/nfl-stories/2027-nfl-mock-draft-ahead-week-16-2026)): they have 4 or 5 quarterbacks in round 1, the AI 4.2. All have one for Miami and the Jets, as the AI mostly does (70% and 95%). The AI has Minnesota (41%) and Philadelphia (40%) higher than they do, and Arizona (19%) lower.
+
+Picked by Claude, confirm later: the 24 picks and the full weight in planning, how much each season counts for a quarterback, the round 1 trade settings.
 
 ## Behind the short boards
 The weights come from public boards of 300 names. In fall and winter the boards list 150, so from about pick 120 the teams choose among players only this app ranks (2026-12-24):
@@ -40,19 +97,20 @@ Tested by cutting the boards of 2020 and 2023 to 2026 to 150 names (PFF model, 1
 ## The export
 Asked for by Raichel on 2026-12-24, because the AI feels off: a file to look through together. The **Export** button in the draft room and on the recap saves the draft as an Excel file, finished or not.
 - **Picks**: every pick with the chance the team gave him, the reasons, and an empty column for your notes. **What they weighed**: the players each team had highest. **Trades**, **Your calls and offers**, **Teams** (records, needs, classes), **Class** (everyone who could go) and **About** (what every column means).
-- The score is cut into twelve parts, from the boards and the need to the day's luck (`PARTS` in `app/js/ai/why.js`). They add up to the number the AI decides with (tested).
+- The score is cut into thirteen parts, from the boards and the need to the day's luck (`PARTS` in `app/js/ai/why.js`). They add up to the number the AI decides with (tested).
 - The draft room keeps this while it picks (`record` in `app/js/draft.js`). It changes no pick, and the simulations leave it off.
 - With PFF files the export holds model ranks made from them, so it stays private. The About sheet says so.
 - Code: `app/js/draft-export.js`, tested in `tests/draft-export.test.js`.
 
-Picked by Claude, confirm later: the twelve parts; the top eight players per pick.
+Picked by Claude, confirm later: the thirteen parts; the top eight players per pick.
 
 ## How trades work
 - `app/js/ai/market.js` and `trades.js`.
 - Every team values picks on a chart fitted to 353 real draft-day trades 2011-2023 (computed; 10-90% of real prices 0.91-1.14 of the chart). Each team's GM slants that chart. 2028 picks count at 0.47 of a pick at their likely slot.
 - A buyer moves up when the player it wants will probably be gone by its own pick. It pays at most what it expects to gain, times a round factor fitted to real counts (teams overrate the right to choose; Massey and Thaler 2013).
 - The seller asks the chart gap, plus more if it loves its player, or less if its tier is deep.
-- Veterans are traded for picks about twice a draft.
+- Most deals that would work still don't happen. The chance per round, and per pick in round 1, is set so that the counts match real drafts.
+- Veterans are traded for picks about twice a draft. A team's own quarterback only goes after it took a new one in round 1, as in Arizona in 2019.
 - Your offers (`offers.js`) get the same judgement, plus:
   - counteroffers and plain reasons;
   - a memory of lowballs: three in a round and that team stops taking calls;
@@ -61,20 +119,27 @@ Picked by Claude, confirm later: the twelve parts; the top eight players per pic
 
 ## Backtest, 2024-2026 drafts (computed, 200 sims each; `node tools/backtest.mjs`)
 
-| Check | Target (proposed) | 2024 | 2025 | 2026 |
-|---|---|---|---|---|
-| R1 players hit, one sim | 27+ | 24.0 | 22.1 | 23.8 |
-| R1 players hit, most likely mock | 27+ | 28 | 24 | 27 |
-| Right team, most likely mock | 5+ | 2 | 5 | 2 |
-| Huddle score, most likely mock | about 40 | 32 | 34 | 31 |
-| Real pick inside the AI's 80% range (R1) | 80% | 84% | 75% | 81% |
-| Trades per draft (real) | close | 34.3 (29) | 35.6 (35) | 33.0 (42) |
-| QB picks ahead of board, total slots (real) | close | 3 (14) | 24 (27) | 27 (26) |
-| Specialists drafted (real) | 3-4 | 4.6 (4) | 2.2 (4) | 2.4 (3) |
-| IOL in round 1 (real) | close | 1.7 (2) | 0.6 (3) | 1.2 (2) |
-| Reaches / falls of 30+ spots (real) | close | 24 / 6.0 (19 / 2) | 24 / 7.3 (19 / 5) | 27 / 7.2 (24 / 4) |
+In brackets: before the changes of 2026-12-24, scored on the same boards (120 sims). Real numbers are in their own column.
 
-Before the tuning, reaches / falls were 28 / 7, 27 / 8 and 30 / 8, and trades 35.9, 37.9 and 33.9 (computed). The table used to say "20+ spots", but the backtest counts 30+ (top-100 picks taken 30+ slots ahead of the board; top-50 players who fell 30+).
+| Check | Target or real | 2024 | 2025 | 2026 |
+|---|---|---|---|---|
+| R1 players hit, one sim | 27+ | 24.1 (23.8) | 22.1 (22.0) | 23.9 (24.2) |
+| Right team, one sim | | 2.2 (1.5) | 1.9 (1.6) | 2.8 (1.8) |
+| Exact pick, one sim | | 2.5 (1.7) | 2.2 (1.6) | 2.6 (2.4) |
+| Huddle score, one sim | | 28.6 (26.8) | 26.0 (25.2) | 29.4 (27.7) |
+| R1 players hit, most likely mock | 27+ | 27 (28) | 23 (24) | 26 (27) |
+| Right team, most likely mock | 5+ | 3 (3) | 4 (3) | 6 (4) |
+| Huddle score, most likely mock | about 40 | 33 (34) | 31 (30) | 38 (35) |
+| Real pick inside the AI's 80% range (R1) | 80% | 91% (88%) | 72% (69%) | 81% (81%) |
+| Trades per draft | real 29 / 35 / 42 | 34.0 (34.5) | 35.2 (35.2) | 33.7 (34.1) |
+| Quarterbacks in round 1 | real 6 / 2 / 2 | 4.6 (4.8) | 2.7 (2.7) | 2.5 (2.3) |
+| QB picks ahead of board, total slots | real 14 / 27 / 25 | 4 (3) | 22 (24) | 31 (27) |
+| Specialists drafted | real 4 / 4 / 3 | 5.3 (4.5) | 3.9 (3.0) | 3.3 (2.6) |
+| IOL in round 1 | real 2 / 3 / 2 | 1.7 (1.8) | 0.6 (0.6) | 1.3 (1.4) |
+| Reaches of 30+ spots | real 19 / 19 / 24 | 23 (24) | 24 (24) | 27 (28) |
+| Falls of 30+ spots | real 2 / 5 / 4 | 5.8 (5.8) | 6.4 (7.2) | 7.0 (7.4) |
+
+Before the tuning in October, reaches / falls were 28 / 7, 27 / 8 and 30 / 8, and trades 35.9, 37.9 and 33.9 (computed). The table used to say "20+ spots", but the backtest counts 30+ (top-100 picks taken 30+ slots ahead of the board; top-50 players who fell 30+).
 
 Public consensus mocks, scored the same way and made with draft-week reporting: 25-28 R1 hits, 4-11 right teams, Huddle 34-50 (computed from the copied mocks).
 
@@ -84,7 +149,7 @@ Offers test: every real draft-day trade is put to the AI both ways, then again 1
 |---|---|---|---|---|
 | You move up with the real package: accepted / countered | 25 / 3 of 28 | 24 / 9 of 33 | 32 / 7 of 39 | 69% accepted |
 | Same, 15% short: accepted | 9 | 4 | 7 | 24% |
-| You move down for the real package: accepted / countered | 11.0 / 17.0 | 21.9 / 11.1 | 27.2 / 11.9 | 20% accepted |
+| You move down for the real package: accepted / countered | 11.8 / 16.3 | 22.0 / 11.0 | 27.2 / 11.9 | 20% accepted |
 | Same, 15% short: accepted | 3.0 | 8.5 | 3.1 | 5% |
 
 By round (2024-2026, computed):
@@ -92,7 +157,7 @@ By round (2024-2026, computed):
 | | Rounds 1-3 (52 trades) | Rounds 4-7 (48 trades) |
 |---|---|---|
 | You move up: real accepted / 15% short accepted | 90% / 10% | 71% / 31% |
-| You move down: real accepted / 15% short accepted | 68% / 3% | 51% / 27% |
+| You move down: real accepted / 15% short accepted | 70% / 3% | 51% / 27% |
 
 On 2020-2023 (the tuning years): rounds 1-3 91% / 7% and 82% / 7%; rounds 4-7 62% / 26% and 52% / 24%.
 
@@ -105,7 +170,8 @@ What changed (`TUNING.trades`, your offers only; the AI-to-AI market is untouche
 - `dealRate` for rounds 2-3 lowered (0.21 to 0.09, 0.145 to 0.06), because the calmer noise made more deals workable there. Trade counts stayed where they were.
 
 ## Where it falls short
-- Team matches: the AI rarely puts the right player with the right team. Its need signal is weak next to the visits and medicals real teams act on.
+- Team matches: better since 2026-12-24 (2.3 a draft, was 1.6), but still rare. The need signal is weak next to the visits and medicals real teams act on.
+- Quarterbacks: a team that is likely to change its own in spring looks settled to the AI, and the other way around.
 - Reaches and falls: down 3-4 and 1 a draft, but still above real drafts. The rest seems to come from the pick model, not the noise: narrowing the noise further drops round 1's 80% ranges below 80%.
 - Day-3 lowballs: see above. Rounds 1-3 now refuse them about 9 in 10 times.
 - 2022 has no usable public board, and 2021's covers only the top 130.

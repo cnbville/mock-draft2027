@@ -13,9 +13,11 @@ Every figure in the app is labelled as **published** (with its source), **comput
 | `combine.csv` | nflverse | Size and test percentiles by position |
 | `players.csv` | nflverse | PFF ids of drafted players, to train the PFF draft model |
 | `contracts.parquet` | nflverse (from OverTheCap) | Pay, contract end years, cap commitments |
-| `roster_2026.csv`, `snaps_2026.csv` | nflverse | NFL starters, ages, snap shares |
+| `roster_2026.csv`, `snaps_2026.csv` | nflverse | NFL starters, ages, snap shares, who is on injured reserve |
+| `hist/` | nflverse | Rosters and season stats since 2003, snaps since 2012. For the needs of past drafts and the quarterback study |
 | `games.csv`, `trades.csv` | nflverse `nfldata` | 2026 results and schedule, pick trades. The app also fetches `games.csv` live for the standings; the 2025-2026 games are built into `teams.json` (`games`) as its fallback |
-| `data/boards/*.csv` (in git) | PFF (2026-04-28), CBS Sports Mike Renner (2026-10-14), NFL Draft Buzz (fetched 2026-10-15) | The consensus |
+| `data/boards/*.csv` (in git) | [Consensus of 26 boards](https://sticktothemodel.com/draft/prospect-overview/big-board) (2026-12-22, weight 3), [CBS Sports Mike Renner](https://www.cbssports.com/nfl/draft/news/mike-renner-2027-nfl-draft-big-board-top-200-prospects-bowl-season/) (2026-12-09), [Pro Football Network](https://www.profootballnetwork.com/nfl-draft-hq/big-board) (2026-12-14) | The consensus. The three from October and April are kept, unused |
+| `data/qb-need.json` (in git) | nflverse games, rosters, season stats, picks and contracts 2003-2026 | When teams take a quarterback, learned from the drafts since 2006 (`pipeline/quarterbacks.py`, computed) |
 | `art/nfl_teams_colors_logos.csv`, `art/cfb_teams_colors_logos.csv` | nflverse (`nflverse-pbp`), cfbfastR-data (`teams/`) | Team names, colours and logos (`pipeline/art.py`, see "Team art") |
 
 Three older public boards (October 2024, October and November 2025) taught the app how often a player at each place is drafted. Only the numbers fitted on them are here, in `TAKEN` and `MIDDLE` in `tracker/draft_model.py`; the links are in `docs/pff-model.md`.

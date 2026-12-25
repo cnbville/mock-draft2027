@@ -16,7 +16,8 @@ import asof
 from common import APP_DATA, BUILD, RAW, ROOT
 
 YEARS = list(range(2011, 2027))
-FIRST_DAY = {2011: "2011-04-28", 2012: "2012-04-26", 2013: "2013-04-25", **asof.DRAFT_EVE}
+FIRST_DAY = {2006: "2006-04-29", 2007: "2007-04-28", 2008: "2008-04-26", 2009: "2009-04-25", 2010: "2010-04-22",
+             2011: "2011-04-28", 2012: "2012-04-26", 2013: "2013-04-25", **asof.DRAFT_EVE}
 FIT_YEARS = range(2011, 2024)   # the chart is fitted on drafts before the backtest years
 
 

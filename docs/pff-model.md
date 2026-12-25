@@ -75,8 +75,9 @@ Needs `raw/` (`python3 pipeline/fetch.py`), Node, and numpy, scipy, pandas and s
 ```
 python3 pipeline/run_all.py                                  # players, the class list, the trade records
 python3 tracker/train_model.py $PFF --backtest 2020,2021,2023,2024,2025,2026 --out /tmp/x.json
+python3 pipeline/quarterbacks.py                             # when teams take a quarterback -> data/qb-need.json
 python3 pipeline/draft_inputs.py 2020 2021 2023 2024 2025 2026   # after trade_history.py: it reads the GMs' trade habits
-node tools/fit_pick_model.mjs --train 2020,2021,2023 --test 2024,2025,2026 --max-pick 2021:64 --l2 6 --l2-for 'again|QB:0.3' --final --out /tmp/ai.json
+node tools/fit_pick_model.mjs --train 2020,2021,2023 --test 2024,2025,2026 --max-pick 2021:64 --l2 6 --l2-for 'pos|QB|top:0.3' --final --out /tmp/ai.json
 python3 tracker/train_model.py $PFF --ai /tmp/ai.json --out "$DATA/draft-model.json"
 python3 tracker/train_model.py $PFF --out /tmp/x.json --october <folder>   # only prints; needs the backtest files from above
 ```
@@ -88,7 +89,6 @@ The `--ai` command also prints `DECLARE` and `DEEP`. Copy all four into `tracker
 ## Known gaps
 - A star who was hurt all season ranks low in the model: it sees few snaps. The public boards carry 80% of the draft AI's board for that reason.
 - No birth dates, injuries, medicals or interviews.
-- The public boards are from October (PFF's from April). They rank about 150 names, so places behind them are this app's own.
+- The public boards are from December. Places behind the last name on them are this app's own.
 - The first tests of the chance to declare on the new rule come in January, when the real list is out.
 - The chance to be drafted rests on three boards from two drafts. The free version uses the same numbers with its own, weaker model.
-- The free version of the app still runs the old weights. Its conference and level labels are corrected (289 players), its AI is not refitted.

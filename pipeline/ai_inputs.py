@@ -75,11 +75,13 @@ def notes(g, starters):
     """What to know about the starters in 2027: who gets old, whose deal ends, and spots nobody holds."""
     out = []
     for p in starters:
-        if p["age"] and p["age"] > asof.DECLINE_AGE[g]:
-            out.append(f"{p['name']} {p['age']:.0f} in {Y}")
+        said = [f"{p['age']:.0f} in {Y}"] if p["age"] and p["age"] > asof.DECLINE_AGE[g] else []
         if p["contract_end"] and p["contract_end"] <= S:
-            out.append(f"{p['name']} contract ends after {S}")
-    return out + ["open starting spot"] * (asof.STARTERS[g] - len(starters))
+            said.append(f"contract ends after {S}")
+        if said:
+            out.append(f"{p['name']}: {', '.join(said)}")
+    n = asof.STARTERS[g] - len(starters)
+    return out + ([f"{n} open starting spots" if n > 1 else "Open starting spot"] if n else [])
 
 
 def main():

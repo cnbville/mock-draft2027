@@ -21,7 +21,8 @@ SEASONS = (1.0, 0.7, 0.4)               # how much a start counts, this season a
 PLAYS = (1.0, 0.6, 0.3)                 # the same for his play (estimated)
 PULL = 150                              # plays of a league-average passer mixed in, so a few good games don't make a star (estimated)
 ON_TEAM = ["ACT", "RES", "INA", "DEV", "PUP", "NON", "SUS", "EXE"]
-# What each round is learned from. 'slot' (the log of the team's first pick) only keeps the rest honest: in a draft the pick itself does that.
+# What each round is learned from. 'slot' (the log of the team's first pick on the eve of the draft, before anyone traded up for a quarterback)
+# only keeps the rest honest: in a draft the pick itself does that.
 FACTS = {"r1": ["slot", "level", "aging", "paid", "new_r1", "new_r23"], "r2": ["slot", "level", "aging", "new_r1", "new_r23"],
          "late": ["level", "aging", "new_r1", "last_year"]}
 
@@ -131,19 +132,22 @@ def odds(f, Y=None):
 
 # ---------- learning the weights ----------
 def table():
+    from draft_inputs import picks as draft_picks
     rows, d = [], picks()
     for Y in range(FIRST, LAST + 1):
-        f = facts(Y)
+        f, held = facts(Y), {}
+        for p in draft_picks(Y)[0]:
+            held[p["eve"]] = min(p["overall"], held.get(p["eve"], 99))
         for t in asof.TEAMS:
             own = d[(d.season == Y) & (d.team == t)]
             qb = own[own.position == "QB"]["round"]
-            rows.append({"Y": Y, "team": t, **{k: v for k, v in f[t].items() if k != "drafted"}, "slot": np.log(own.pick.min() if len(own) else 40),
+            rows.append({"Y": Y, "team": t, **{k: v for k, v in f[t].items() if k != "drafted"}, "slot": np.log(held.get(t, 40)),
                          "r1": float((qb == 1).any()), "r2": float((qb == 2).any()), "late": float((qb >= 3).any())})
     T = pd.DataFrame(rows)
     return {"r1": T, "r2": T[T.r1 == 0], "late": T[(T.r1 == 0) & (T.r2 == 0)]}
 
 
-def fit(T, y, C=0.3):
+def fit(T, y, C=1.0):
     from sklearn.linear_model import LogisticRegression
     X = T[FACTS[y]]
     mu, sd = X.mean(), X.std().replace(0, 1)
