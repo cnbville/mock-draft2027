@@ -53,12 +53,12 @@ Raichel's examples in 200 test drafts of 2027 (free version, computed):
 
 | | Before | Now |
 |---|---|---|
-| Arch Manning, middle pick | 3 | 37 |
+| Arch Manning, middle pick | 3 | 36 |
 | Drew Mestemaker, middle pick | 7 | 1 |
-| Jets take their quarterback with their first pick / later in round 1 | 31% / 40% | 90% / 2% |
-| Seattle takes a quarterback in round 1 | 21% | 3% |
+| Jets take their quarterback with their first pick / later in round 1 | 31% / 40% | 93% / 2% |
+| Seattle takes a quarterback in round 1 | 21% | 5% |
 | Running backs before pick 28 | 1.3 | 0.9 |
-| Will Heldt / Yhonzae Pierre, middle pick | 27 / 22 | 30 / 31 |
+| Will Heldt / Yhonzae Pierre, middle pick | 27 / 22 | 29 / 31 |
 
 Heldt and Pierre go later than before because the December boards have them later (39th and 36th together). "Now" is the version of 2026-12-25.
 
@@ -84,7 +84,7 @@ Round 1 trades per draft, by the pick that moved (computed; real: the 84 without
 | Pick | 1 | 2-5 | 6-10 | 11-20 | 21-32 | All |
 |---|---|---|---|---|---|---|
 | Real | 0 | 0.4 | 1.0 | 1.1 | 2.7 | 5.3 |
-| Test drafts 2024-2026 | 0.02 | 0.4 | 1.3 | 1.4 | 3.2 | 6.4 |
+| Test drafts 2024-2026 | 0.02 | 0.4 | 1.3 | 1.3 | 3.0 | 6.0 |
 
 How far teams moved, real / test: 1 spot 13 / 8%, 2-3 23 / 25%, 4-6 27 / 33%, 7-10 21 / 21%, 11-15 6 / 10%, 16 or more 10 / 4%.
 
@@ -153,21 +153,21 @@ Scored again on 2026-12-25. In brackets: before the changes of 2026-12-24, on th
 
 | Check | Target or real | 2024 | 2025 | 2026 |
 |---|---|---|---|---|
-| R1 players hit, one sim | 27+ | 24.0 (23.8) | 22.4 (22.0) | 23.9 (24.2) |
-| Right team, one sim | | 2.7 (1.5) | 1.8 (1.6) | 2.9 (1.8) |
-| Exact pick, one sim | | 2.8 (1.7) | 1.9 (1.6) | 2.7 (2.4) |
-| Huddle score, one sim | | 29.4 (26.8) | 26.0 (25.2) | 29.7 (27.7) |
+| R1 players hit, one sim | 27+ | 24.6 (23.8) | 22.6 (22.0) | 24.3 (24.2) |
+| Right team, one sim | | 2.7 (1.5) | 1.8 (1.6) | 3.0 (1.8) |
+| Exact pick, one sim | | 2.8 (1.7) | 1.9 (1.6) | 2.8 (2.4) |
+| Huddle score, one sim | | 30.1 (26.8) | 26.3 (25.2) | 30.4 (27.7) |
 | R1 players hit, most likely mock | 27+ | 27 (28) | 23 (24) | 27 (27) |
 | Right team, most likely mock | 5+ | 4 (3) | 4 (3) | 4 (4) |
 | Huddle score, most likely mock | about 40 | 35 (34) | 31 (30) | 35 (35) |
-| Real pick inside the AI's 80% range (R1) | 80% | 97% (88%) | 72% (69%) | 84% (81%) |
-| Trades per draft | real 29 / 35 / 42 | 33.3 (34.5) | 34.6 (35.2) | 33.3 (34.1) |
-| Quarterbacks in round 1 | real 6 / 2 / 2 | 4.7 (4.8) | 2.6 (2.7) | 2.2 (2.3) |
-| QB picks ahead of board, total slots | real 14 / 27 / 25 | 5 (3) | 18 (24) | 29 (27) |
-| Specialists drafted | real 4 / 4 / 3 | 5.8 (4.5) | 4.3 (3.0) | 4.0 (2.6) |
-| IOL in round 1 | real 2 / 3 / 2 | 1.7 (1.8) | 0.6 (0.6) | 1.2 (1.4) |
-| Reaches of 30+ spots | real 19 / 19 / 24 | 23 (24) | 24 (24) | 26 (28) |
-| Falls of 30+ spots | real 2 / 5 / 4 | 5.4 (5.8) | 6.3 (7.2) | 6.9 (7.4) |
+| Real pick inside the AI's 80% range (R1) | 80% | 94% (88%) | 72% (69%) | 84% (81%) |
+| Trades per draft | real 29 / 35 / 42 | 34.1 (34.5) | 34.6 (35.2) | 32.6 (34.1) |
+| Quarterbacks in round 1 | real 6 / 2 / 2 | 4.7 (4.8) | 2.7 (2.7) | 2.2 (2.3) |
+| QB picks ahead of board, total slots | real 14 / 27 / 25 | 5 (3) | 20 (24) | 27 (27) |
+| Specialists drafted | real 4 / 4 / 3 | 5.5 (4.5) | 4.4 (3.0) | 3.8 (2.6) |
+| IOL in round 1 | real 2 / 3 / 2 | 1.7 (1.8) | 0.8 (0.6) | 1.2 (1.4) |
+| Reaches of 30+ spots | real 19 / 19 / 24 | 22 (24) | 23 (24) | 26 (28) |
+| Falls of 30+ spots | real 2 / 5 / 4 | 5.2 (5.8) | 6.0 (7.2) | 6.9 (7.4) |
 
 Before the tuning in October, reaches / falls were 28 / 7, 27 / 8 and 30 / 8, and trades 35.9, 37.9 and 33.9 (computed). The table used to say "20+ spots", but the backtest counts 30+ (top-100 picks taken 30+ slots ahead of the board; top-50 players who fell 30+).
 
@@ -179,8 +179,8 @@ Offers test: every real draft-day trade is put to the AI both ways, then again 1
 |---|---|---|---|---|
 | You move up with the real package: accepted / countered | 25 / 3 of 28 | 24 / 9 of 33 | 32 / 7 of 39 | 69% accepted |
 | Same, 15% short: accepted | 9 | 4 | 7 | 24% |
-| You move down for the real package: accepted / countered | 12.0 / 16.1 | 22.4 / 10.7 | 27.9 / 11.2 | 20% accepted |
-| Same, 15% short: accepted | 3.0 | 9.1 | 3.3 | 5% |
+| You move down for the real package: accepted / countered | 11.9 / 16.1 | 22.3 / 10.7 | 28.1 / 10.9 | 20% accepted |
+| Same, 15% short: accepted | 3.0 | 9.0 | 3.3 | 5% |
 
 By round (2024-2026, computed):
 

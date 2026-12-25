@@ -53,7 +53,8 @@ enum Place {
         guard files.fileExists(atPath: old.appendingPathComponent("serve.py").path) else { return false }
         try? files.createDirectory(at: home, withIntermediateDirectories: true)
         var moved = false
-        for name in ["data", "before-last-update", "update-log.txt"] {
+        // The draft model by itself as well: when the app has made its own data already, the older data stays, and only this can't be made again
+        for name in ["data", "data/draft-model.json", "before-last-update", "update-log.txt"] {
             let from = old.appendingPathComponent(name), to = home.appendingPathComponent(name)
             if files.fileExists(atPath: from.path), !files.fileExists(atPath: to.path), (try? files.moveItem(at: from, to: to)) != nil { moved = true }
         }

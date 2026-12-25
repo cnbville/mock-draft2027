@@ -10,6 +10,8 @@ It is not the Mock Draft 2027 app (`docs/mac-app.md`). That one is the free vers
 3. Open **System Settings > Privacy & Security**, scroll down and click **Open Anyway** ([Apple](https://support.apple.com/en-gb/guide/mac-help/mh40616/)). A copy built on the same Mac skips steps 2 and 3.
 4. The app asks whether it may look into Downloads. Click **Allow**: the PFF files are there.
 
+**Before the first start**, when you made a board, notes or a list of players in the browser version: open it once more, My Board, **Export**. They belong to the browser, so the app can't see them. In the app: My Board, **Import a board** (tried on 2026-12-25). After the first start the older tracker is in the Trash.
+
 The first start takes over the older tracker in `<pff folder>/tracker`: its data moves to the app's own folder, and what is left of it goes to the Trash. Without an older tracker, the first start reads every PFF file, about two minutes. The draft model on PFF (`draft-model.json`) can't be made from there: see `docs/pff-model.md`.
 
 ## Where things are
