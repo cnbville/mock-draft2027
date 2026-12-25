@@ -102,6 +102,12 @@ Asked for by Raichel on 2026-12-24, because the AI feels off: a file to look thr
 - With PFF files the export holds model ranks made from them, so it stays private. The About sheet says so.
 - Code: `app/js/draft-export.js`, tested in `tests/draft-export.test.js`.
 
+## Leaving a draft and coming back
+- A mock draft is saved on this computer while it runs (at once after your own pick and when you leave the page, else every 1.5 seconds). The setup page lists your last 25: carry on with one that isn't finished, or open the recap of one that is.
+- What is saved: picks, owners, trades, calls, 2028 picks, the class card's signings, the place in the random numbers, and what each team weighed (for the export). About 1 MB a draft. The players' facts and each team's view of them are drawn again from the seed, so with the same class the draft goes on exactly as it would have (tested in `tests/draft-save.test.js`).
+- With a newer class the picks stay as they were, ranks and grades follow the new class, and a picked player who left it comes back from the copy the draft kept.
+- Code: `app/js/draft-save.js` (pure) and `app/js/drafts.js` (IndexedDB `md27-drafts`).
+
 Picked by Claude, confirm later: the thirteen parts; the top eight players per pick.
 
 ## How trades work

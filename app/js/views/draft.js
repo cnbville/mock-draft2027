@@ -4,14 +4,17 @@
 // chosen (a live draft stays: the room offers "Start a new draft as <team>" instead).
 // The engine is draft.js and ai/* (unchanged): newDraft, advance (one pick at a time here, so the page never
 // freezes), makePick, choices, explainPick, the calls (S.calls) and proposeTrade. The live draft stays in this
-// module between visits. Pieces live in ui/draft-parts.js, ui/draft-trade.js and ui/draft-recap.js.
+// module between visits, and on this computer between starts of the app (keep(); draft-save.js, drafts.js).
+// Pieces live in ui/draft-parts.js, ui/draft-trade.js and ui/draft-recap.js.
 
 import { h, raw, icon, toast, bottomSheet, moment, openLayers, reduceMotion } from '../ui/dom.js';
 import { logo, teamArt, roomColors, accentStyle, playerStyle } from '../ui/art.js';
 import { face } from '../ui/face.js';
 import { pill, posPill, src, ring, setRing, kpis, outcomeBar, outcomeLegend, chips, seg, teamTile, empty } from '../ui/parts.js';
 import { ht, wt, pct, posName, className, classShort, POS_ORDER } from '../ui/fmt.js';
-import { newDraft, advance, makePick, available, choices, explainPick, classRanks, needsNow, buildPicks, declineCall, CLOCK } from '../draft.js';
+import { newDraft, advance, makePick, available, choices, explainPick, classGrades, classRanks, needsNow, udfaRush, buildPicks, declineCall, CLOCK } from '../draft.js';
+import { pack, packReason, unpack } from '../draft-save.js';
+import { drafts, KEEP } from '../drafts.js';
 import { odds, survival } from '../ai/market.js';
 import { store } from '../store.js';
 import { needBar, needWord, keyStats, nextOwnPick, tradeRow, quickRead, miniRow, nick, hitBand, exportDraft, EXPORT_TITLE } from '../ui/draft-parts.js';
@@ -19,7 +22,8 @@ import { matcher } from '../names.js';
 import { openTradeSheet, openCallSheet, answerCall, callText } from '../ui/draft-trade.js';
 import { recapView } from '../ui/draft-recap.js';
 
-let S = null;          // the live draft (engine state)
+let S = null;          // the live draft (engine state). S.id and S.D: its place in your drafts, and the class it is shown with
+let loaded = null;     // the data the app has now
 let opts = null;       // the options it started with: { allDeclare, trades, seed, pace }
 let run = 0;           // bump to stop the pick loop
 let running = null;    // the mode the loop runs in ('auto' | 'one' | 'mine' | 'end'), or null
@@ -42,9 +46,11 @@ const track = handle => { if (handle) { layers.add(handle); } return handle; };
 function unmount() { stopClock(); M?.unResize?.(); M = null; }
 
 export function view(el, D, arg) {
+  loaded = D;
   const want = arg ? String(arg).toUpperCase() : null;
   const team = want && D.teams.teams[want] ? want : null;
   const inProgress = S && S.next < S.picks.length;
+  if (S && !(team && !inProgress)) D = S.D;         // a saved draft brings the players who left the class since
   if (team && !inProgress) S = null;
   if (!S) setup(el, D, team ? [team] : null);
   else if (!inProgress) recap(el, D);
@@ -52,6 +58,7 @@ export function view(el, D, arg) {
   return () => {
     run++;
     running = null;
+    keep(true);
     unmount();
     for (const l of layers) l.close('route-instant');
     layers.clear();
@@ -81,6 +88,7 @@ function setup(el, D, pre) {
         <h1 class="screen-title wide">Run the draft.</h1>
         <p class="lede">Pick for one team or several. The AI picks for the rest the way real front offices have. It sees the public board through each team's own scouts, and weighs position value by round, needs, scheme fit, its GM's history and runs on a position. AI teams trade up and down in every round, sometimes with 2028 picks, and they call you with offers.</p>
       </header>
+      <div data-goon></div>
       <div class="dr-setgrid">
         <section class="glass panel dr-teams" aria-label="Choose your teams">
           <h2>Your teams <small data-count></small></h2>
@@ -99,8 +107,10 @@ function setup(el, D, pre) {
           <div class="dr-start"><button type="button" class="btn primary block" data-act="start">Start the draft</button><p class="muted" data-summary aria-live="polite"></p></div>
         </section>
       </div>
+      <section class="glass panel dr-saved" aria-label="Your drafts" data-saved hidden></section>
     </div>`);
   const root = el.querySelector('.dr-setup');
+  savedDrafts(root, el, D);
   let pace = o.pace;
   root.querySelector('[data-pace]').appendChild(seg(PACES, pace, v => { pace = v; }, 'Pace'));
   const light = t => { const a = teamArt(t ?? T.order[0]); roomColors(el, a.c1, a.c2); };
@@ -150,8 +160,68 @@ function start(el, D, teams, o) {
   S.userTeamsAtStart = teams;
   S.seed = o.seed;
   S.paused = false;
+  S.id = Date.now();
+  S.D = D;
   Object.assign(ui, { pos: 'All', q: '', sort: 'consensus', side: '' });
   studio(el, D);
+}
+
+// ---------------------------------------------------------------- your drafts
+// The draft is saved while it runs: at once after your own pick and when you leave, else every second or two.
+let keeping = 0;
+function keep(now = false) {
+  if (!S?.id || !(S.next || S.tradeLog.length)) return;
+  if (!now) { keeping ||= setTimeout(() => keep(true), 1500); return; }
+  clearTimeout(keeping); keeping = 0;
+  const s = S, from = s.kept ?? 0, why = [];
+  for (let k = from; k < s.next; k++) why.push([k, packReason(s, s.D, k)]);
+  s.kept = s.next;
+  drafts.save(shortRow(s), pack(s, s.D, { opts: { ...opts } }), why).catch(() => { s.kept = Math.min(s.kept, from); });
+}
+window.addEventListener('pagehide', () => keep(true));
+document.addEventListener('visibilitychange', () => { if (document.hidden) keep(true); });
+
+// What the list of your drafts says about one, so it doesn't have to open them all.
+function shortRow(s) {
+  const mine = s.userTeamsAtStart, done = s.next >= s.picks.length, grades = done && mine.length ? classGrades(s) : null;
+  const order = grades && Object.keys(grades).sort((a, b) => grades[b].score - grades[a].score);
+  const made = s.picks.filter(p => p.player != null && (!mine.length || mine.includes(p.owner))).slice(0, 5);
+  return { id: s.id, changed: Date.now(), seed: s.seed, teams: mine, next: s.next, of: s.picks.length, round: s.picks[s.next]?.round ?? null,
+    grades: grades ? mine.map(t => [t, grades[t].grade, order.indexOf(t) + 1]) : null, picks: made.map(p => [p.overall, s.D.prospects[p.player].name]) };
+}
+
+const when = ms => new Date(ms).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+async function savedDrafts(root, el, D) {
+  const rows = await drafts.list(), box = root.querySelector('[data-saved]'), goon = root.querySelector('[data-goon]');
+  if (!root.isConnected || !rows.length) { box.hidden = true; goon.innerHTML = ''; return; }
+  const open = rows.find(r => r.next < r.of), logos = r => r.teams.slice(0, 3).map(t => logo(t, 30));
+  const who = r => (!r.teams.length ? 'The AI for every team' : r.teams.length > 3 ? `You for ${r.teams.length} teams` : `You for the ${r.teams.map(nick).join(', ')}`);
+  const where = r => (r.next < r.of ? `Stopped at pick ${r.next + 1} of ${r.of}, round ${r.round}` : r.grades?.length ? r.grades.slice(0, 3).map(([t, g, n]) => `${r.grades.length > 1 ? `${nick(t)} ` : 'Class grade '}${g}, ${n} of 32`).join(' · ') : 'Finished');
+  goon.innerHTML = open ? String(h`<div class="glass dr-resume">${logos(open)}<span><b>Your last draft isn't finished.</b> ${who(open)}. ${where(open)}, ${when(open.changed)}.</span>
+    <button type="button" class="btn small primary" data-open="${open.id}">Carry on</button></div>`) : '';
+  const all = root.dataset.all === '1', few = all ? rows : rows.slice(0, 5);
+  box.hidden = false;
+  box.innerHTML = String(h`<h2>Your drafts <small>${rows.length}</small></h2>
+    <ol class="dr-savedlist">${few.map(r => h`<li><span class="dr-savedlogos">${logos(r)}</span><span class="who"><b>${who(r)}</b><small>${where(r)}</small>
+      <small>${r.picks.map(([n, name]) => `${n}. ${name}`).join(' · ')}</small></span><small class="when">${when(r.changed)}</small>
+      <span class="dr-row"><button type="button" class="btn small ${r.next < r.of ? 'primary' : 'glass'}" data-open="${r.id}">${r.next < r.of ? 'Carry on' : 'Open'}</button><button type="button" class="icon-btn" data-drop="${r.id}" aria-label="Delete this draft">${icon('trash')}</button></span></li>`)}</ol>
+    ${rows.length > few.length ? h`<div class="dr-row"><button type="button" class="btn small ghost" data-all>Show all ${rows.length}</button></div>` : ''}
+    <p class="note">Every draft is saved on this computer while it runs. The last ${KEEP} are kept.</p>`);
+  for (const b of root.querySelectorAll('[data-open]')) b.onclick = () => openSaved(el, D, +b.dataset.open);
+  for (const b of box.querySelectorAll('[data-drop]')) b.onclick = () => confirm('Delete this draft?', 'It is gone for good. Your board and settings stay.', 'Delete', async () => { await drafts.remove(+b.dataset.drop); savedDrafts(root, el, D); });
+  const more = box.querySelector('[data-all]');
+  if (more) more.onclick = () => { root.dataset.all = '1'; savedDrafts(root, el, D); };
+}
+
+async function openSaved(el, D, id) {
+  const saved = await drafts.get(id).catch(() => null), x = saved && unpack(D, saved.draft, saved.reasons);
+  if (!x) return toast('This draft could not be opened.');
+  S = Object.assign(x.S, { id, D: x.D, kept: x.S.next, paused: false });
+  opts = { allDeclare: false, trades: S.trades, pace: 'calm', ...saved.draft.opts, seed: S.seed };
+  uc = null;
+  Object.assign(ui, { pos: 'All', q: '', sort: 'consensus', side: '' });
+  if (S.next < S.picks.length) studio(el, S.D); else recap(el, S.D);
+  if (x.changed) toast(x.gone.length ? `The class has changed since. ${x.gone.length === 1 ? `${x.gone[0]} is` : `${x.gone.length} picked players are`} no longer in it, and ranks follow the new one.` : 'The class has changed since. Ranks and grades follow the new one.');
 }
 
 // ---------------------------------------------------------------- studio
@@ -231,7 +301,7 @@ function onClick(e, el, D) {
   }
   if (b.dataset.callOpen != null) return openCalls(+b.dataset.callOpen);
   switch (b.dataset.act) {
-    case 'pause': run++; running = null; S.paused = true; paint(); break;
+    case 'pause': run++; running = null; S.paused = true; paint(); keep(true); break;
     case 'resume': resume(); break;
     case 'one': go('one'); break;
     case 'mine': go('mine'); break;
@@ -240,10 +310,18 @@ function onClick(e, el, D) {
     case 'trade': openTrade(); break;
     case 'calls': openCalls(0); break;
     case 'export': exportDraft(D, S, opts); break;
-    case 'new': confirm('Start a new draft?', 'This draft ends. Your board and settings stay.', 'New draft', () => { S = null; setup(el, D); }); break;
-    case 'newas': { const t = b.dataset.team; S = null; setup(el, D, [t]); break; }
+    case 'new': confirm('Start a new draft?', 'This one stays in your drafts, so you can carry on with it later.', 'New draft', () => leave(el)); break;
+    case 'newas': leave(el, [b.dataset.team]); break;
     default:
   }
+}
+
+// Back to the setup. The draft stays in the list there; the class is the one the app has now.
+function leave(el, teams = null) {
+  keep(true);
+  const D = loaded;
+  S = null;
+  setup(el, D, teams);
 }
 
 function confirm(title, text, yes, onYes) {
@@ -309,7 +387,7 @@ async function go(mode = 'auto') {
     if (my !== run || !M) return;
     const before = S.next;
     const st = advance(S, { stopAtUser: mode !== 'end', until: S.next + 1 });
-    if (S.next > before) { M.justMade = before; n++; }
+    if (S.next > before) { M.justMade = before; n++; keep(); }
     if (st === 'call' || st === 'user') continue;
     if (mode === 'one') { running = null; S.paused = true; paint(); return; }
     if (pace === 'instant') {
@@ -329,6 +407,8 @@ async function go(mode = 'auto') {
 function finish() {
   running = null;
   const { el, D } = M;
+  S.udfa = udfaRush(S);
+  keep(true);
   recap(el, D);
   toast('The draft is done.');
 }
@@ -363,6 +443,7 @@ function userPick(i, how) {
   stopClock(); uc = null;
   const k = S.next;
   makePick(S, i, how);
+  keep(true);
   M.justMade = k;
   paint();
   reveal(k);
@@ -427,6 +508,7 @@ function openCalls(n) {
 
 function afterCall(res) {
   toast(res.msg);
+  keep();
   if (!M) return;
   if (S.calls.length) { paint(); showBanner(); return; }
   M.banner.innerHTML = '';
@@ -443,6 +525,7 @@ function openTrade(partner) {
   const sh = track(openTradeSheet(S, M.D, {
     partner, clock: () => (uc?.pick === S.next ? clockText(uc.left) : null), offerTime: Math.round(PICK_MS / 1000 / CLOCK[S.picks[S.next].round - 1]),
     onDone: () => {
+      keep();
       if (!M) return;
       paint();
       if (!wasRunning && !userTurn() && !S.paused) go('auto');
@@ -734,8 +817,8 @@ function recap(el, D) {
   unmount();
   window.scrollTo(0, 0);
   recapView(el, D, S, {
-    onAgain: () => start(el, D, S.userTeamsAtStart ?? [], { ...opts, seed: randomSeed() }),
-    onNew: () => { S = null; setup(el, D); },
+    onAgain: () => start(el, loaded, S.userTeamsAtStart ?? [], { ...opts, seed: randomSeed() }),
+    onNew: () => leave(el),
     onExport: () => exportDraft(D, S, opts ?? {}),
   });
 }

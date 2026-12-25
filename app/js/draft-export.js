@@ -27,6 +27,7 @@ export function draftFile(D, S, opts = {}) {
   const WHO = [{ label: 'Player', width: 24 }, { label: 'Position', width: 9 }, { label: 'School', width: 20 }];
   const AT = [{ label: 'Pick', width: 7, type: 0 }, { label: 'Round', width: 7, type: 0 }, { label: 'Team', width: 24 }];
   const at = k => [S.picks[k].overall, S.picks[k].round, team(S.picks[k].owner)];
+  const points = [1, 10, 32, 100].map(n => `${n > 1 ? '' : 'pick '}${n} is ${Math.round(S.charts.base(n)).toLocaleString('en-US')}`).join(', ');
 
   const picks = { name: 'Picks', freeze: 4, cols: [...AT, ...WHO, { label: 'Your note', width: 34, means: 'Empty. Write down here what feels off.' },
     { label: 'Pick came from', width: 20 }, { label: 'Picked by', width: 13, means: '"AI, for you" is a pick the AI made for your team.' }, PLACE,
@@ -44,7 +45,7 @@ export function draftFile(D, S, opts = {}) {
   const trades = { name: 'Trades', freeze: 1, cols: [{ label: 'At pick', width: 8, type: 0 }, { label: 'Moves up', width: 24 }, { label: 'Gets', width: 30 }, { label: 'Moves back', width: 24 }, { label: 'Gets back', width: 34 },
     { label: 'For whom', width: 24, means: 'The player the team moved up for.' }, { label: 'Spots', width: 8, type: 0, means: 'How far it moved up.' },
     { label: 'Price', width: 8, type: 2, means: 'What the team moving up paid, against what it got, on the chart of real draft-day trades. 1 is even. Real trades: 0.91 to 1.14 in 8 of 10.' },
-    { label: 'Most it would pay', width: 10, type: 0, means: 'On top of its own pick, in points of its own chart (pick 1 is 1,000).' }, { label: 'Least the other took', width: 10, type: 0, means: 'On top of the pick it got back, in points of its own chart.' },
+    { label: 'Most it would pay', width: 10, type: 0, means: `On top of its own pick, in points of its own chart (${points}).` }, { label: 'Least the other took', width: 10, type: 0, means: 'On top of the pick it got back, in points of its own chart.' },
     { label: 'Chance he was gone, %', width: 11, type: 0, means: 'How sure the team moving up was that he would not last until its own pick.' }, { label: 'Note', width: 34 }, { label: 'Your trade', width: 9 }],
   rows: S.tradeLog.map(t => [S.picks[t.at]?.overall, team(t.buyer), t.got.join(', '), team(t.seller), t.gave.join(', '), t.target != null ? P(t.target).name : null, t.slotsMoved, t.price, t.most, t.least, pc(t.risk), t.note === 'your trade' ? null : t.note, t.user ? 'Yes' : null]) };
 
@@ -53,7 +54,7 @@ export function draftFile(D, S, opts = {}) {
     ...S.offerLog.map(o => [o.at, o.team ? team(o.team) : null, 'You called', o.gives.join(', '), o.gets.join(', '), ...o.points, { accept: 'They took it', counter: 'They asked for more', reject: 'They said no' }[o.answer], o.reason])]
     .sort((a, b) => a[0] - b[0]).map(([k, ...rest]) => [S.picks[k]?.overall, ...rest]);
   const calls = { name: 'Your calls and offers', cols: [{ label: 'At pick', width: 8, type: 0 }, { label: 'Team', width: 24 }, { label: 'Who called', width: 13 }, { label: 'You give', width: 32 }, { label: 'You get', width: 32 },
-    { label: 'Worth, you give', width: 10, type: 0, means: 'Points on the chart of real draft-day trades (pick 1 is 1,000).' }, { label: 'Worth, you get', width: 10, type: 0 }, { label: 'Answer', width: 20 }, { label: 'What they said', width: 60 }], rows: talks };
+    { label: 'Worth, you give', width: 10, type: 0, means: `Points on the chart of real draft-day trades (${points}).` }, { label: 'Worth, you get', width: 10, type: 0 }, { label: 'Answer', width: 20 }, { label: 'What they said', width: 60 }], rows: talks };
 
   const grades = classGrades(S), groups = POS_ORDER.filter(g => g !== 'LS');
   const teams = { name: 'Teams', cols: [{ label: 'Team', width: 24 }, { label: 'Record', width: 8 }, { label: 'Picked by', width: 10 }, { label: 'Picks', width: 7, type: 0 }, { label: 'Class grade', width: 8, means: 'The players taken against the picks spent, compared with the other classes.' }, { label: 'Positions taken', width: 34 },

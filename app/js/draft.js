@@ -109,6 +109,9 @@ export function rng(seed) {
     for (let k = 0; k < nu; k++) { const z = r.normal(); chi += z * z; }
     return r.normal() / Math.sqrt(chi / nu) * Math.sqrt((nu - 2) / nu);
   };
+  // Where it is now, so that a saved draft goes on with the same numbers (draft-save.js).
+  r.at = () => a;
+  r.set = x => { a = x >>> 0; };
   return r;
 }
 

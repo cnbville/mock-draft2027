@@ -38,6 +38,16 @@
 .v-draft .dr-seed{display:flex;gap:8px}
 .v-draft .dr-seed .input{width:120px}
 .v-draft .dr-start{display:grid;gap:10px;padding-top:4px}
+.v-draft [data-goon]:empty{display:none}
+.v-draft .dr-saved{gap:12px}
+.v-draft .dr-savedlist{display:grid}
+.v-draft .dr-savedlist li{display:grid;grid-template-columns:86px minmax(0,1fr) auto auto;gap:14px;align-items:center;padding:10px 0;border-top:1px solid var(--hair)}
+.v-draft .dr-savedlist li:first-child{border-top:0}
+.v-draft .dr-savedlogos{display:flex}
+.v-draft .dr-savedlogos .logo + .logo{margin-left:-8px}
+.v-draft .dr-savedlist .who{min-width:0;display:grid;gap:2px}
+.v-draft .dr-savedlist .who small{color:var(--fg2);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.v-draft .dr-savedlist .when{color:var(--fg3);font-size:12px}
 .v-draft .dr-start .btn{padding:16px 22px;font-size:17px}
 .v-draft .dr-start p{font-size:13px;line-height:1.45}
 
@@ -304,6 +314,9 @@
   .v-draft .dr-opts{position:static}
   .v-draft .dr-hero{justify-items:center}
   .v-draft .dr-yours{justify-items:start}
+  .v-draft .dr-savedlist li{grid-template-columns:minmax(0,1fr) auto;gap:8px 12px}
+  .v-draft .dr-savedlogos,.v-draft .dr-savedlist .when{display:none}
+  .v-draft .dr-savedlist .who small{white-space:normal}
 }
 @media (max-width:760px){
   .v-draft .dr-studio{grid-template-columns:minmax(0,1fr);gap:14px}

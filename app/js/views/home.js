@@ -16,6 +16,7 @@ import { posName, className, classShort, canStay, reported, ht, wt, firstLast, p
 import { posPill, poster, ranked, split, teamTile, starBtn, pill, src } from '../ui/parts.js';
 import { buildPicks } from '../draft.js';
 import { store } from '../store.js';
+import { drafts } from '../drafts.js';
 import { shared } from './shared.js';
 import { fromPffModel } from '../stats.js';
 
@@ -138,6 +139,13 @@ export function view(el, D) {
   let cur = -1;
   let auto = !reduceMotion;
 
+  let mockLabel = 'Start a mock draft';
+  drafts.list().then(rows => {
+    if (!rows.some(r => r.next < r.of)) return;
+    mockLabel = 'Carry on your mock draft';
+    for (const x of el.querySelectorAll('[data-mock]')) x.textContent = mockLabel;
+  });
+
   function slideHtml(p, i) {
     const [first, last] = firstLast(p.name);
     const sims = shared.sims?.summary?.[D.index.get(p.id)];
@@ -148,7 +156,7 @@ export function view(el, D) {
       <p class="hero-meta">${posPill(p.group)}<span>${[className(p.class_year), ht(p.height), wt(p.weight), p.home].filter(Boolean).join(' · ')}</span></p>
       <p class="hero-line">${boardLine(p, D)}${p.decision ? ` He enters the draft. ${reported(p.decision)}.` : canStay(p) ? ' He can still choose to stay in school.' : ''}${simLine}</p>
       <div class="actions">
-        <a class="btn primary" href="#mock">${icon('play')}Start a mock draft</a>
+        <a class="btn primary" href="#mock">${icon('play')}<span data-mock>${mockLabel}</span></a>
         <a class="btn glass" href="#player/${p.id}">See profile</a>
         ${starBtn(p.id, p.name)}
       </div>
