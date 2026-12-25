@@ -18,7 +18,7 @@ const partCols = PARTS.map(([, name, text]) => ({ label: name, width: 10, type: 
 const partCells = p => PARTS.map(([k]) => p[k]);
 const total = p => PARTS.reduce((a, [k]) => a + p[k], 0);
 const TOTAL = { label: 'Score', width: 9, type: 2, means: 'All the parts together. The team takes the player with the highest score. Only the differences between players at the same pick mean something.' };
-const PLACE = { label: 'Place in this class', width: 9, type: 0, means: 'His place on the shared board among the players who entered this draft: the public boards first, then the app\'s own order.' };
+const PLACE = { label: 'Place in this class', width: 9, type: 0, means: 'His place on the shared board among the players who entered this draft: by the public boards, or where you put him with your own call, then the app\'s own order.' };
 const BOARDS = { label: 'Public boards', width: 9, type: 0, means: 'His rank on the public boards together. Empty when no board lists him.' };
 const EXPERTS = { label: 'Experts, average pick', width: 9, type: 1, means: 'His average pick in the expert mock drafts that have him in round 1. Empty when none does. Published, the AI does not use it.' };
 const MODEL = { label: 'Model rank', width: 9, type: 0, means: 'His rank in the draft model, without the boards.' };
