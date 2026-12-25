@@ -61,6 +61,8 @@ test('experience: which season of his it was, college and NFL apart', () => {
   const which = (p, lg, season) => ['1', '2', '3', '4'].filter(n => nthTest(seasons, n)(p, lg, season)).join();
   const [jamarr, will, , old] = index;
   assert.equal(nthTest(seasons, ''), null);
+  const moved = nthTest(seasons, 'moved');
+  assert.deepEqual([[ 'fbs', 2022], ['fbs', 2023], ['fbs', 2024], ['nfl', 2025], ['nfl', 2026], ['nfl', 0], ['fbs', 0]].map(([lg, y]) => moved(mover, lg, y)), [false, true, false, false, true, true, false], 'a transfer and a trade, but not his step into the NFL');
   assert.deepEqual([2019, 2020, 2021, 0].map(y => which(jamarr, 'fbs', y)), ['', '1', '2', '2']);      // no season: his latest in college
   assert.deepEqual([2021, 2022, 2023, 0].map(y => which(jamarr, 'nfl', y)), ['', '1', '2', '2']);
   assert.deepEqual([2022, 2023, 2024].map(y => which(will, 'fbs', y)), ['1', '2', '3'], 'two FCS seasons come before the FBS one');

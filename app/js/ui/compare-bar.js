@@ -8,7 +8,7 @@ import { plural } from './fmt.js';
 import { picks, picked, togglePick, setPicks, format, MAX } from '../compare.js';
 
 const cls = (yes, small) => `btn small ${yes ? 'primary' : 'ghost'} tk-cmp${small ? ' only' : ''}`;
-const label = (yes, name) => `${yes ? 'Remove' : 'Add'} ${name} ${yes ? 'from' : 'to'} the comparison`;
+const label = (yes, name) => (yes ? `Picked: take ${name} out of the comparison` : `Compare ${name}`);
 const inner = (yes, small) => h`${icon(yes ? 'check' : 'compare')}${small ? '' : yes ? 'Picked' : 'Compare'}`;
 export function cmpBtn(id, name, { s = '', small = false } = {}) {
   const yes = picked(id, s);
@@ -19,7 +19,7 @@ let T = null, bar = null;
 export function refreshCompareBar() {
   if (!bar) return;
   const list = picks(), route = document.body.dataset.route;
-  bar.hidden = !list.length || !['players', 'history'].includes(route);
+  bar.hidden = !list.length || !['players', 'history', 'roster'].includes(route);
   document.body.classList.toggle('has-cmpbar', !bar.hidden);
   if (bar.hidden) return;
   bar.innerHTML = String(h`<span class="cmpbar-who">${list.map(p => {

@@ -78,7 +78,7 @@ function draw(el, D, T, past, at, t, data, offs) {
 
   // ---------- how good each unit was ----------
   const bars = data.units.map(u => h`<div class="tk-pct"><span data-tip="unit.${u.key}">${UNIT_NAMES[u.key]}</span><b>${num(u.value, 1)}</b><i role="img" aria-label="${ordinal(u.n)} of ${u.of} teams"><s style="width:${Math.max(1, 100 * (u.of - u.n + 1) / u.of)}%"></s></i><em data-tip="unit.place">${ordinal(u.n)}</em></div>`);
-  if (bars.length) box('.ro-units').innerHTML = String(h`<h3>How good each unit was</h3><div class="tk-pcts" style="--rows:${Math.ceil(bars.length / 2)}">${bars}</div>
+  if (bars.length) box('.ro-units').innerHTML = String(h`<h2>How good each unit was</h2><div class="tk-pcts" style="--rows:${Math.ceil(bars.length / 2)}">${bars}</div>
     <p class="note">${src('computed', 'The average PFF grade')} of the players, each counted by how much he played, and its place among ${data.units[0].of} ${LEVELS[lg]} teams. The opponents are not taken into account.</p>`);
 
   // ---------- the players ----------
@@ -87,9 +87,9 @@ function draw(el, D, T, past, at, t, data, offs) {
   const start = p => { const s = p.side === 'def' ? 'def' : 'off'; return !most[s] || !['off', 'def'].includes(p.side) || p.snaps >= most[s] / 10; };
   const parts = PARTS.map(([title, pos, s]) => ({ title, pos, side: s, list: data.players.filter(p => pos.includes(p.pos)).sort((a, b) => (s === 'st' ? pos.indexOf(a.pos) - pos.indexOf(b.pos) : 0) || b.snaps - a.snaps || (b.by.kick?.fga ?? b.by.punt?.att ?? 0) - (a.by.kick?.fga ?? a.by.punt?.att ?? 0)) })).filter(x => x.list.length);
   const drawPlayers = () => {
-    box('.ro-players').innerHTML = String(h`<h3>Players</h3>${parts.map((x, n) => [x, n]).filter(([x]) => side === 'all' || x.side === side).map(([x, n]) => {
+    box('.ro-players').innerHTML = String(h`<h2>Players</h2>${parts.map((x, n) => [x, n]).filter(([x]) => side === 'all' || x.side === side).map(([x, n]) => {
       const st = x.side === 'st', group = mainGroup(x.pos[0]), spec = T.meta.groups[group], cols = st ? [] : COLS[x.pos[0]].map(k => spec.cols.find(c => c[0] === k)).filter(Boolean), few = x.list.filter(p => !start(p)), list = open.has(n) || few.length === x.list.length ? x.list : x.list.filter(start);
-      return h`<div class="ro-part"><h4>${x.title}</h4><div class="tbl tk-table"><table><thead><tr><th class="l">Player</th><th data-tip="g">G</th>${st ? h`<th data-tip="team.grade">Grade</th><th class="l">What he did</th>` : h`<th data-tip="${x.side}.snaps">Snaps</th><th data-tip="${x.side}.grade">Grade</th>${cols.map(c => h`<th data-tip="${group}.${c[0]}" data-tip-name="${c[2]}">${c[1]}</th>`)}`}${known ? h`<th class="l" data-tip="team.next">${nfl || season < Math.max(...T.meta.seasons.filter(s => s.lg !== 'nfl').map(s => s.season)) ? 'The year after' : '2027 draft'}</th>` : ''}</tr></thead>
+      return h`<div class="ro-part"><h3>${x.title}</h3><div class="tbl tk-table"><table><thead><tr><th class="l">Player</th><th data-tip="g">G</th>${st ? h`<th data-tip="team.grade">Grade</th><th class="l">What he did</th>` : h`<th data-tip="${x.side}.snaps">Snaps</th><th data-tip="${x.side}.grade">Grade</th>${cols.map(c => h`<th data-tip="${group}.${c[0]}" data-tip-name="${c[2]}">${c[1]}</th>`)}`}${known ? h`<th class="l" data-tip="team.next">${nfl || season < Math.max(...T.meta.seasons.filter(s => s.lg !== 'nfl').map(s => s.season)) ? 'The year after' : '2027 draft'}</th>` : ''}</tr></thead>
         <tbody>${list.map(p => {
           const v = p.by[group] ?? {}, small = [x.pos.length > 1 ? posLabel(p.pos) : '', p.nth, p.from].filter(Boolean).join(' · '), did = st ? KICKS[p.pos].map(k => T.meta.groups[mainGroup(p.pos)].cols.find(c => c[0] === k)).filter(c => c && p.by[mainGroup(p.pos)]?.[c[0]] != null) : [];
           return h`<tr><td class="l"><div class="tk-pick"><a class="tk-who" href="#history/${p.id}"><span><b>${p.who.name}</b><small>${small || ' '}</small></span></a>${cmpBtn(p.id, p.who.name, { small: true, s: `${lg}${season}` })}</div></td><td>${p.g}</td>
@@ -102,7 +102,7 @@ function draw(el, D, T, past, at, t, data, offs) {
 
   // ---------- the games ----------
   const best = l => (l ? h`<a href="#history/${l.id}">${T.byId.get(l.id)?.name ?? 'Unknown'}</a> ${cell('grade', l.grade, 1)}` : h`<span class="nil">${dash}</span>`);
-  if (data.games.length) box('.ro-games').innerHTML = String(h`<h3>Games</h3><div class="tbl tk-table"><table><thead><tr><th class="l">Opponent</th><th class="l">Date</th><th class="l">Week</th><th class="l">Result</th><th class="l" data-tip="team.best">Best on offense</th><th class="l" data-tip="team.best">Best on defense</th></tr></thead>
+  if (data.games.length) box('.ro-games').innerHTML = String(h`<h2>Games</h2><div class="tbl tk-table"><table><thead><tr><th class="l">Opponent</th><th class="l">Date</th><th class="l">Week</th><th class="l">Result</th><th class="l" data-tip="team.best">Best on offense</th><th class="l" data-tip="team.best">Best on defense</th></tr></thead>
       <tbody>${data.games.map(g => h`<tr><td class="l">${g.opp ? teamLink(T, lg, season, g.opp, h`${mark(T, lg, g.opp, 28)}<b>${g.home ? 'vs' : 'at'} ${teamOf(T, lg, g.opp)?.name ?? 'Unknown'}</b>`) : 'Unknown'}</td><td class="l">${g.day ? date(g.day) : ''}</td><td class="l">${weekLabel(lg, g.w)}</td><td class="l">${result(g.us, g.them)}</td><td class="l">${best(g.best.off)}</td><td class="l">${best(g.best.def)}</td></tr>`)}</tbody></table></div>
       <p class="note">${src('published', 'PFF')} · The best grade of a player with at least 20 snaps in that game.</p>`);
 

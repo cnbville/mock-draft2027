@@ -135,10 +135,10 @@
 .ro-tools{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-bottom:26px}
 .ro-gap{flex:1}
 .ro section + section{margin-top:34px}
-.ro h3{font-size:13px;letter-spacing:.12em;text-transform:uppercase;color:var(--fg3);font-weight:700;margin-bottom:10px}
+.ro h2{font-size:13px;letter-spacing:.12em;text-transform:uppercase;color:var(--fg3);font-weight:700;margin-bottom:10px}
 .ro section > .note{margin-top:10px}
 .ro-part{margin-bottom:22px}
-.ro-part h4{margin:0 0 2px;font-size:17px}
+.ro-part h3{margin:0 0 2px;font-size:17px}
 .ro-part td:first-child{min-width:230px}
 .ro-few{margin-top:8px}
 .ro-next{color:var(--fg2);min-width:150px}
