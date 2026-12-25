@@ -13,7 +13,7 @@ import { face } from '../ui/face.js';
 import { pill, posPill, src, ring, setRing, kpis, outcomeBar, outcomeLegend, chips, seg, teamTile, empty } from '../ui/parts.js';
 import { ht, wt, pct, posName, className, classShort, POS_ORDER } from '../ui/fmt.js';
 import { newDraft, advance, makePick, available, choices, explainPick, classGrades, classRanks, needsNow, udfaRush, buildPicks, declineCall, CLOCK } from '../draft.js';
-import { pack, packReason, unpack, backTo } from '../draft-save.js';
+import { pack, packReason, unpack, backTo, classStamp } from '../draft-save.js';
 import { drafts, KEEP } from '../drafts.js';
 import { odds, survival } from '../ai/market.js';
 import { store } from '../store.js';
@@ -162,6 +162,7 @@ function start(el, D, teams, o) {
     userTeams: teams, allDeclare: o.allDeclare, trades: o.trades, seed: o.seed, record: true });
   S.userTeamsAtStart = teams;
   S.seed = o.seed;
+  S.stamp = classStamp(D);      // a call of yours from now on is news to this draft
   S.paused = false;
   S.id = Date.now();
   S.D = D;

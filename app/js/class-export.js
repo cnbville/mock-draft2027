@@ -12,6 +12,7 @@ import { sitsOut } from './college-games.js';
 import { moveOf } from './moves.js';
 import { depthOf } from './depth.js';
 import { mockOf } from './mocks.js';
+import { ownCalls } from './draft-export.js';
 
 const pc = x => (x == null ? null : Math.round(100 * x));
 const num = v => (v === '' || v == null ? null : +v);
@@ -38,7 +39,7 @@ export function classFile(D, list, facts = [], mine = null) {
     ...past, ...(past.length ? [[{ label: 'Rise or fall', width: 9, type: 2, means: 'How often his rank halved from the older list to the newer one, on average over the boards: 1 from 100 to 50 or from 10 to 5, -1 the other way round. A board he fell off counts as the place after its last one.', src: 'Computed from the ranks' }, p => moveOf(D, p)?.up]] : []),
     ...mockCols(D), [of('model rank', 'Model rank', 8, 0), p => p.model_rank], [of('expected pick', 'Expected pick', 9, 0), p => Math.round(p.mid_pick)],
     [of('drafted if he declares', 'Drafted if he declares, %', 11, 0), p => pc(p.p_taken)], [of('declares for 2027', 'Declares, %', 9, 0), p => pc(p.p_declare)],
-    [{ label: 'Said by', width: 30, means: 'Who reported that he enters the draft. Empty when the chance is an estimate.' }, p => (p.decision ? reported(p.decision) : null)],
+    [{ label: 'Said by', width: 30, means: 'Who reported that he enters the draft, or your own call. Empty when the chance is an estimate.' }, p => (p.decision ? reported(p.decision) : null)],
     [of('all-star game', 'All-star game', 12), p => GAME[p.invite]],
     [{ label: 'College season', width: 8, type: 0, means: 'His class year: 3 is a junior, 4 a senior.' }, p => p.class_year], [{ label: 'Height, inches', width: 8, type: 0 }, p => p.height || null], [{ label: 'Weight, pounds', width: 8, type: 0 }, p => p.weight || null],
     [{ label: 'Flags', width: 60, type: 'wrap', means: 'What to look into, from the rosters, his seasons and what was reported. A flag asks a question, it is no verdict.' }, p => p.flags?.join('. ') || null],
@@ -64,7 +65,7 @@ export function simsFile(D, s) {
   const firsts = Object.entries(s.firstPick).flatMap(([t, m]) => Object.entries(m).sort((a, b) => b[1] - a[1]).slice(0, 10).map(([i, c], n) => [team(t), n + 1, P(+i).name, P(+i).group, P(+i).school, 100 * c / s.n]))
     .sort((a, b) => a[0].localeCompare(b[0]) || a[1] - b[1]);
   const about = { name: 'About', filter: false, freeze: 0, cols: [{ label: 'About this file', width: 30, type: 'bold' }, { label: '', width: 96, type: 'wrap' }], rows: [['Drafts', s.n], ...(s.day ? [['Run on', dateLong(s.day)]] : []),
-    ['Options', `${s.allDeclare ? 'Every undecided player declared' : 'Undecided players declared by chance'}. AI trades were ${s.trades ? 'on' : 'off'}.`], ['Kind of numbers', 'Computed: from full mock drafts with the AI picking for every team.'],
+    ['Options', `${s.allDeclare ? 'Every undecided player declared' : 'Undecided players declared by chance'}. AI trades were ${s.trades ? 'on' : 'off'}.`], ...ownCalls(D, (s.calls ?? '') !== (D.calls ?? ''), 'this run'), ['Kind of numbers', 'Computed: from full mock drafts with the AI picking for every team.'],
     ['Boards and team data', `Built ${dateLong(D.meta.built)}.`], ...(D.class_built ? [['Class', `Made from your PFF files on ${dateLong(D.class_built)}. PFF licensed its data to you, so keep this file private.`]] : []), [],
     { head: ['Column', 'What it means'] }, ...cols.filter(c => c.means).map(c => [c.label, c.means])] };
   return [{ name: 'Players', cols, rows }, { name: 'First picks', cols: [{ label: 'Team', width: 24 }, { label: 'No.', width: 6, type: 0 }, { label: 'Player', width: 24 }, { label: 'Position', width: 9 }, { label: 'School', width: 20 }, { label: 'Share of drafts, %', width: 10, type: 1 }], rows: firsts }, about];

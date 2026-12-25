@@ -1,8 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { applyCalls, mine, needWord } from '../app/js/calls.js';
+import { applyCalls, mine, needWord, callsText } from '../app/js/calls.js';
 import { needsOf, newDraft, advance } from '../app/js/draft.js';
-import { classStamp } from '../app/js/draft-save.js';
+import { classStamp, pack, unpack } from '../app/js/draft-save.js';
+import { draftFile } from '../app/js/draft-export.js';
 import { prospects, teams, model, market, chart } from './draft-data.js';
 
 const D = { prospects, teams, value_chart: chart, ai_model: model, trade_market: market, meta: { built: 'today' } }, day = '2026-12-25';
@@ -52,4 +53,26 @@ test('every word works at every position', () => {
     if (!['K', 'P', 'LS'].includes(g)) assert.equal(needWord(x('KC', g)), word, `${g} ${word}`);
   }
   applyCalls(D, {});
+});
+test('High never makes a need smaller, and Low never a bigger one', () => {
+  for (const t of Object.keys(D.teams.teams)) for (const g of ['QB', 'TE', 'OT', 'DT', 'CB']) {
+    applyCalls(D, {}); const was = x(t, g);
+    applyCalls(D, { needs: { [t]: { [g]: 'High' } } }); assert.ok(x(t, g) >= was, `${t} ${g} High ${x(t, g)} < ${was}`);
+    applyCalls(D, { needs: { [t]: { [g]: 'Low' } } }); assert.ok(x(t, g) <= was, `${t} ${g} Low ${x(t, g)} > ${was}`);
+    if (needWord(was) === 'Medium') { applyCalls(D, { needs: { [t]: { [g]: 'Medium' } } }); assert.equal(x(t, g), was); }
+  }
+  applyCalls(D, {});
+});
+test('a draft notices a call made while it ran, and its Excel file says which calls counted', () => {
+  applyCalls(D, { enter: { [may.id]: { to: 'out', on: day } }, needs: { KC: { TE: 'High', QB: 'Low' } } });
+  assert.equal(callsText(D), `${may.name} stays in school. Kansas City Chiefs: low need at QB, high need at TE.`);
+  const S = Object.assign(start({ seed: 4, record: true }), { seed: 4, stamp: classStamp(D) }), says = () => draftFile({ ...D, byId: new Map() }, S).at(-1).rows.find(r => r[0] === 'Your own calls')?.[1];
+  advance(S, { until: 40 });
+  assert.equal(says(), callsText(D));
+  assert.equal(unpack(D, JSON.parse(JSON.stringify(pack(S, D)))).changed, false);
+  applyCalls(D, {});
+  assert.equal(says(), 'None now. They changed after this draft started.');
+  const again = unpack(D, JSON.parse(JSON.stringify(pack(S, D))));
+  assert.equal(again.changed, true);
+  assert.equal(again.S.stamp, classStamp(D));
 });

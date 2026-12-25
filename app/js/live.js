@@ -12,13 +12,18 @@ export const myStandings = () => (store.setting('standingsOff') ? {} : store.get
 
 // live: true fetches now; a promise is a fetch already started; false reuses the games in hand and only re-applies
 // your entries.
+let applied = '';
 export async function refreshStandings(D, { live = true } = {}) {
   if (live || !D.games) D.games = await chooseGames(D.teams, { live });
+  applied = JSON.stringify(myStandings());
   applyStandings(D, D.games, myStandings());
   D.teams = { ...D.teams };
   shared.sims = null; // simulations run on the old order are stale
   document.dispatchEvent(new CustomEvent('md:standings'));
 }
+
+// Your entries also change with a board file, a cleared board or another window
+export const followStandings = D => document.addEventListener('md:board', () => { if (JSON.stringify(myStandings()) !== applied) refreshStandings(D, { live: false }); });
 
 const SOURCE = { live: ['good', 'Live'], cache: ['gold', 'Last known'], built: ['gold', 'Built in'], none: ['gold', 'No games'] };
 export const standingsSource = T => SOURCE[T.standings?.source] ?? ['', 'Built'];

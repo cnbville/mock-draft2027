@@ -66,6 +66,7 @@ function load() {
   return empty();
 }
 
+const tell = () => globalThis.document?.dispatchEvent(new CustomEvent('md:board'));      // everything may be another: the open pages, your calls and the draft order follow
 let copying = 0;
 export function save() {
   try { localStorage.setItem(KEY, JSON.stringify(data)); } catch (e) { /* storage blocked */ }
@@ -81,7 +82,7 @@ globalThis.addEventListener?.('storage', e => {
   try { d = clean(JSON.parse(e.newValue)); } catch (err) { return; }
   for (const k of Object.keys(data)) delete data[k];
   Object.assign(data, d);
-  document.dispatchEvent(new CustomEvent('md:board'));
+  tell();
 });
 
 export const store = {
@@ -142,6 +143,7 @@ export const store = {
     sync();
     joinNotes();
     save();
+    tell();
   },
-  reset() { data = empty(); save(); },
+  reset() { data = empty(); save(); tell(); },
 };

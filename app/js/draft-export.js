@@ -9,6 +9,8 @@ import { PARTS } from './ai/why.js';
 import { POS_ORDER, dateLong } from './ui/fmt.js';
 import { find } from './ui/glossary.js';
 import { mockOf } from './mocks.js';
+import { callsText } from './calls.js';
+import { classStamp } from './draft-save.js';
 
 const HOW = { ai: 'AI', user: 'You', 'user-auto': 'AI, for you' };
 const pc = x => (x == null ? null : 100 * x);
@@ -22,6 +24,12 @@ const EXPERTS = { label: 'Experts, average pick', width: 9, type: 1, means: 'His
 const MODEL = { label: 'Model rank', width: 9, type: 0, means: 'His rank in the draft model, without the boards.' };
 const LIST = { label: 'Place on the team\'s list', width: 10, type: 0, means: 'How high the team on the clock had him before the day\'s draw. 1 is its first choice.' };
 const CHANCE = { label: 'Chance, %', width: 9, type: 1, means: 'How often this team would take him in this spot if the pick were made again and again. A low number means the pick was mostly luck.' };
+
+// Your own calls that counted, for the first lines of a file
+export function ownCalls(D, changed, since) {
+  const text = callsText(D);
+  return !text && !changed ? [] : [['Your own calls', `${text || 'None now.'}${changed ? ` They changed after ${since}.` : ''}`]];
+}
 
 export function draftFile(D, S, opts = {}) {
   const P = i => D.prospects[i], team = t => D.teams.teams[t]?.name ?? t, rank = classRanks(S);
@@ -61,7 +69,7 @@ export function draftFile(D, S, opts = {}) {
 
   const grades = classGrades(S), groups = POS_ORDER.filter(g => g !== 'LS');
   const teams = { name: 'Teams', cols: [{ label: 'Team', width: 24 }, { label: 'Record', width: 8 }, { label: 'Picked by', width: 10 }, { label: 'Picks', width: 7, type: 0 }, { label: 'Class grade', width: 8, means: find('class grade').text }, { label: 'Trade balance', width: 9, type: 0, means: 'What the team got in its trades minus what it gave, in points on the chart of real draft-day trades.' }, { label: 'Positions taken', width: 34 },
-    ...groups.map((g, i) => ({ label: `Need ${g}`, width: 8, type: 2, ...(i ? {} : { name: 'Need', means: 'How many times as likely as an average team the roster makes it to take the position in rounds 1 and 2, before the draft. 1 is average, 2 twice as likely. The AI\'s own number.' }) }))],
+    ...groups.map((g, i) => ({ label: `Need ${g}`, width: 8, type: 2, ...(i ? {} : { name: 'Need', means: 'How many times as likely as an average team the roster makes it to take the position in rounds 1 and 2, before the draft. 1 is average, 2 twice as likely. The AI\'s own number, with your calls in it.' }) }))],
   rows: D.teams.order.map(t => {
     const mine = grades[t].picks.map(p => P(p.player).group), needs = needsOf(D, t);
     return [team(t), D.teams.teams[t].record, (S.userTeamsAtStart ?? []).includes(t) ? 'You' : 'AI', mine.length, grades[t].grade, grades[t].trades, POS_ORDER.filter(g => mine.includes(g)).map(g => `${mine.filter(x => x === g).length} ${g}`).join(', '), ...groups.map(g => needs.find(n => n.g === g).x)];
@@ -79,6 +87,7 @@ export function draftFile(D, S, opts = {}) {
     ['Draft', `Seed ${opts.seed ?? S.seed}. ${made.length} of ${S.picks.length} picks made, ${S.tradeLog.length} trades.`],
     ['Your teams', mine || 'None. The AI picked for everyone.'],
     ['Options', `${opts.allDeclare ? 'Every undecided player declared' : 'Undecided players declared by chance'}. AI trades were ${S.trades ? 'on' : 'off'}.`],
+    ...ownCalls(D, !!S.stamp && S.stamp !== classStamp(D), 'this draft started'),
     ['Class', D.class_built ? `Made from your PFF files on ${dateLong(D.class_built)}. PFF licensed its data to you, so keep this file private.` : 'Made from the free play-by-play.'],
     ['Boards and team data', `Built ${dateLong(D.meta.built)}. ${(D.meta.boards ?? []).map(b => `${b.label}, ${b.date}`).join('. ')}.`],
     ['Draft AI', `Weights: ${D.ai_model?.source ?? 'the built-in ones'}.`],

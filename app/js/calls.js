@@ -6,6 +6,7 @@
 //   applyCalls(D, calls)   puts them into D, without the ones that are gone. A report on a player from after your call counts more than it
 //   mine(D)                -> { players: [p], needs: [{ team, g, word }] }, the calls that count now
 //   plainNeeds(D, team)    needsOf() without your calls
+//   callsText(D)           them in words, for the Excel files, or ''
 import { NEED_FEATURES } from './ai/model.js';
 import { needsOf } from './draft.js';
 
@@ -26,17 +27,20 @@ export function applyCalls(D, { enter = {}, needs = {} } = {}) {
   }
   const teams = D.teams.teams, said = [];
   for (const t of Object.values(teams)) for (const x of Object.values(t.needs ?? {})) delete x.as;
-  for (const [t, by] of Object.entries(needs)) for (const [g, word] of Object.entries(by ?? {})) if (teams[t]?.needs?.[g] && NEED.some(([w]) => w === word)) said.push([teams[t].needs[g], standIn(D, g, word)]);
+  for (const [t, by] of Object.entries(needs)) for (const [g, word] of Object.entries(by ?? {})) if (teams[t]?.needs?.[g] && NEED.some(([w]) => w === word)) said.push([teams[t].needs[g], standIn(D, t, g, word)]);
   for (const [x, as] of said) x.as = as;
   const m = mine(D);
   D.calls = [...m.players.map(p => p.id + p.decision.status), ...m.needs.map(n => n.team + n.g + n.word)].join(' ');      // in the stamp of drafts and simulations
 }
 
 // The need of a real team stands in for your word: of the teams that need the position that much, the one in the middle. Without any, the nearest.
-function standIn(D, g, word) {
+// The team keeps its own facts when they say it as clearly already, so that High never makes a need smaller and Low never a bigger one.
+function standIn(D, team, g, word) {
   const all = Object.entries(D.teams.teams).filter(([, t]) => t.needs?.[g]).map(([t]) => [t, needsOf(D, t).find(n => n.g === g).x]).sort((a, b) => a[1] - b[1]);
-  const from = NEED.find(([w]) => w === word)[1], fit = all.filter(([, x]) => needWord(x) === word);
-  const [t] = fit.length ? fit[fit.length >> 1] : all.reduce((a, b) => (Math.abs(b[1] - from) < Math.abs(a[1] - from) ? b : a)), x = D.teams.teams[t].needs[g];
+  const from = NEED.find(([w]) => w === word)[1], fit = all.filter(([, x]) => needWord(x) === word), own = all.find(([t]) => t === team);
+  const middle = fit.length ? fit[fit.length >> 1] : all.reduce((a, b) => (Math.abs(b[1] - from) < Math.abs(a[1] - from) ? b : a));
+  const clear = word === 'High' ? own[1] >= middle[1] : word === 'Low' ? own[1] <= middle[1] : needWord(own[1]) === word;
+  const x = D.teams.teams[(clear ? own : middle)[0]].needs[g];
   return { word, ...Object.fromEntries([...NEED_FEATURES, 'odds', 'recent1'].filter(k => k in x).map(k => [k, x[k]])) };
 }
 
@@ -50,3 +54,9 @@ export const mine = D => ({
   players: D.prospects.filter(p => p.decision?.yours),
   needs: Object.entries(D.teams.teams).flatMap(([team, t]) => Object.entries(t.needs ?? {}).filter(([, x]) => x.as).map(([g, x]) => ({ team, g, word: x.as.word }))),
 });
+
+export function callsText(D) {
+  const m = mine(D), teams = m.needs.reduce((a, n) => a.set(n.team, [...(a.get(n.team) ?? []), n]), new Map());
+  return [...m.players.map(p => `${p.name} ${p.decision.status === 'in' ? 'enters the draft' : 'stays in school'}.`),
+    ...[...teams].map(([t, list]) => `${D.teams.teams[t].name}: ${list.map(n => `${n.word.toLowerCase()} need at ${n.g}`).join(', ')}.`)].join(' ');
+}

@@ -18,7 +18,7 @@ import { initSearch } from './ui/search.js';
 import { initTips } from './ui/tip.js';
 import { date, dateLong } from './ui/fmt.js';
 import { fetchGames } from './standings.js';
-import { refreshStandings, standingsLine } from './live.js';
+import { refreshStandings, followStandings, standingsLine } from './live.js';
 import { loadTracker, pffClass } from './tracker.js';
 import { useStats, fromPffModel } from './stats.js';
 import { store } from './store.js';
@@ -263,6 +263,7 @@ async function boot() {
   D.index = new Map(D.prospects.map((p, i) => [p.id, i]));
   store.setClass(D.byId);
   await refreshStandings(D, { live }); // the order and records follow the latest games; falls back to the saved or built-in ones
+  followStandings(D);
   initCalls(D);
   restoreSims(D);
   useCached(D);

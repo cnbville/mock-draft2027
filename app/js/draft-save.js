@@ -22,7 +22,7 @@ export function pack(S, D, more = {}) {
   const id = i => (i == null ? null : D.prospects[i].id);
   const call = c => (c.target == null ? { ...c } : { ...c, target: id(c.target) });
   return {
-    version: VERSION, stamp: classStamp(D), seed: S.seed, year: S.year, teams: S.userTeamsAtStart ?? [], now: [...S.userTeams],
+    version: VERSION, stamp: S.stamp ?? classStamp(D), seed: S.seed, year: S.year, teams: S.userTeamsAtStart ?? [], now: [...S.userTeams],
     trades: S.trades, next: S.next, round: S.round, random: S.r.at(), tradesThisRound: S.tradesThisRound, checked: S.marketChecked ?? null,
     picks: S.picks.map(p => ({ ...p, player: id(p.player), target: id(p.target) })), future: S.future, recent: [...S.recent],
     tradeLog: S.tradeLog.map(call), calls: S.calls.map(call), callLog: S.callLog.map(call), offerLog: S.offerLog, calledAt: [...(S.calledAt ?? [])],
@@ -62,7 +62,7 @@ export function unpack(D0, saved, reasons = []) {
   const index = new Map(D.prospects.map((p, i) => [p.id, i])), at = id => (id == null ? null : index.get(id) ?? null);
   const call = c => (c.target == null ? { ...c } : { ...c, target: at(c.target) });
   Object.assign(S, {
-    seed: saved.seed, userTeamsAtStart: saved.teams, next: saved.next, round: saved.round, tradesThisRound: saved.tradesThisRound, marketChecked: saved.checked ?? undefined,
+    stamp: classStamp(D0), seed: saved.seed, userTeamsAtStart: saved.teams, next: saved.next, round: saved.round, tradesThisRound: saved.tradesThisRound, marketChecked: saved.checked ?? undefined,
     picks: saved.picks.map(p => ({ ...p, player: at(p.player), target: at(p.target) })), future: structuredClone(saved.future), recent: [...saved.recent],
     tradeLog: saved.tradeLog.map(call), calls: saved.calls.map(call), callLog: saved.callLog.map(call), offerLog: [...saved.offerLog],
     calledAt: new Set(saved.calledAt), firm: structuredClone(saved.firm), clock: { ...saved.clock }, vetsMoved: new Set(saved.moved),
