@@ -5,6 +5,13 @@ import { tracker } from './platform.js';
 import { address, newestOf } from './team-season.js';
 
 export const NEWS = [{
+  id: '2026-12-26',
+  groups: [
+    ['The app', [
+      ['Buttons you can read again', 'On some Macs a see-through button came out plain white, with white words on it. Buttons, bars and panels are now drawn without the blur behind them.', '#home'],
+    ]],
+  ],
+}, {
   id: '2026-12-25d',      // the fourth one of that day
   groups: [
     ['The app', [
