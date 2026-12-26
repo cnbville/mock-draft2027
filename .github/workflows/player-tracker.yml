@@ -1,0 +1,38 @@
+name: player tracker
+# Builds Player Tracker and runs mac/check.sh on GitHub's Mac, on a made-up PFF folder of the real size (tools/fake_pff.py).
+# For when no Mac with the owner's PFF files is at hand. GitHub's Macs have a newer web engine than an older Mac, so a look that
+# breaks only there won't show here. The .dmg and the log are kept on the run page for 14 days (artifact Player-Tracker-check).
+on:
+  workflow_dispatch:
+  push:
+    branches-ignore: [main]
+    paths: ['mac/**', '.github/workflows/player-tracker.yml']
+
+concurrency:
+  group: player-tracker-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: macos-15
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - name: A made-up PFF folder
+        run: python3 tools/fake_pff.py "$RUNNER_TEMP/pff"
+      - name: mac/check.sh
+        run: |
+          mac/check.sh "$RUNNER_TEMP/out" "$RUNNER_TEMP/pff" 2>&1 | tee "$RUNNER_TEMP/check.txt"
+          if grep -q TROUBLE "$RUNNER_TEMP/check.txt"; then echo "::error::mac/check.sh found trouble"; exit 1; fi
+          [ "$(grep -c '^Fine\.$' "$RUNNER_TEMP/check.txt")" -ge 3 ] || { echo "::error::not every part said Fine."; exit 1; }
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: Player-Tracker-check
+          retention-days: 14
+          path: |
+            ${{ runner.temp }}/check.txt
+            ${{ runner.temp }}/out/app/Player Tracker.dmg
+            ${{ runner.temp }}/out/test/*.png
+            ${{ runner.temp }}/out/test/result.json
+            ${{ runner.temp }}/out/test/log.txt
